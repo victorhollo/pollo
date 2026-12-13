@@ -16,6 +16,12 @@ _Avoid_: Kurssi, opintojakso
 Lukuvuoden periodi, joita on viisi vuodessa. Jokainen moduuli käydään jossain jaksossa.
 _Avoid_: Periodi
 
+**Koeviikko**:
+Jakson viimeinen viikko, jolloin jakson moduulien kokeet pidetään.
+
+**Koepäivä**:
+Päivä, jona moduulin koe on. Kertaus ajastetaan sen mukaan.
+
 **Sivu**:
 Moduulin yksittäinen sisältö: muistiinpano, ajatuskartta tai materiaali.
 

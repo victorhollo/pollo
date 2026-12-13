@@ -83,4 +83,12 @@ YO-näkymä kokoaa oppiaineen kaikki moduulit yhteen.
 - Aikajanan palkki avaa moduulin, jossa "Kertaa haalistuneet (n)"; Haalistumassa-sirut aloittavat kertauksen suoraan
 - Puhelin: Nyt-kaista pystylistana, aikajana tiivistettynä yksi rivi per oppiaine
 - Mukaan: YO-tila (valitut aineet painottuvat) ja koeviikkotila; viikkokooste myöhemmin
+
+### Koeviikko
+- Koepäivät syötetään jakson alussa; koepäivä riippuu moduulin palkista
+- Kokeen lähestyessä moduulin kortit ajastetaan koepäivään: jokainen kortti vähintään kerran viimeisen 3 pv aikana, arvioitu muistaminen koepäivänä ≥ 90 %; kokeen jälkeen takaisin pitkän ajan kertaukseen
+- Päivän suunnitelma etusivulla oman aikabudjetin mukaan (oletus 30 min), työ jaetaan tasaisesti koeviikkoon asti
+- Kortittomat sivut lasketaan puutteeksi, napista "Tee kortit tekoälyllä"
+- Valmiusmittari = korttien arvioitu muistaminen koepäivänä + kortitettujen sivujen osuus
+- Harjoituskoe noin viikkoa ennen: vapaaehtoinen visa, väärin menneistä ehdotuskortit jotka hyväksyt itse
 - Painopiste: äpin pitää selvästi auttaa kertaamaan ja jaksottamaan opiskelu koeviikkoja varten
