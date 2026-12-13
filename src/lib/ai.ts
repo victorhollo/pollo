@@ -1,0 +1,354 @@
+// Optional AI, straight from the browser with the user's own key. Only runs when a button is pressed.
+import type { QuizQ } from './db';
+
+export const PROVIDERS = {
+  gemini: {
+    name: 'Gemini',
+    free: true,
+    keyUrl: 'https://aistudio.google.com/apikey',
+    chunk: 60000,
+    models: [
+      { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', desc: 'Paras suomen kieli, pitkät tekstit kerralla' },
+      { id: 'gemini-3.6-flash', name: 'Gemini 3.6 Flash', desc: 'Hieman nopeampi' },
+      { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite', desc: 'Nopein, väljimmät käyttörajat' },
+    ],
+  },
+  groq: {
+    name: 'Groq',
+    free: true,
+    keyUrl: 'https://console.groq.com/keys',
+    chunk: 9000,
+    models: [
+      { id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B', desc: 'Paras ilmainen, päättelee ennen vastausta' },
+      { id: 'llama-3.3-70b-versatile', name: 'Llama 3.3 70B', desc: 'Nopea, väljemmät käyttörajat' },
+      { id: 'openai/gpt-oss-20b', name: 'GPT-OSS 20B', desc: 'Nopein, kevyempi laatu' },
+    ],
+  },
+  anthropic: {
+    name: 'Claude',
+    free: false,
+    keyUrl: 'https://console.anthropic.com/settings/keys',
+    chunk: 100000,
+    models: [
+      { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', desc: 'Erinomainen laatu' },
+      { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', desc: 'Nopein ja halvin' },
+      { id: 'claude-opus-5-5', name: 'Claude Opus 5.5', desc: 'Paras laatu, kallein' },
+    ],
+  },
+} as const;
+
+export type Provider = keyof typeof PROVIDERS;
+
+export interface AiSettings {
+  provider: Provider;
+  keys: Partial<Record<Provider, string>>;
+  models: Partial<Record<Provider, string>>;
+}
+
+const SKEY = 'pollo.ai';
+export function loadAi(): AiSettings {
+  try {
+    const j = JSON.parse(localStorage.getItem(SKEY) ?? '');
+    if (j && j.provider in PROVIDERS) return { provider: j.provider, keys: j.keys ?? {}, models: j.models ?? {} };
+  } catch { /* none yet */ }
+  return { provider: 'gemini', keys: {}, models: {} };
+}
+export function saveAi(s: AiSettings) {
+  try {
+    localStorage.setItem(SKEY, JSON.stringify(s));
+  } catch { /* private mode */ }
+}
+
+/** Copying can add line breaks and invisible characters, which the browser refuses to send. */
+export const cleanKey = (k: string) => k.replace(/[^\x21-\x7e]/g, '');
+export const hasKey = (s = loadAi()) => !!cleanKey(s.keys[s.provider] ?? '');
+
+export class AiError extends Error {}
+class NextModelError extends AiError {}
+class WaitError extends AiError {
+  constructor(msg: string, public ms: number) {
+    super(msg);
+  }
+}
+
+interface Req {
+  system: string;
+  user: string;
+  json?: boolean;
+  maxTokens?: number;
+  signal?: AbortSignal;
+}
+
+const sleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((res, rej) => {
+    const t = setTimeout(res, ms);
+    signal?.addEventListener('abort', () => (clearTimeout(t), rej(new AiError('Keskeytetty.'))));
+  });
+
+/** One request, trying the provider's other models when the chosen one is busy or out of free quota. */
+export async function ask(req: Req, s = loadAi()): Promise<string> {
+  const p = PROVIDERS[s.provider];
+  const key = cleanKey(s.keys[s.provider] ?? '');
+  if (!key) throw new AiError(`Lisää ${p.free ? 'ilmainen ' : ''}${p.name}-avain asetuksiin.`);
+  const chosen = s.models[s.provider] ?? p.models[0].id;
+  const chain = [chosen, ...p.models.map((m) => m.id).filter((m) => m !== chosen)];
+  let first: unknown;
+  for (let i = 0; i < chain.length; i++) {
+    try {
+      return await call(s.provider, chain[i], key, req);
+    } catch (e) {
+      if (req.signal?.aborted) throw new AiError('Keskeytetty.');
+      if (e instanceof WaitError && e.ms <= 30000) {
+        await sleep(e.ms + 500, req.signal);
+        i--; // same model again after the wait
+        if (first === e) throw e;
+        first = e;
+        continue;
+      }
+      if (!(e instanceof NextModelError)) throw e;
+      first ??= e;
+    }
+  }
+  throw first;
+}
+
+async function call(provider: Provider, model: string, key: string, req: Req): Promise<string> {
+  const name = PROVIDERS[provider].name;
+  const max = req.maxTokens ?? 8000;
+  let res: Response;
+  try {
+    if (provider === 'anthropic') {
+      res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        signal: req.signal,
+        headers: {
+          'content-type': 'application/json',
+          'x-api-key': key,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true',
+        },
+        body: JSON.stringify({ model, max_tokens: max, system: req.system, messages: [{ role: 'user', content: req.user }] }),
+      });
+    } else {
+      const url =
+        provider === 'groq'
+          ? 'https://api.groq.com/openai/v1/chat/completions'
+          : 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
+      const oss = model.startsWith('openai/');
+      const extra =
+        provider === 'groq'
+          ? { max_completion_tokens: max, ...(oss ? { reasoning_effort: 'medium', include_reasoning: false } : { temperature: 0.3 }) }
+          : { max_tokens: max + 4096, reasoning_effort: 'low' };
+      res = await fetch(url, {
+        method: 'POST',
+        signal: req.signal,
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+        body: JSON.stringify({
+          model,
+          ...extra,
+          ...(req.json ? { response_format: { type: 'json_object' } } : {}),
+          messages: [
+            { role: 'system', content: req.system },
+            { role: 'user', content: req.user },
+          ],
+        }),
+      });
+    }
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw new AiError('Keskeytetty.');
+    throw new AiError(`Yhteys palveluun ${name} epäonnistui. Tarkista verkkoyhteys.`);
+  }
+  const body = await res.text().catch(() => '');
+  if (!res.ok) {
+    let msg = body;
+    try {
+      const j = JSON.parse(body);
+      msg = (Array.isArray(j) ? j[0] : j)?.error?.message ?? body;
+    } catch { /* not json */ }
+    if (res.status === 401 || res.status === 403 || /api key not valid|invalid.{0,10}key|API_KEY_INVALID/i.test(msg))
+      throw new AiError(`${name} ei hyväksynyt avainta. Luo uusi avain ja tallenna se asetuksiin.`);
+    if (res.status === 429) {
+      const wait = /try again in ([\d.]+)(ms|s)/i.exec(msg);
+      if (wait && !/per day|daily/i.test(msg)) throw new WaitError(`${name}: odotetaan käyttörajan takia…`, +wait[1] * (wait[2] === 's' ? 1000 : 1));
+      throw new NextModelError(
+        /request too large|tokens per minute/i.test(msg)
+          ? `Teksti on liian pitkä palvelun ${name} ilmaiselle rajalle. Kokeile Geminiä asetuksista, se jaksaa pitkät tekstit.`
+          : `Palvelun ${name} ilmainen käyttöraja tuli vastaan. Odota hetki tai vaihda palvelua asetuksista.`,
+      );
+    }
+    if (res.status === 413) throw new NextModelError(`Teksti on liian pitkä palvelulle ${name}. Kokeile Geminiä asetuksista.`);
+    if (res.status === 404) throw new NextModelError(`Malli ${model} ei ole käytettävissä avaimellasi.`);
+    if (res.status >= 500 || /high demand|overloaded/i.test(msg)) throw new NextModelError(`${name} on juuri nyt ruuhkautunut. Yritä hetken päästä.`);
+    throw new AiError(`Virhe palvelussa ${name} (${res.status}): ${msg.slice(0, 200)}`);
+  }
+  let text = '';
+  let cut = false;
+  try {
+    const j = JSON.parse(body);
+    if (provider === 'anthropic') {
+      text = (j.content ?? []).filter((b: { type: string }) => b.type === 'text').map((b: { text: string }) => b.text).join('');
+      cut = j.stop_reason === 'max_tokens';
+    } else {
+      text = j.choices?.[0]?.message?.content ?? '';
+      cut = j.choices?.[0]?.finish_reason === 'length';
+    }
+  } catch {
+    throw new AiError(`${name} palautti oudon vastauksen. Yritä uudelleen.`);
+  }
+  if (!text.trim()) throw new NextModelError(`${name} palautti tyhjän vastauksen. Yritä uudelleen.`);
+  if (cut && req.json) throw new NextModelError(`Vastaus katkesi kesken. Kokeile lyhyempää tekstiä.`);
+  return text;
+}
+
+export function parseJson<T>(t: string): T {
+  const s = t.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
+  const a = s.indexOf('{');
+  const b = s.lastIndexOf('}');
+  try {
+    return JSON.parse(s.slice(a, b + 1));
+  } catch {
+    throw new AiError('Tekoälyn vastausta ei saatu luettua. Yritä uudelleen.');
+  }
+}
+
+/** Splits long text at paragraph breaks into pieces that fit the provider's free limits. */
+export function chunks(text: string, size = PROVIDERS[loadAi().provider].chunk): string[] {
+  const out: string[] = [];
+  let cur = '';
+  for (const para of text.split(/\n\s*\n/)) {
+    if (cur && cur.length + para.length > size) {
+      out.push(cur);
+      cur = '';
+    }
+    if (para.length > size) {
+      for (let i = 0; i < para.length; i += size) out.push(para.slice(i, i + size));
+    } else cur += (cur ? '\n\n' : '') + para;
+  }
+  if (cur.trim()) out.push(cur);
+  return out;
+}
+
+const LANG =
+  'Kirjoita samalla kielellä kuin lähdeteksti, paitsi jos käyttäjä pyytää toista kieltä. Jos lähde on suomeksi, käytä hyvää, luontevaa yleiskieltä.';
+const ONLY = 'Käytä vain lähdetekstin tietoja. Älä keksi faktoja, joita tekstissä ei ole.';
+
+export interface Progress {
+  (done: number, total: number): void;
+}
+
+export async function makeNotes(title: string, text: string, onProgress: Progress, signal?: AbortSignal): Promise<string> {
+  const parts = chunks(text);
+  const out: string[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    onProgress(i, parts.length);
+    out.push(
+      await ask({
+        signal,
+        maxTokens: 6000,
+        system: `Teet opiskelijalle selkeät muistiinpanot oppikirjan tekstistä, josta hän lukee kokeeseen.
+${LANG} ${ONLY}
+
+Muoto (Markdown, ei mitään muuta):
+- Jokainen aihe alkaa rivillä "## Otsikko". Tee 3–8 aihetta tekstin rakenteen mukaan.
+- Aiheen alla ranskalaisia viivoja "- ". Alakohdat kahdella välilyönnillä sisennettynä "  - ".
+- Lihavoi tärkeät käsitteet, nimet, vuosiluvut ja luvut **näin**.
+- Lyhyitä, tiiviitä rivejä, ei kokonaisia kappaleita. Määritelmä muodossa "**käsite**: selitys".
+- Ei johdantoa, ei loppuyhteenvetoa, ei taulukoita, ei emojeita.`,
+        user: `Materiaali: ${title}${parts.length > 1 ? ` (osa ${i + 1}/${parts.length})` : ''}\n\n${parts[i]}`,
+      }),
+    );
+  }
+  onProgress(parts.length, parts.length);
+  return out.map((t) => t.trim().replace(/^```(?:markdown)?\s*|```$/g, '')).join('\n\n');
+}
+
+export async function makeCards(
+  title: string,
+  text: string,
+  onProgress: Progress,
+  signal?: AbortSignal,
+): Promise<{ front: string; back: string }[]> {
+  const parts = chunks(text);
+  const all: { front: string; back: string }[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    onProgress(i, parts.length);
+    const j = parseJson<{ cards?: { front: string; back: string }[] }>(
+      await ask({
+        signal,
+        json: true,
+        maxTokens: 6000,
+        system: `Teet opiskelijalle kertauskortteja (kysymys etupuolella, vastaus takana) oppikirjan tekstistä.
+${LANG} ${ONLY}
+
+Hyvä kortti:
+- kysyy yhtä asiaa, ja vastaus on lyhyt (sana, luku tai yksi virke)
+- on ymmärrettävä ilman tekstiä ("Mitä tarkoittaa fotosynteesi?", ei "Mitä tekstissä sanotaan?")
+- kattaa tärkeät käsitteet, syy–seuraussuhteet, vuosiluvut ja nimet. Ei triviaa.
+Tee 8–25 korttia sen mukaan, paljonko tekstissä on asiaa.
+Vastaa vain JSON-muodossa: {"cards":[{"front":"kysymys","back":"vastaus"}]}`,
+        user: `Materiaali: ${title}\n\n${parts[i]}`,
+      }),
+    );
+    all.push(...(j.cards ?? []).filter((c) => c && typeof c.front === 'string' && typeof c.back === 'string'));
+  }
+  onProgress(parts.length, parts.length);
+  return all;
+}
+
+export async function makeQuiz(title: string, text: string, count: number, signal?: AbortSignal): Promise<QuizQ[]> {
+  // the quiz is made from the whole text; very long texts are sampled evenly
+  const parts = chunks(text);
+  const n = Math.min(parts.length, Math.ceil(count / 2));
+  const picked = Array.from({ length: n }, (_, i) => parts[Math.floor((i * parts.length) / n)]);
+  const per = Math.max(2, Math.ceil(count / n));
+  const qs: QuizQ[] = [];
+  for (const part of picked) {
+    const j = parseJson<{ questions?: QuizQ[] }>(
+      await ask({
+        signal,
+        json: true,
+        maxTokens: 6000,
+        system: `Teet monivalintavisan, jolla opiskelija testaa osaamistaan ennen koetta.
+${LANG} ${ONLY}
+
+- Jokaisessa kysymyksessä on 4 vaihtoehtoa ja tasan yksi oikea.
+- Väärät vaihtoehdot ovat uskottavia (yleisiä väärinkäsityksiä), eivät hölmöjä.
+- Kysy ymmärrystä ja tärkeitä faktoja, ei sivuseikkoja. Älä käytä "kaikki edellä mainitut" -vaihtoehtoja.
+- "explain" kertoo yhdellä tai kahdella virkkeellä, miksi oikea vastaus on oikea.
+Tee ${per} kysymystä.
+Vastaa vain JSON-muodossa: {"questions":[{"q":"kysymys","options":["a","b","c","d"],"answer":0,"explain":"selitys"}]}`,
+        user: `Materiaali: ${title}\n\n${part}`,
+      }),
+    );
+    qs.push(
+      ...(j.questions ?? []).filter(
+        (q) => q && typeof q.q === 'string' && Array.isArray(q.options) && q.options.length >= 2 && q.answer >= 0 && q.answer < q.options.length,
+      ),
+    );
+  }
+  return shuffleOptions(qs.slice(0, count));
+}
+
+/** Models like to put the right answer first; mix the order. */
+function shuffleOptions(qs: QuizQ[]): QuizQ[] {
+  return qs.map((q) => {
+    const idx = q.options.map((_, i) => i).sort(() => Math.random() - 0.5);
+    return { ...q, options: idx.map((i) => String(q.options[i])), answer: idx.indexOf(q.answer) };
+  });
+}
+
+/** A quick explanation for a card the user keeps forgetting. */
+export function explainCard(front: string, back: string, context: string, signal?: AbortSignal): Promise<string> {
+  return ask({
+    signal,
+    maxTokens: 1500,
+    system: `Selität opiskelijalle kertauskortin asian niin, että se jää mieleen. ${LANG}
+Vastaa lyhyesti (enintään 90 sanaa): selitä asia toisin sanoin ja anna yksi muistisääntö tai esimerkki. Ei otsikoita.`,
+    user: `Kortti: ${front}\nVastaus: ${back}${context ? `\n\nOte materiaalista:\n${context.slice(0, 3000)}` : ''}`,
+  });
+}
+
+export async function testConnection(s: AiSettings): Promise<string> {
+  const t = await ask({ system: 'Vastaa yhdellä sanalla.', user: 'Sano "toimii".', maxTokens: 400 }, s);
+  return t.trim().slice(0, 40);
+}
