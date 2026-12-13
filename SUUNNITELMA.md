@@ -59,6 +59,19 @@ YO-näkymä kokoaa oppiaineen kaikki moduulit yhteen.
 ### Myöhemmin
 - Laskuvihko (matematiikka, fysiikka, kemia) yhdistetään sivuksi samaan rakenteeseen
 
-## Avoimet kysymykset
-- Synkka Google Driveen (suositus) vai pelkät käsin otettavat varmuuskopiot?
-- Saako repo olla julkinen kuten Ratsu? (muistiinpanot eivät mene sinne, vain sovelluksen koodi)
+## Päätetty (13.12.2026)
+- Google Drive -synkka automaattisesti, käsin otettava varmuuskopio jää lisäksi
+- Repo victorhollo/pollo on julkinen (vain koodi, ei muistiinpanoja)
+- "Kurssi" → **moduuli** koko sovelluksessa; prototyypin kurssit siirretään moduuleiksi
+- Materiaali ja siitä tehty muistiinpano ovat **kaksi eri sivua**, muistiinpano viittaa materiaaliin lähteenä
+- Kortti kuuluu aina yhteen sivuun ja menee sen mukana roskakoriin (kertaushistoria säilyy)
+- Rakennetaan kierrosten järjestyksessä, ensin kierros 1
+- Oppiaineet sisältävät oppimäärän ("Matematiikka, pitkä", "Ruotsi, B1"), moduulilista sen mukaan
+- Kortit ilman sivua → tavallinen muistiinpanosivu, ei neljättä sivutyyppiä
+- Synkkaristiriita: uudempi voittaa sivu kerrallaan, hävinnyt versio versiohistoriaan
+- Versiohistoria: enintään 10 min välein + aina ennen tekoälyn muutosta; 30 pv kaikki, sitä vanhemmista 1/päivä
+- Roskakori: tekstisivut säilyvät kunnes tyhjennät itse, isot kuvat/PDF:t poistuvat 30 pv jälkeen
+- Sivut järjestetään vetämällä (uusi loppuun), sivun voi siirtää toiseen moduuliin kortteineen
+- Poistetun lähteen muistiinpano säilyy, linkissä "Lähde roskakorissa – palauta"
+- Haku kattaa muistiinpanot ja materiaalien tunnistetun tekstin, osuman tyyppi näkyy
+- Termit: GLOSSARY.md

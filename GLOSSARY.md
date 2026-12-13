@@ -1,0 +1,59 @@
+# Pöllö
+
+Lukiolaisen opiskeluäppi: omat muistiinpanot, materiaalit, kortit ja kertaus yhdessä paikassa YO-kokeisiin asti.
+
+## Rakenne
+
+**Oppiaine**:
+Lukion oppiaine oppimäärineen, jonka alle moduulit kuuluvat (esim. Biologia, Matematiikka pitkä, Ruotsi B1). Valitaan LOPS 2021 -listasta tai lisätään itse.
+_Avoid_: Aine, oppimäärä (ei erillinen käsite)
+
+**Moduuli**:
+Oppiaineen opintojakso (esim. BI2 Ekologia ja ympäristö), joka sisältää sivut.
+_Avoid_: Kurssi, opintojakso
+
+**Sivu**:
+Moduulin yksittäinen sisältö: muistiinpano, ajatuskartta tai materiaali.
+
+## Sivutyypit
+
+**Muistiinpano**:
+Sivu, jonka käyttäjä kirjoittaa ja muokkaa itse, myös silloin kun tekoäly teki siitä luonnoksen.
+_Avoid_: Tiivistelmä, notes
+
+**Materiaali**:
+Sivu, jolla on lähde sellaisenaan: kirjan kuvat, PDF, kalvot tai liitetty teksti, sekä niistä tunnistettu teksti.
+_Avoid_: Lähde, tiedosto
+
+**Ajatuskartta**:
+Sivu, jolla asiat ovat puuna keskeisen aiheen ympärillä.
+_Avoid_: Mind map, käsitekartta
+
+**Lähde** (suhde):
+Muistiinpano voi viitata materiaaliin, josta se on tehty.
+
+## Kertaus
+
+**Kortti**:
+Kysymys–vastaus-pari, joka kuuluu aina tasan yhteen sivuun.
+_Avoid_: Flashcard, muistikortti
+
+**Kertaus**:
+Korttien läpikäynti FSRS-aikataulun mukaan.
+_Avoid_: Review, toisto
+
+**Visa**:
+Joukko kysymyksiä sivun sisällöstä, ja niihin annetut vastaukset saavat pisteet.
+_Avoid_: Testi, koe
+
+## Tallessa pysyminen
+
+**Roskakori**:
+Paikka, jossa poistettu sivu kortteineen ja kertaushistorioineen odottaa palauttamista.
+
+**Versiohistoria**:
+Sivun aiemmat versiot, joista minkä tahansa voi palauttaa.
+
+**Synkka**:
+Kaikkien tietojen automaattinen tallennus käyttäjän omaan Google Driveen.
+_Avoid_: Pilvitallennus
