@@ -75,3 +75,12 @@ YO-näkymä kokoaa oppiaineen kaikki moduulit yhteen.
 - Poistetun lähteen muistiinpano säilyy, linkissä "Lähde roskakorissa – palauta"
 - Haku kattaa muistiinpanot ja materiaalien tunnistetun tekstin, osuman tyyppi näkyy
 - Termit: GLOSSARY.md
+
+### Päänäkymä (prototyyppi, haara `prototyyppi/paanakyma`)
+- Voittaja **A**: Nyt-kaista + muistiaikajana (3 v × 5 jaksoa). Tietotaivas (B) hylätty päänäkymänä
+- Nyt-kaista: tämän jakson moduulit laattoina (5–7 kpl), laatassa + uusi muistiinpano; vapaaehtoinen lukujärjestys korostaa "Nyt tunnilla"
+- Ctrl+N "Mihin?": näppäimet 1–7 = jakson moduulit, oletus lukujärjestyksen tai viimeisimmän mukaan; Ctrl+K pikahaku
+- Aikajanan palkki avaa moduulin, jossa "Kertaa haalistuneet (n)"; Haalistumassa-sirut aloittavat kertauksen suoraan
+- Puhelin: Nyt-kaista pystylistana, aikajana tiivistettynä yksi rivi per oppiaine
+- Mukaan: YO-tila (valitut aineet painottuvat) ja koeviikkotila; viikkokooste myöhemmin
+- Painopiste: äpin pitää selvästi auttaa kertaamaan ja jaksottamaan opiskelu koeviikkoja varten
