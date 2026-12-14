@@ -42,6 +42,14 @@ YO-näkymä kokoaa oppiaineen kaikki moduulit yhteen.
 - Visat: monivalinta, aukko ja **YO-tyyliset avoimet kysymykset**, joihin tekoäly antaa pisteet ja palautteen YO-kriteereillä
 - Koeviikko (ks. Päätetty): koepäivään ajastus, päivän suunnitelma, valmiusmittari, harjoituskoe, sanakortit
 - Ennen rakentamista koeviikkonäkymän nopea prototyyppi (päivän suunnitelma, valmiusmittari, "Aloita jakso")
+- **Vastausharjoitus (ÄI lukutaito ja kirjoitustaito, EN kirjoitus):**
+  - Tehtävä: liitä vanha YO-tehtävä tai opettajan tehtävä aineistoineen, tai tekoäly tekee uuden omasta materiaalista
+  - Kirjoitus ajastettuna (koeolot) tai ilman, merkkimäärä näkyy
+  - Tekoäly antaa pisteet ja palautteen YO-kriteereillä (lukutaito: tulkinta, perustelut aineistolla, käsitteet; kirjoitustaito: sisältö, rakenne, kieli, aineiston käyttö)
+  - Kompastuskivet: toistuvat virheet palautteesta listaksi, joka näytetään ennen seuraavaa harjoitusta ja kerrataan kuin kortit
+  - Lyhyet harjoitukset: pelkkä aloitus ja jäsennys 10 minuutissa, yhden aineiston analyysikappale
+  - Analyysin käsitteet (tyyli- ja vaikutuskeinot, argumentointi) kortteina, esimerkki aineistosta
+  - Pisteiden kehitys näkyy oppiaineen ja YO-tilan näkymässä
 
 ### 4. Materiaalit sisään
 - Kuvat kirjan sivuista: Gemini lukee kuvan (paljon tarkempi kuin nykyinen), ilman avainta tunnistus tehdään selaimessa
@@ -113,5 +121,5 @@ YO-näkymä kokoaa oppiaineen kaikki moduulit yhteen.
 ### Aineiden erot (pääaineet MA, FY, KE, ÄI, EN)
 - Kaavoja ei opetella korteilla (MAOL sallittu), vaan menetelmän tunnistamista
 - Sanapari = yksi kortti, suunnat ajastetaan erikseen, esimerkkilause (tekoäly voi ehdottaa)
-- "Arvioi kirjoitelmana" (ÄI/EN): YO-kriteerien pisteet ja palaute tallentuvat sivulle
+- Vastausharjoitus (ÄI/EN, kierros 3): YO-kriteerien pisteet, palaute ja kompastuskivet tallentuvat moduuliin
 - Painopiste: äpin pitää selvästi auttaa kertaamaan ja jaksottamaan opiskelu koeviikkoja varten

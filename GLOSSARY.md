@@ -22,6 +22,13 @@ Jakson viimeinen viikko, jolloin jakson moduulien kokeet pidetään.
 **Palkki**:
 Lukujärjestyksen tuntiryhmä, johon moduuli kuuluu jakson ajan. Palkki ratkaisee moduulin koepäivän.
 
+**Vastausharjoitus**:
+YO-tyylinen tehtävä, johon opiskelija kirjoittaa vastauksen ja saa pisteet ja palautteen YO-kriteereillä.
+_Avoid_: essee, kirjoitelma (ovat vain yksi tehtävälaji)
+
+**Kompastuskivi**:
+Palautteesta noussut toistuva virhe, joka kerrataan ennen seuraavaa vastausharjoitusta.
+
 **Koepäivä**:
 Päivä, jona moduulin koe on. Kertaus ajastetaan sen mukaan.
 
