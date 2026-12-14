@@ -21,6 +21,9 @@ export function Missing() {
 }
 
 export const newNote = (moduleId: string) => go(`sivu/${addPage({ moduleId, type: 'muistiinpano', title: '' }).id}`);
+/** Laskuvihko tarjotaan matematiikkaan, fysiikkaan ja kemiaan. */
+export const MATHS = /^(MA[AB]?|FY|KE)$/i;
+const newVihko = (moduleId: string) => go(`sivu/${addPage({ moduleId, type: 'laskuvihko', title: '' }).id}`);
 
 /** Kaikki jaksot lukion alusta neljä vuotta eteenpäin. */
 export function jaksoOptions(d: Data) {
@@ -76,6 +79,7 @@ export function ModulePage({ id }: { id: string }) {
           <Ring v={mem} hue={s?.hue} />
           {cc.total > 0 && <a className="btn" href={href(`kertaa?moduuli=${id}`)}>Kertaa moduuli</a>}
           <a className="btn" href={href(`uusi?moduuli=${id}`)}>+ Materiaali</a>
+          {s && MATHS.test(s.code) && <button className="btn" onClick={() => newVihko(id)}>+ Laskuvihko</button>}
           <button className="btn main" onClick={() => newNote(id)}>+ Muistiinpano</button>
         </div>
       </div>

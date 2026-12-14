@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MathText } from '../components/MathText';
-import { explainCard, hasKey } from '../lib/ai';
-import { getData, liveCards, logReview, useData, type Card } from '../lib/db';
+import { explainCard, hasKey, sameTaskNewNumbers, type TaskVariant } from '../lib/ai';
+import { getData, liveCards, logReview, uid, updatePage, useData, type Card } from '../lib/db';
+import { tex } from '../lib/math';
 import { noteMd } from '../lib/note';
+import { readVihko, writeVihko } from '../lib/vihko';
 import { href } from '../lib/router';
 import { fmtInterval, grade, GRADES, preview } from '../lib/srs';
 import { plural, todayQueue } from '../lib/stats';
@@ -25,8 +27,10 @@ export function Review({ query }: { query: URLSearchParams }) {
   const [done, setDone] = useState(0);
   const [again, setAgain] = useState(0);
   const [why, setWhy] = useState<{ id: string; text: string; busy: boolean } | null>(null);
+  const [alt, setAlt] = useState<{ id: string; v?: TaskVariant; err?: string; open?: boolean; added?: boolean } | null>(null);
   const total = useRef(queue.length);
   const ctrl = useRef<AbortController | null>(null);
+  const altCtrl = useRef<AbortController | null>(null);
   const card = d.cards.find((c) => c.id === queue[0]);
   const times = useMemo(() => (card && !cram ? preview(card.srs) : null), [card, cram]);
   const mod = modId ? d.modules.find((m) => m.id === modId) : undefined;
@@ -36,7 +40,9 @@ export function Review({ query }: { query: URLSearchParams }) {
   const rate = (g: number) => {
     if (!card) return;
     ctrl.current?.abort();
+    altCtrl.current?.abort();
     setWhy(null);
+    setAlt(null);
     let requeue = g === 1;
     if (!cram) {
       const next = grade(card.srs, g as 1 | 2 | 3 | 4);
@@ -82,6 +88,28 @@ export function Review({ query }: { query: URLSearchParams }) {
     } catch (e) {
       if (!c.signal.aborted) setWhy({ id: card.id, text: (e as Error).message, busy: false });
     }
+  };
+
+  const newNumbers = async () => {
+    if (!card?.taskId) return;
+    altCtrl.current?.abort();
+    const c = new AbortController();
+    altCtrl.current = c;
+    const p = d.pages.find((x) => x.id === card.pageId);
+    const t = p && readVihko(p.body).find((x) => x.id === card.taskId);
+    setAlt({ id: card.id });
+    try {
+      const v = await sameTaskNewNumbers(t ?? { q: card.front, steps: card.back.split('\n'), ans: '' }, c.signal);
+      setAlt({ id: card.id, v });
+    } catch (e) {
+      if (!c.signal.aborted) setAlt({ id: card.id, err: (e as Error).message });
+    }
+  };
+  const keepAlt = () => {
+    const p = card && d.pages.find((x) => x.id === card.pageId);
+    if (!p || !alt?.v) return;
+    updatePage(p.id, { body: writeVihko([...readVihko(p.body), { ...alt.v, id: uid(), from: card.taskId }]) });
+    setAlt({ ...alt, added: true });
   };
 
   if (!card) {
@@ -137,6 +165,12 @@ export function Review({ query }: { query: URLSearchParams }) {
             <MathText className="a" text={card.back} />
             {(() => {
               const p = d.pages.find((x) => x.id === card.pageId && !x.deleted);
+              if (p?.type === 'laskuvihko')
+                return (
+                  <a className="small src-link" href={href(`sivu/${p.id}`)}>
+                    Laskuvihko: {p.title || 'Nimetön'} →
+                  </a>
+                );
               return p && p.type === 'muistiinpano' ? (
                 <a className="small src-link" href={href(`sivu/${p.id}${card.quote ? `?kohta=${card.id}` : ''}`)}>
                   {card.quote ? 'Kohta muistiinpanossa' : 'Muistiinpano'}: {p.title || 'Nimetön'} →
@@ -147,6 +181,36 @@ export function Review({ query }: { query: URLSearchParams }) {
         ) : (
           <div className="small muted" style={{ marginTop: 32 }}>
             Mieti vastaus ja napauta <span className="kbd">välilyönti</span>
+          </div>
+        )}
+        {shown && alt?.id === card.id && (
+          <div className="card inset alt" onClick={(e) => e.stopPropagation()}>
+            {alt.err ? (
+              <div className="spread">
+                <span className="small">{alt.err}</span>
+                <button className="btn ghost" onClick={() => void newNumbers()}>Yritä uudelleen</button>
+              </div>
+            ) : !alt.v ? (
+              <div className="progress small"><div className="spin" /> Tehdään samaa tehtävää uusilla luvuilla…</div>
+            ) : (
+              <>
+                <div className="eyebrow">Sama tehtävä uusilla luvuilla</div>
+                <MathText className="alt-q" text={alt.v.q} />
+                {alt.open ? (
+                  <>
+                    {alt.v.steps.map((s, i) => (
+                      <div key={i} className="math-block" dangerouslySetInnerHTML={{ __html: tex(s, true) }} />
+                    ))}
+                    {alt.v.ans && <MathText text={`Vastaus: ${alt.v.ans}`} />}
+                  </>
+                ) : null}
+                <div className="row">
+                  {!alt.open && <button className="btn" onClick={() => setAlt({ ...alt, open: true })}>Näytä ratkaisu</button>}
+                  {alt.added ? <span className="small muted">Lisätty laskuvihkoon.</span> : <button className="btn ghost" onClick={keepAlt}>Lisää laskuvihkoon</button>}
+                  <button className="btn ghost" onClick={() => void newNumbers()}>Uudet luvut</button>
+                </div>
+              </>
+            )}
           </div>
         )}
         {shown && why?.id === card.id && (
@@ -163,11 +227,18 @@ export function Review({ query }: { query: URLSearchParams }) {
               </button>
             ))}
           </div>
-          {hasKey() && why?.id !== card.id && (
-            <div style={{ textAlign: 'center', marginTop: 12 }}>
-              <button className="btn ghost" onClick={() => void explain()}>
-                En ymmärrä, selitä
-              </button>
+          {hasKey() && (why?.id !== card.id || (card.taskId && alt?.id !== card.id)) && (
+            <div className="row" style={{ justifyContent: 'center', marginTop: 12 }}>
+              {card.taskId && alt?.id !== card.id && (
+                <button className="btn ghost" onClick={() => void newNumbers()}>
+                  Sama tehtävä uusilla luvuilla
+                </button>
+              )}
+              {why?.id !== card.id && (
+                <button className="btn ghost" onClick={() => void explain()}>
+                  En ymmärrä, selitä
+                </button>
+              )}
             </div>
           )}
         </>

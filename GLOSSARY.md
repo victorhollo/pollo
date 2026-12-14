@@ -62,7 +62,7 @@ Kysymys–vastaus-pari, joka kuuluu aina tasan yhteen sivuun. Muistiinpanosta te
 _Avoid_: Flashcard, muistikortti
 
 **Tehtäväkortti**:
-Kortti, jonka kysymys on laskutehtävä ja vastaus ratkaisu vaiheineen.
+Kortti, jonka kysymys on laskutehtävä ja vastaus ratkaisu vaiheineen. Syntyy laskuvihkon tehtävästä, joka ei ratkennut.
 
 **Sanakortti**:
 Kortti, jossa on sanapari kahdella kielellä ja jota kerrataan kumpaankin suuntaan.

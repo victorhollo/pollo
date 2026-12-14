@@ -57,6 +57,8 @@ export interface Card {
   srs: Srs;
   /** Muistiinpanon kohta, josta kortti tehtiin (maalattu teksti). */
   quote?: string;
+  /** Tehtäväkortti: laskuvihkon tehtävä, josta kortti tehtiin. */
+  taskId?: string;
 }
 
 export interface LogEntry {
@@ -80,7 +82,7 @@ export interface Version {
   saved: number; // milloin versio otettiin talteen
   title: string;
   body: string;
-  why: 'muokkaus' | 'tekoäly' | 'palautus' | 'synkka';
+  why: 'muokkaus' | 'tekoäly' | 'palautus' | 'synkka' | 'poisto';
 }
 
 export interface Jakso {
@@ -360,7 +362,7 @@ const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
 export const versionsOf = (d: Data, pageId: string) => d.versions.filter((v) => v.pageId === pageId).sort((a, b) => b.at - a.at);
 
-/** Tavallinen muokkaus: enintään 10 min välein. Tekoäly, palautus ja synkka: aina. Tyhjää tai samaa sisältöä ei tallenneta. */
+/** Tavallinen muokkaus: enintään 10 min välein. Tekoäly, palautus, poisto ja synkka: aina. Tyhjää tai samaa sisältöä ei tallenneta. */
 function keepVersion(p: Page, why: Version['why']) {
   if (!p.body.trim() && !p.title.trim()) return false;
   const last = data.versions.filter((v) => v.pageId === p.id).reduce<Version | undefined>((a, v) => (!a || v.saved > a.saved ? v : a), undefined);
@@ -437,6 +439,19 @@ export function addCards(list: { pageId: string; front: string; back: string; qu
   data.cards = [...data.cards, ...fresh];
   save('cards');
   return fresh.length;
+}
+
+/** Laskuvihkon tehtävästä tehtäväkortti; jos kortti on jo, sen teksti päivittyy ja kertausaikataulu säilyy. */
+export function putTaskCard(pageId: string, taskId: string, front: string, back: string) {
+  const old = data.cards.find((c) => c.taskId === taskId && c.pageId === pageId);
+  if (old) {
+    updateCard(old.id, { front, back });
+    return old.id;
+  }
+  const c: Card = { id: uid(), pageId, taskId, front, back, created: Date.now(), srs: newSrs() };
+  data.cards = [...data.cards, c];
+  save('cards');
+  return c.id;
 }
 
 export function updateCard(id: string, patch: Partial<Card>) {

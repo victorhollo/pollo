@@ -240,11 +240,32 @@ mark[data-color="punainen"] { background: #F3CACE; }
 .ed-doc .math, .fc .math { white-space: nowrap; }
 .inline-math-error, .block-math-error { color: var(--bad); font-family: ui-monospace, monospace; font-size: .9em; }
 .katex { font-size: 1.08em; }
+.vihko .task { display: flex; flex-direction: column; gap: 16px; }
+.vihko .task-h { margin: 0; font-size: var(--l); letter-spacing: -0.02em; }
+.vihko textarea { min-height: 0; field-sizing: content; }
+.vihko .task-prev { padding: 8px 16px; border-radius: 12px; background: var(--card2); white-space: pre-wrap; overflow-x: auto; }
+.vihko .task-prev .math-block { display: block; text-align: center; }
+.vihko .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; counter-reset: st; }
+.vihko .step { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: center; }
+.vihko .step input { font-family: ui-monospace, monospace; font-size: 15px; padding: 10px 14px; }
+.vihko .step .sp { overflow-x: auto; overflow-y: hidden; min-width: 0; }
+.vihko .step .sp .katex-display { margin: 0; text-align: left; }
+.vihko .step .sp .katex-display > .katex { text-align: left; }
+.vihko .syms { display: flex; flex-wrap: wrap; gap: 2px; }
+.vihko .syms .tb { min-width: 40px; padding: 0 8px; font-weight: 600; }
+.vihko .task-foot { flex-wrap: wrap; }
+.fc .alt { margin-top: 24px; width: 100%; text-align: left; display: flex; flex-direction: column; gap: 12px; }
+.fc .alt .alt-q { font-size: var(--m); white-space: pre-wrap; }
+.fc .alt .math-block { overflow-x: auto; overflow-y: hidden; }
+.fc .a .math-block { display: block; overflow-x: auto; overflow-y: hidden; }
+.fc .math-block .katex-display { margin: 0.35em 0; }
 .ed-menu { position: fixed; z-index: 50; width: 280px; max-height: 320px; overflow-y: auto; padding: 6px; background: var(--card); border-radius: var(--r2); box-shadow: 0 12px 36px rgba(0,50,73,.2), 0 0 0 1px var(--line); }
 .ed-menu button { display: flex; flex-direction: column; align-items: flex-start; width: 100%; min-height: 44px; padding: 6px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .ed-menu button b { font-size: var(--m); }
 .ed-menu button.on, .ed-menu button:hover { background: var(--card2); }
 @media (max-width: 640px) {
+  .vihko .step { grid-template-columns: 1fr; gap: 2px; }
+  .vihko .step .sp:empty { display: none; }
   .ed-doc { padding: 24px 20px 32px; }
   .ed-bar { padding: 4px 8px; top: 60px; }
   .ed-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -8px; padding: 0 8px; }

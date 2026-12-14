@@ -26,6 +26,19 @@ export function useMath(need: boolean) {
   return ready || !!k;
 }
 
+/** Kaavanapit: näkyvä merkki, LaTeX ja nimi. */
+export const SYMS: [string, string, string][] = [
+  ['a⁄b', '\\frac{}{}', 'Murtoluku'], ['√', '\\sqrt{}', 'Neliöjuuri'], ['x²', '^{2}', 'Potenssi'], ['xₙ', '_{}', 'Alaindeksi'], ['·', '\\cdot ', 'Kertomerkki'],
+  ['±', '\\pm ', 'Plus-miinus'], ['≈', '\\approx ', 'Likimain'], ['≤', '\\leq ', 'Pienempi tai yhtä suuri'], ['≥', '\\geq ', 'Suurempi tai yhtä suuri'],
+  ['π', '\\pi ', 'Pii'], ['Δ', '\\Delta ', 'Delta'], ['°', '^\\circ ', 'Aste'], ['→', '\\rightarrow ', 'Nuoli'], ['teksti', '\\text{}', 'Teksti tai yksikkö kaavassa'],
+];
+
+/** Lisää kaavanapin LaTeXin kohtaan a–b; palauttaa uuden tekstin ja kursorin paikan (ensimmäisten {} sisällä). */
+export const putSnippet = (v: string, a: number, b: number, snip: string) => {
+  const brace = snip.indexOf('{}');
+  return { v: v.slice(0, a) + snip + v.slice(b), at: a + (brace >= 0 ? brace + 1 : snip.length) };
+};
+
 /** Puhdistetun muistiinpano-HTML:n kaavaelementit näkyviksi. */
 export const withMath = (html: string) =>
   html.replace(/<(span|div)( [^>]*?data-latex="([^"]*)"[^>]*)><\/\1>/g, (_m, tag: string, attrs: string, l: string) =>
@@ -38,6 +51,7 @@ export const textWithMath = (s: string) => {
   for (const m of s.matchAll(MATH_IN_TEXT)) {
     out += esc(s.slice(last, m.index)) + (m[1] !== undefined ? `<span class="math-block">${tex(m[1].trim(), true)}</span>` : `<span class="math">${tex(m[2])}</span>`);
     last = m.index! + m[0].length;
+    if (m[1] !== undefined && s[last] === '\n') last++; // kaavarivi on jo oma rivinsä
   }
   return out + esc(s.slice(last));
 };

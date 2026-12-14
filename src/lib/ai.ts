@@ -352,3 +352,27 @@ export async function testConnection(s: AiSettings): Promise<string> {
   const t = await ask({ system: 'Vastaa yhdellä sanalla.', user: 'Sano "toimii".', maxTokens: 400 }, s);
   return t.trim().slice(0, 40);
 }
+
+export interface TaskVariant {
+  q: string;
+  steps: string[];
+  ans: string;
+}
+
+/** Sama laskutehtävä uusilla luvuilla, ratkaisuineen. */
+export async function sameTaskNewNumbers(t: TaskVariant, signal?: AbortSignal): Promise<TaskVariant> {
+  const out = await ask({
+    signal,
+    json: true,
+    maxTokens: 3000,
+    system: `Teet lukiolaiselle harjoitustehtävän. ${LANG}
+Saat laskutehtävän ja sen ratkaisun. Tee SAMA tehtävä uusilla luvuilla: sama tehtävätyyppi, samat ratkaisuvaiheet ja sama vaikeustaso, mutta eri luvut (tarvittaessa myös eri tilanne). Valitse luvut niin, että laskut menevät siististi. Laske ratkaisu huolellisesti ja tarkista vastaus sijoittamalla.
+Vastaa vain JSONina: {"q": "tehtävänanto, kaavat $…$-merkkien välissä", "steps": ["ratkaisun vaihe", "…"], "ans": "vastaus yksikköineen, kaavat $…$-merkkien välissä"}.
+Jokainen steps-rivi on pelkkää LaTeXia ilman $-merkkejä, yksi välivaihe per rivi. Sanat ja yksiköt \\text{}-komennolla.`,
+    user: `Tehtävä: ${t.q}\n\nRatkaisu:\n${t.steps.filter((s) => s.trim()).join('\n') || '(ei ratkaisua)'}\n\nVastaus: ${t.ans || '(ei vastausta)'}`,
+  });
+  const r = parseJson<Partial<TaskVariant>>(out);
+  const steps = Array.isArray(r.steps) ? r.steps.map(String).map((s) => s.replace(/^\$+|\$+$/g, '').trim()).filter(Boolean) : [];
+  if (typeof r.q !== 'string' || !r.q.trim() || !steps.length) throw new AiError('Tekoäly ei tehnyt tehtävää. Yritä uudelleen.');
+  return { q: r.q.trim(), steps, ans: String(r.ans ?? '').trim() };
+}

@@ -19,6 +19,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { toast } from '../App';
 import { addCards, getData, updatePage, type Page } from '../lib/db';
 import { fileUrl, loadFiles, onFiles, putFile, shrink } from '../lib/files';
+import { SYMS } from '../lib/math';
 import { noteHtml } from '../lib/note';
 
 /* ---------- omat palat ---------- */
@@ -147,11 +148,6 @@ const MathBlock = BlockMath.extend({
 }).configure({ onClick: clickMath(true), katexOptions: { throwOnError: false, displayMode: true } });
 /** Kaava tekstinä korttiin ja kohdan etsintään. */
 const leafText = (n: PMNode) => (n.type.name === 'inlineMath' ? `$${n.attrs.latex}$` : n.type.name === 'blockMath' ? `$$${n.attrs.latex}$$` : ' ');
-const SYMS: [string, string, string][] = [
-  ['a⁄b', '\\frac{}{}', 'Murtoluku'], ['√', '\\sqrt{}', 'Neliöjuuri'], ['x²', '^{2}', 'Potenssi'], ['xₙ', '_{}', 'Alaindeksi'], ['·', '\\cdot ', 'Kertomerkki'],
-  ['±', '\\pm ', 'Plus-miinus'], ['≈', '\\approx ', 'Likimain'], ['≤', '\\leq ', 'Pienempi tai yhtä suuri'], ['≥', '\\geq ', 'Suurempi tai yhtä suuri'],
-  ['π', '\\pi ', 'Pii'], ['Δ', '\\Delta ', 'Delta'], ['°', '^\\circ ', 'Aste'], ['→', '\\rightarrow ', 'Nuoli'], ['teksti', '\\text{}', 'Teksti tai yksikkö kaavassa'],
-];
 type MathEd = { pos: number | null; block: boolean; latex: string; x: number; y: number; top: number } | null;
 
 type Item = { key: string; label: string; hint: string; run: (e: TEditor, r: Range) => void };

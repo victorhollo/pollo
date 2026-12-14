@@ -78,7 +78,7 @@ function PrintDoc({ doc }: { doc: Doc }) {
       {doc.pages.map(({ page, cards }) => (
         <section key={page.id}>
           {!single && <h2>{page.title || 'Nimetön'}</h2>}
-          {page.type === 'muistiinpano'
+          {page.type !== 'materiaali'
             ? <NoteView body={page.body} />
             : page.body.trim() && <p style={{ whiteSpace: 'pre-wrap' }}>{page.body.trim()}</p>}
           {cards.length > 0 && (

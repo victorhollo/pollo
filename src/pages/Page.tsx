@@ -14,12 +14,15 @@ import { ModulePicker } from '../components/ModulePicker';
 import { History } from '../components/History';
 import { Export } from '../components/Export';
 import { pageDoc } from '../lib/export';
+import { Vihko } from '../components/Vihko';
+import { isVihko } from '../lib/vihko';
 
 const Editor = lazy(() => import('../components/Editor'));
 
 const TABS: Record<string, [string, string][]> = {
   muistiinpano: [['muistiinpano', 'Muistiinpano'], ['kortit', 'Kortit'], ['visa', 'Visa']],
   materiaali: [['teksti', 'Teksti'], ['kortit', 'Kortit'], ['visa', 'Visa']],
+  laskuvihko: [['tehtavat', 'Tehtävät'], ['kortit', 'Kortit']],
 };
 export const TYPE_LABEL: Record<string, string> = { muistiinpano: 'Muistiinpano', materiaali: 'Materiaali', ajatuskartta: 'Ajatuskartta', laskuvihko: 'Laskuvihko' };
 
@@ -32,7 +35,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
   const nv = d.versions.filter((v) => v.pageId === id).length;
   const mod = moduleOfPage(d, id);
   const subj = subjectOf(d, mod);
-  const tabs = TABS[p.type] ?? TABS.muistiinpano;
+  const tabs = (p.type === 'laskuvihko' && p.body.trim() && !isVihko(p.body) ? null : TABS[p.type]) ?? TABS.muistiinpano;
   const t = tabs.some(([k]) => k === tab) ? tab! : tabs[0][0];
   const n = d.cards.filter((c) => c.pageId === id).length;
   const src = p.sourceId ? d.pages.find((x) => x.id === p.sourceId) : undefined;
@@ -104,7 +107,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
           </a>
         ))}
       </nav>
-      {t === 'kortit' ? <Cards m={p} /> : t === 'visa' ? <Quiz m={p} /> : t === 'teksti' ? <Source m={p} /> : <Notes m={p} />}
+      {t === 'kortit' ? <Cards m={p} /> : t === 'visa' ? <Quiz m={p} /> : t === 'teksti' ? <Source m={p} /> : t === 'tehtavat' ? <Vihko key={'vihko-' + p.id} page={p} /> : <Notes m={p} />}
     </>
   );
 }

@@ -4,7 +4,7 @@ import { toast } from '../App';
 import { restoreVersion, useData, versionsOf, type Page } from '../lib/db';
 import { NoteView } from './NoteView';
 
-const WHY: Record<string, string> = { tekoäly: 'ennen tekoälyn muutosta', palautus: 'ennen palautusta', synkka: 'toiselta laitteelta' };
+const WHY: Record<string, string> = { tekoäly: 'ennen tekoälyn muutosta', palautus: 'ennen palautusta', synkka: 'toiselta laitteelta', poisto: 'ennen tehtävän poistoa' };
 const when = (t: number) => {
   const d = new Date(t);
   const day = d.toDateString() === new Date().toDateString() ? 'tänään' : d.toLocaleDateString('fi-FI', { weekday: 'short', day: 'numeric', month: 'numeric', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
@@ -55,7 +55,7 @@ export function History({ page, onClose }: { page: Page; onClose: () => void }) 
               <div className="eyebrow">{v ? `Versio ${when(v.at)}` : 'Nykyinen'}</div>
               <h3>{shown.title || 'Nimetön'}</h3>
               <div className="note">
-                {page.type === 'muistiinpano' ? (
+                {page.type !== 'materiaali' ? (
                   <NoteView body={shown.body} />
                 ) : (
                   <p style={{ whiteSpace: 'pre-wrap' }}>{shown.body}</p>

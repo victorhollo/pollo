@@ -1,6 +1,7 @@
 // Muistiinpanon muoto. Uudet muistiinpanot ovat editorin HTML:ää, vanhat ja tekoälyn tekemät Markdownia.
 // noteHtml() näyttää kummankin, noteMd() antaa tekoälylle ja viennille Markdownin, noteText() haulle tekstin.
 import { MATH_IN_TEXT } from './math';
+import { isVihko, readVihko, usedTasks } from './vihko';
 
 export const isHtml = (s: string) => s.trimStart().startsWith('<');
 
@@ -67,7 +68,20 @@ export function mdToHtml(md: string): string {
   return out.join('');
 }
 
-export const noteHtml = (body: string) => (!body.trim() ? '' : isHtml(body) ? body : mdToHtml(body));
+/** Laskuvihko tavallisena sivuna: tehtävä otsikkona, ratkaisun vaiheet kaavariveinä. */
+const vihkoHtml = (body: string) =>
+  usedTasks(readVihko(body))
+    .map((t, i) =>
+      [
+        `<h2>Tehtävä ${i + 1}</h2>`,
+        ...t.q.trim().split(/\n+/).filter(Boolean).map((l) => `<p>${inl(l)}</p>`),
+        ...t.steps.filter((x) => x.trim()).map((x) => mathEl(x, true)),
+        t.ans.trim() && `<p><strong>Vastaus:</strong> ${inl(t.ans.trim())}</p>`,
+      ].join(''),
+    )
+    .join('');
+
+export const noteHtml = (body: string) => (!body.trim() ? '' : isVihko(body) ? vihkoHtml(body) : isHtml(body) ? body : mdToHtml(body));
 
 const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html').body;
 
@@ -134,15 +148,15 @@ export function htmlToMd(html: string): string {
 }
 
 /** Muistiinpano Markdownina tekoälylle ja vientiin. Materiaalin teksti palautuu sellaisenaan. */
-export const noteMd = (body: string) => (isHtml(body) ? htmlToMd(body) : body);
+export const noteMd = (body: string) => (isVihko(body) ? htmlToMd(vihkoHtml(body)) : isHtml(body) ? htmlToMd(body) : body);
 
 const textCache = new Map<string, string>();
 /** Pelkkä teksti hakua varten. */
 export function noteText(body: string): string {
-  if (!isHtml(body)) return body;
+  if (!isHtml(body) && !isVihko(body)) return body;
   let t = textCache.get(body);
   if (t === undefined) {
-    const el = parse(body.replace(/<\/(p|h\d|li|td|th|summary)>/g, ' $&'));
+    const el = parse(noteHtml(body).replace(/<\/(p|h\d|li|td|th|summary)>/g, ' $&'));
     t = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
     if (textCache.size > 500) textCache.clear();
     textCache.set(body, t);
