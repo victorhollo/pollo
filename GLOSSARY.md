@@ -26,7 +26,7 @@ Lukujärjestyksen tuntiryhmä, johon moduuli kuuluu jakson ajan. Palkki ratkaise
 Päivä, jona moduulin koe on. Kertaus ajastetaan sen mukaan.
 
 **Sivu**:
-Moduulin yksittäinen sisältö: muistiinpano, ajatuskartta tai materiaali.
+Moduulin yksittäinen sisältö: muistiinpano, materiaali, ajatuskartta tai laskuvihko.
 
 ## Sivutyypit
 
@@ -42,6 +42,9 @@ _Avoid_: Lähde, tiedosto
 Sivu, jolla asiat ovat puuna keskeisen aiheen ympärillä.
 _Avoid_: Mind map, käsitekartta
 
+**Laskuvihko**:
+Sivu, jolle ratkaistaan laskutehtäviä vaiheittain.
+
 **Lähde** (suhde):
 Muistiinpano voi viitata materiaaliin, josta se on tehty.
 
@@ -56,9 +59,6 @@ Kortti, jonka kysymys on laskutehtävä ja vastaus ratkaisu vaiheineen.
 
 **Sanakortti**:
 Kortti, jossa on sanapari kahdella kielellä ja jota kerrataan kumpaankin suuntaan.
-
-**Laskuvihko**:
-Sivu, jolle ratkaistaan laskutehtäviä vaiheittain.
 
 **Kertaus**:
 Korttien läpikäynti FSRS-aikataulun mukaan.
