@@ -19,6 +19,9 @@ _Avoid_: Periodi
 **Koeviikko**:
 Jakson viimeinen viikko, jolloin jakson moduulien kokeet pidetään.
 
+**Palkki**:
+Lukujärjestyksen tuntiryhmä, johon moduuli kuuluu jakson ajan. Palkki ratkaisee moduulin koepäivän.
+
 **Koepäivä**:
 Päivä, jona moduulin koe on. Kertaus ajastetaan sen mukaan.
 
@@ -47,6 +50,15 @@ Muistiinpano voi viitata materiaaliin, josta se on tehty.
 **Kortti**:
 Kysymys–vastaus-pari, joka kuuluu aina tasan yhteen sivuun.
 _Avoid_: Flashcard, muistikortti
+
+**Tehtäväkortti**:
+Kortti, jonka kysymys on laskutehtävä ja vastaus ratkaisu vaiheineen.
+
+**Sanakortti**:
+Kortti, jossa on sanapari kahdella kielellä ja jota kerrataan kumpaankin suuntaan.
+
+**Laskuvihko**:
+Sivu, jolle ratkaistaan laskutehtäviä vaiheittain.
 
 **Kertaus**:
 Korttien läpikäynti FSRS-aikataulun mukaan.

@@ -32,7 +32,9 @@ YO-näkymä kokoaa oppiaineen kaikki moduulit yhteen.
 - Kunnon editori (TipTap): otsikot, listat, lihavointi, korostusvärit, taulukot, kuvat, "Muista!"-laatikot ja avattavat osiot
 - Kauttaviiva-valikko (/otsikko, /taulukko, /kuva …), tallentuu itsestään
 - Maalaa tekstiä → "Tee kortti", ja kortti linkittyy sivuun
-- Kaavojen tuki (KaTeX), valmiiksi laskuvihkoa varten
+- Kaavojen tuki (KaTeX)
+- Laskuvihko (MA, FY, KE) sivuna samaan rakenteeseen; epäonnistuneen ratkaisun voi merkitä → tehtäväkortti
+- Tehtäväkortti: kysymys = laskutehtävä, vastaus = ratkaisu vaiheineen; "Sama tehtävä uusilla luvuilla" tekoälyllä
 
 ### 3. Materiaalit sisään
 - Kuvat kirjan sivuista: Gemini lukee kuvan (paljon tarkempi kuin nykyinen), ilman avainta tunnistus tehdään selaimessa
@@ -57,7 +59,6 @@ YO-näkymä kokoaa oppiaineen kaikki moduulit yhteen.
 - Keskustelu, joka vastaa vain omien muistiinpanojen ja materiaalien pohjalta ja kertoo lähteen (mikä sivu)
 
 ### Myöhemmin
-- Laskuvihko (matematiikka, fysiikka, kemia) yhdistetään sivuksi samaan rakenteeseen
 
 ## Päätetty (13.12.2026)
 - Google Drive -synkka automaattisesti, käsin otettava varmuuskopio jää lisäksi
@@ -91,4 +92,12 @@ YO-näkymä kokoaa oppiaineen kaikki moduulit yhteen.
 - Kortittomat sivut lasketaan puutteeksi, napista "Tee kortit tekoälyllä"
 - Valmiusmittari = korttien arvioitu muistaminen koepäivänä + kortitettujen sivujen osuus
 - Harjoituskoe noin viikkoa ennen: vapaaehtoinen visa, väärin menneistä ehdotuskortit jotka hyväksyt itse
+- Palkki: jakson alussa syötetään koeviikon aikataulu palkeittain ja moduulin palkki → koepäivä automaattisesti; palkkien tuntiajat (vapaaehtoinen) antavat lukujärjestyksen
+- "Aloita jakso N": yksi näkymä, jossa moduulit (5–7), palkit ja koeviikon päivät; edellisen jakson moduulit jatkavat pitkän ajan kertauksessa
+- Valmiusmittari laskuaineissa painottaa tehtäväkortteja
+
+### Aineiden erot (pääaineet MA, FY, KE, ÄI, EN)
+- Kaavoja ei opetella korteilla (MAOL sallittu), vaan menetelmän tunnistamista
+- Sanapari = yksi kortti, suunnat ajastetaan erikseen, esimerkkilause (tekoäly voi ehdottaa)
+- "Arvioi kirjoitelmana" (ÄI/EN): YO-kriteerien pisteet ja palaute tallentuvat sivulle
 - Painopiste: äpin pitää selvästi auttaa kertaamaan ja jaksottamaan opiskelu koeviikkoja varten
