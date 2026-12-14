@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MathText } from '../components/MathText';
 import { explainCard, hasKey, sameTaskNewNumbers, type TaskVariant } from '../lib/ai';
-import { getData, liveCards, logReview, uid, updatePage, useData, type Card } from '../lib/db';
+import { getData, liveCards, logReview, updatePage, useData, type Card } from '../lib/db';
 import { tex } from '../lib/math';
 import { noteMd } from '../lib/note';
-import { readVihko, writeVihko } from '../lib/vihko';
+import { appendTask, blocksToTask, readDoc, taskAround } from '../lib/vihko';
 import { href } from '../lib/router';
 import { fmtInterval, grade, GRADES, preview } from '../lib/srs';
 import { plural, todayQueue } from '../lib/stats';
@@ -96,7 +96,8 @@ export function Review({ query }: { query: URLSearchParams }) {
     const c = new AbortController();
     altCtrl.current = c;
     const p = d.pages.find((x) => x.id === card.pageId);
-    const t = p && readVihko(p.body).find((x) => x.id === card.taskId);
+    const bs = p && taskAround(readDoc(p.body)?.blocks ?? [], card.taskId);
+    const t = bs && bs.length ? blocksToTask(bs) : undefined;
     setAlt({ id: card.id });
     try {
       const v = await sameTaskNewNumbers(t ?? { q: card.front, steps: card.back.split('\n'), ans: '' }, c.signal);
@@ -108,7 +109,7 @@ export function Review({ query }: { query: URLSearchParams }) {
   const keepAlt = () => {
     const p = card && d.pages.find((x) => x.id === card.pageId);
     if (!p || !alt?.v) return;
-    updatePage(p.id, { body: writeVihko([...readVihko(p.body), { ...alt.v, id: uid(), from: card.taskId }]) });
+    updatePage(p.id, { body: appendTask(p.body, alt.v) });
     setAlt({ ...alt, added: true });
   };
 

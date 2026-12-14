@@ -1,7 +1,7 @@
 // Muistiinpanon muoto. Uudet muistiinpanot ovat editorin HTML:ää, vanhat ja tekoälyn tekemät Markdownia.
 // noteHtml() näyttää kummankin, noteMd() antaa tekoälylle ja viennille Markdownin, noteText() haulle tekstin.
 import { MATH_IN_TEXT } from './math';
-import { isVihko, readVihko, usedTasks } from './vihko';
+import { blockText, isVihko, mathLine, readDoc } from './vihko';
 
 export const isHtml = (s: string) => s.trimStart().startsWith('<');
 
@@ -68,17 +68,19 @@ export function mdToHtml(md: string): string {
   return out.join('');
 }
 
-/** Laskuvihko tavallisena sivuna: tehtävä otsikkona, ratkaisun vaiheet kaavariveinä. */
+/** Laskuvihko (Mathbook) tavallisena sivuna historiaan, vientiin ja hakuun. */
 const vihkoHtml = (body: string) =>
-  usedTasks(readVihko(body))
-    .map((t, i) =>
-      [
-        `<h2>Tehtävä ${i + 1}</h2>`,
-        ...t.q.trim().split(/\n+/).filter(Boolean).map((l) => `<p>${inl(l)}</p>`),
-        ...t.steps.filter((x) => x.trim()).map((x) => mathEl(x, true)),
-        t.ans.trim() && `<p><strong>Vastaus:</strong> ${inl(t.ans.trim())}</p>`,
-      ].join(''),
-    )
+  (readDoc(body)?.blocks ?? [])
+    .map((b) => {
+      if (b.type === 'text') return blockText(b.html ?? '').split('\n').filter(Boolean).map((l) => `<p>${inl(l)}</p>`).join('');
+      if (b.type === 'math') return mathLine(b) ? mathEl(mathLine(b), true) : '';
+      if (b.type === 'graph') return `<p><em>Kuvaaja</em> ${(b.fns ?? []).filter((f) => f.trim()).map((f) => mathEl(f)).join(', ')}</p>`;
+      if (b.type === 'table') {
+        const rows = (b.rows ?? []).filter((r) => r.some((c) => String(c).trim()));
+        return rows.length ? `<table>${rows.map((r) => `<tr>${r.map((c) => `<td>${esc(String(c))}</td>`).join('')}</tr>`).join('')}</table>` : '';
+      }
+      return b.type === 'draw' ? '<p><em>Piirros</em></p>' : b.type === 'image' ? '<p><em>Kuva</em></p>' : '';
+    })
     .join('');
 
 export const noteHtml = (body: string) => (!body.trim() ? '' : isVihko(body) ? vihkoHtml(body) : isHtml(body) ? body : mdToHtml(body));

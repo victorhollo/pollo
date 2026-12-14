@@ -22,7 +22,7 @@ const Editor = lazy(() => import('../components/Editor'));
 const TABS: Record<string, [string, string][]> = {
   muistiinpano: [['muistiinpano', 'Muistiinpano'], ['kortit', 'Kortit'], ['visa', 'Visa']],
   materiaali: [['teksti', 'Teksti'], ['kortit', 'Kortit'], ['visa', 'Visa']],
-  laskuvihko: [['tehtavat', 'Tehtävät'], ['kortit', 'Kortit']],
+  laskuvihko: [['tehtavat', 'Vihko'], ['kortit', 'Kortit']],
 };
 export const TYPE_LABEL: Record<string, string> = { muistiinpano: 'Muistiinpano', materiaali: 'Materiaali', ajatuskartta: 'Ajatuskartta', laskuvihko: 'Laskuvihko' };
 

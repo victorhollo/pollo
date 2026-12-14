@@ -43,7 +43,8 @@ Sivu, jolla asiat ovat puuna keskeisen aiheen ympärillä.
 _Avoid_: Mind map, käsitekartta
 
 **Laskuvihko**:
-Sivu, jolle ratkaistaan laskutehtäviä vaiheittain.
+Sivu, jolle ratkaistaan laskutehtäviä vaiheittain. Se on Mathbook-vihko: kirjoittaminen ja laskeminen tapahtuvat Mathbookissa, ja vihko kuuluu Pöllössä moduuliin kuten muutkin sivut.
+_Vältä_: oma laskueditori
 
 **Lähde** (suhde):
 Muistiinpano voi viitata materiaaliin, josta se on tehty.
@@ -62,7 +63,7 @@ Kysymys–vastaus-pari, joka kuuluu aina tasan yhteen sivuun. Muistiinpanosta te
 _Avoid_: Flashcard, muistikortti
 
 **Tehtäväkortti**:
-Kortti, jonka kysymys on laskutehtävä ja vastaus ratkaisu vaiheineen. Syntyy laskuvihkon tehtävästä, joka ei ratkennut.
+Kortti, jonka kysymys on laskutehtävä ja vastaus ratkaisu vaiheineen. Syntyy laskuvihkon tehtävästä, jonka opiskelija haluaa kerrata.
 
 **Sanakortti**:
 Kortti, jossa on sanapari kahdella kielellä ja jota kerrataan kumpaankin suuntaan.
