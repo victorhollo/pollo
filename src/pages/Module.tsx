@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Export } from '../components/Export';
+import { moduleDoc } from '../lib/export';
 import { Ring, hueStyle, ICON, pct, shortDate } from '../components/ui';
 import { addPage, cardsOfModule, examDateOf, jaksoKey, jaksoLabel, pagesOf, reorderPages, subjectOf, updateModule, useData, type Data } from '../lib/db';
 import { go, href } from '../lib/router';
@@ -67,6 +69,7 @@ export function ModulePage({ id }: { id: string }) {
             {plural(pages.length, 'sivu', 'sivua')} · {plural(cc.total, 'kortti', 'korttia')} · muisti {pct(mem)}
             {ex ? ` · ${ex.toLowerCase()}` : exam ? ` · koe oli ${new Date(exam).toLocaleDateString('fi-FI')}` : ''}
             <button className="btn ghost" onClick={() => setEdit(!edit)}>Muokkaa</button>
+            {pages.length > 0 && <Export doc={() => moduleDoc(d, id)} />}
           </div>
         </div>
         <div className="row">

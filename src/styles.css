@@ -381,3 +381,24 @@ input.search { border: 0; border-bottom: 1px solid var(--line); border-radius: 0
   .nav { gap: 0; }
   .hide-xs { display: none; }
 }
+
+/* ---------- vienti: tulostusasettelu ---------- */
+.hit.opt { flex-direction: column; align-items: flex-start; gap: 0; padding: 12px 16px; background: var(--card2); }
+.hit.opt:hover { background: var(--line); }
+.print-doc { display: none; }
+@media print {
+  @page { margin: 18mm 16mm; }
+  body.printing { background: #fff; }
+  body.printing > :not(.print-doc) { display: none !important; }
+  .print-doc { display: block; color: #000; font: 11pt/1.5 Archivo, system-ui, sans-serif; }
+  .print-doc .eyebrow { color: #3D6B6B; }
+  .print-doc h1 { font-size: 22pt; line-height: 1.15; margin: 4pt 0 16pt; color: #003249; }
+  .print-doc h2 { font-size: 15pt; margin: 20pt 0 6pt; color: #003249; break-after: avoid; }
+  .print-doc section + section h2 { border-top: 1px solid #ccd; padding-top: 12pt; }
+  .print-doc h3 { font-size: 12pt; margin: 12pt 0 4pt; break-after: avoid; }
+  .print-doc p, .print-doc li { margin: 0 0 4pt; }
+  .print-doc ul { padding-left: 16pt; margin: 0 0 6pt; }
+  .print-doc table { width: 100%; border-collapse: collapse; font-size: 10pt; }
+  .print-doc th, .print-doc td { text-align: left; vertical-align: top; padding: 4pt 6pt; border-bottom: 1px solid #dde; break-inside: avoid; }
+  .print-doc th { width: 45%; font-weight: 700; }
+}

@@ -12,6 +12,8 @@ import { cardStatus, plural } from '../lib/stats';
 import { Missing } from './Module';
 import { ModulePicker } from '../components/ModulePicker';
 import { History } from '../components/History';
+import { Export } from '../components/Export';
+import { pageDoc } from '../lib/export';
 
 const TABS: Record<string, [string, string][]> = {
   muistiinpano: [['muistiinpano', 'Muistiinpano'], ['kortit', 'Kortit'], ['visa', 'Visa']],
@@ -66,6 +68,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
         <span style={{ marginLeft: 'auto' }}>Tallentuu: {subj?.name ?? '–'} › {mod?.code || mod?.name}</span>
         <button className="btn ghost" onClick={() => setHist(true)}>Historia{nv ? ` ${nv}` : ''}</button>
         <button className="btn ghost" onClick={() => setMoving(true)}>Siirrä…</button>
+        <Export doc={() => pageDoc(d, p)} />
         {!p.deleted && (
           <button
             className="btn ghost"
@@ -211,9 +214,6 @@ function Notes({ m }: { m: Page }) {
             Tee uudelleen
           </button>
         )}
-        <button className="btn ghost" onClick={() => print()}>
-          Tulosta
-        </button>
       </div>
     </div>
   );
