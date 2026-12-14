@@ -1,10 +1,10 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { MathText } from '../components/MathText';
 import { toast } from '../App';
 import { hasKey } from '../lib/ai';
 import {
   addCards, addPage, addQuizResult, deleteCard, moduleOfPage, movePage, restorePage, subjectOf, trashPage, updateCard, updatePage, useData,
-  type Page, type QuizQ,
+  type Page,
 } from '../lib/db';
 import { cancelJob, clearJob, linkedNote, running, startJob, useJob, type JobKind } from '../lib/jobs';
 import { go, href } from '../lib/router';
@@ -17,6 +17,7 @@ import { pageDoc } from '../lib/export';
 import { Vihko } from '../components/Vihko';
 import { isVihko } from '../lib/vihko';
 import { Harjoitus } from '../components/Harjoitus';
+import { QuizRun } from '../components/QuizRun';
 
 const Editor = lazy(() => import('../components/Editor'));
 
@@ -318,16 +319,17 @@ function Cards({ m }: { m: Page }) {
 
 function Quiz({ m }: { m: Page }) {
   const [count, setCount] = useState(10);
+  const [mix, setMix] = useState(true);
   const [run, setRun] = useState(0);
   const job = useJob(m.id, 'quiz');
   const ai = hasKey();
-  const make = () => (setRun(0), void startJob(m.id, 'quiz', { quizCount: count }));
+  const make = () => (setRun(0), void startJob(m.id, 'quiz', { quizCount: count, quizMix: mix }));
   if (!m.quiz?.length || running(job))
     return (
       <JobBox id={m.id} kind="quiz" label="Tehdään visaa">
         <div className="card empty">
           <h2>Testaa, mitä osaat</h2>
-          <p>Monivalintakysymyksiä tästä sivusta. Väärät vastaukset voi lisätä korteiksi.</p>
+          <p>Kysymyksiä tästä sivusta. Väärät vastaukset voi lisätä korteiksi.</p>
           <div className="row" style={{ justifyContent: 'center' }}>
             <div className="seg">
               {[5, 10, 15].map((n) => (
@@ -335,6 +337,10 @@ function Quiz({ m }: { m: Page }) {
                   {n} kysymystä
                 </button>
               ))}
+            </div>
+            <div className="seg">
+              <button className={mix ? 'on' : ''} onClick={() => setMix(true)} title="Monivalinta, täydennä ja avoimet kysymykset">Sekalainen</button>
+              <button className={!mix ? 'on' : ''} onClick={() => setMix(false)}>Vain monivalinta</button>
             </div>
             <button className="btn go" disabled={!ai} onClick={make}>
               Tee visa
@@ -344,121 +350,18 @@ function Quiz({ m }: { m: Page }) {
         </div>
       </JobBox>
     );
-  return <QuizRun key={run + ':' + m.quiz.length + m.quiz[0].q} m={m} qs={m.quiz} again={() => setRun((r) => r + 1)} fresh={make} />;
-}
-
-function QuizRun({ m, qs, again, fresh }: { m: Page; qs: QuizQ[]; again: () => void; fresh: () => void }) {
-  const [i, setI] = useState(0);
-  const [picked, setPicked] = useState<number[]>([]);
-  const [added, setAdded] = useState<Set<number>>(new Set());
-  const q = qs[i];
-  const answered = picked[i] !== undefined;
-  const finished = i >= qs.length;
-  const right = picked.filter((p, k) => p === qs[k].answer).length;
-
-  useEffect(() => {
-    if (finished) addQuizResult({ pageId: m.id, at: Date.now(), right, total: qs.length });
-  }, [finished]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (finished || (e.target as HTMLElement).tagName === 'INPUT') return;
-      const n = Number(e.key);
-      if (!answered && n >= 1 && n <= q.options.length) setPicked((p) => Object.assign([...p], { [i]: n - 1 }));
-      else if (answered && (e.key === 'Enter' || e.key === ' ')) (e.preventDefault(), setI(i + 1));
-    };
-    addEventListener('keydown', onKey);
-    return () => removeEventListener('keydown', onKey);
-  });
-
-  if (finished) {
-    const wrong = qs.map((x, k) => ({ x, k })).filter(({ x, k }) => picked[k] !== x.answer);
-    return (
-      <div className="stack fc-wrap">
-        <div className="card dark">
-          <div className="muted small">Tulos</div>
-          <div className="big-num">
-            {right}/{qs.length}
-          </div>
-          <div className="muted">{right === qs.length ? 'Täydet pisteet.' : right / qs.length >= 0.7 ? 'Hyvä. Katso vielä väärät alta.' : 'Kertaa väärät alta ja yritä uudelleen.'}</div>
-          <div className="row gap24">
-            <button className="btn go" onClick={again}>
-              Tee uudelleen
-            </button>
-            <button className="btn" onClick={fresh}>
-              Uudet kysymykset
-            </button>
-          </div>
-        </div>
-        {wrong.map(({ x, k }) => (
-          <div key={k} className="card stack" style={{ gap: 8 }}>
-            <h3>{x.q}</h3>
-            <div className="small">
-              <span style={{ color: 'var(--bad)' }}>Vastasit: {x.options[picked[k]]}</span>
-              <br />
-              <span style={{ color: 'var(--good)' }}>Oikein: {x.options[x.answer]}</span>
-            </div>
-            {x.explain && <div className="small muted">{x.explain}</div>}
-            <div>
-              <button
-                className="btn"
-                disabled={added.has(k)}
-                onClick={() => {
-                  addCards([{ pageId: m.id, front: x.q, back: x.options[x.answer] + (x.explain ? `\n\n${x.explain}` : '') }]);
-                  setAdded(new Set([...added, k]));
-                }}
-              >
-                {added.has(k) ? 'Lisätty kortiksi' : 'Lisää kortiksi'}
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-  }
-
   return (
-    <div className="fc-wrap stack">
-      <div className="spread">
-        <span className="small muted">
-          Kysymys {i + 1}/{qs.length}
-        </span>
-        <span className="small muted">{right} oikein</span>
-      </div>
-      <div className="bar">
-        <i style={{ width: `${(i / qs.length) * 100}%` }} />
-      </div>
-      <div className="card">
-        <div className="fc" style={{ minHeight: 0, padding: '8px 0', cursor: 'default', alignItems: 'flex-start', textAlign: 'left' }}>
-          <div className="q">{q.q}</div>
-        </div>
-        <div className="opts">
-          {q.options.map((o, k) => (
-            <button
-              key={k}
-              className={`opt ${answered && k === q.answer ? 'right' : ''} ${answered && k === picked[i] && k !== q.answer ? 'wrong' : ''}`}
-              disabled={answered}
-              onClick={() => setPicked((p) => Object.assign([...p], { [i]: k }))}
-            >
-              <span className="k">{k + 1}</span>
-              {o}
-            </button>
-          ))}
-        </div>
-        {answered && (
-          <div className="stack gap24" style={{ gap: 12 }}>
-            {q.explain && <div className={picked[i] === q.answer ? 'ok' : 'err'}>{q.explain}</div>}
-            <div>
-              <button className="btn main" onClick={() => setI(i + 1)}>
-                {i + 1 < qs.length ? 'Seuraava' : 'Katso tulos'} <span className="kbd">Enter</span>
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
+    <QuizRun
+      key={run + ':' + m.quiz.length + m.quiz[0].q}
+      pageId={m.id}
+      qs={m.quiz}
+      again={() => setRun((r) => r + 1)}
+      fresh={make}
+      onFinish={(right, total) => addQuizResult({ pageId: m.id, at: Date.now(), right, total })}
+    />
   );
 }
+
 
 /* ---------- materiaalin teksti ---------- */
 

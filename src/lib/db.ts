@@ -22,6 +22,8 @@ export interface Module {
   jakso?: string; // "2026-2" = lukuvuosi 2026–27, jakso 2
   palkki?: number;
   examDate?: string; // yyyy-mm-dd, ohittaa palkin mukaisen koepäivän
+  /** viimeisin harjoituskoe: kysymykset sivuineen, ettei tekoälyn työ katoa */
+  practice?: { at: number; qs: (QuizQ & { pageId: string })[] };
   created: number;
 }
 

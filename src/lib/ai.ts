@@ -295,7 +295,18 @@ Vastaa vain JSON-muodossa: {"cards":[{"front":"kysymys","back":"vastaus"}]}`,
   return all;
 }
 
-export async function makeQuiz(title: string, text: string, count: number, signal?: AbortSignal): Promise<QuizQ[]> {
+/** Sanojen vertailu aukkotehtävässä: kirjainkoko, välimerkit ja ylimääräiset välit eivät haittaa. */
+export const normAnswer = (t: string) => t.toLowerCase().normalize('NFC').replace(/[.,;:!?"'()]/g, '').replace(/\s+/g, ' ').trim();
+export const gapRight = (given: string, right = '') => right.split('/').some((r) => normAnswer(r) && normAnswer(r) === normAnswer(given));
+
+function validQ(q: QuizQ): boolean {
+  if (!q || typeof q.q !== 'string' || !q.q.trim()) return false;
+  if (q.kind === 'aukko') return typeof q.text === 'string' && !!q.text.trim() && q.q.includes('___');
+  if (q.kind === 'avoin') return typeof q.text === 'string' && !!q.text.trim();
+  return Array.isArray(q.options) && q.options.length >= 2 && q.answer >= 0 && q.answer < q.options.length;
+}
+
+export async function makeQuiz(title: string, text: string, count: number, signal?: AbortSignal, mix = false): Promise<QuizQ[]> {
   // the quiz is made from the whole text; very long texts are sampled evenly
   const parts = chunks(text);
   const n = Math.min(parts.length, Math.ceil(count / 2));
@@ -308,7 +319,18 @@ export async function makeQuiz(title: string, text: string, count: number, signa
         signal,
         json: true,
         maxTokens: 6000,
-        system: `Teet monivalintavisan, jolla opiskelija testaa osaamistaan ennen koetta.
+        system: mix
+          ? `Teet visan, jolla opiskelija testaa osaamistaan ennen koetta.
+${LANG} ${ONLY}
+
+Kysymyksiä on kolmea lajia (noin 60 % mc, 20 % aukko, 20 % avoin):
+- "mc": 4 vaihtoehtoa, tasan yksi oikea. Väärät vaihtoehdot ovat uskottavia, eivät hölmöjä. Ei "kaikki edellä mainitut".
+- "aukko": virke materiaalista, jossa yksi tärkeä käsite on korvattu merkinnällä ___ . "text" on puuttuva sana tai lyhyt ilmaus (1–3 sanaa); hyväksyttävät vaihtoehdot /-merkillä erotettuna.
+- "avoin": kokeen tyylinen lyhyt avoin kysymys (selitä, vertaa, perustele). "text" on tiivis mallivastaus, jossa näkyy, mistä pisteet tulevat. "max" on 2 tai 3 pistettä.
+Kysy ymmärrystä ja tärkeitä asioita, ei sivuseikkoja. "explain" kertoo yhdellä tai kahdella virkkeellä, miksi vastaus on oikea.
+Tee ${per} kysymystä.
+Vastaa vain JSON-muodossa: {"questions":[{"kind":"mc","q":"kysymys","options":["a","b","c","d"],"answer":0,"explain":"…"},{"kind":"aukko","q":"Virke, jossa ___ puuttuu.","text":"sana","explain":"…"},{"kind":"avoin","q":"kysymys","text":"mallivastaus","max":2,"explain":"…"}]}`
+          : `Teet monivalintavisan, jolla opiskelija testaa osaamistaan ennen koetta.
 ${LANG} ${ONLY}
 
 - Jokaisessa kysymyksessä on 4 vaihtoehtoa ja tasan yksi oikea.
@@ -321,17 +343,36 @@ Vastaa vain JSON-muodossa: {"questions":[{"q":"kysymys","options":["a","b","c","
       }),
     );
     qs.push(
-      ...(j.questions ?? []).filter(
-        (q) => q && typeof q.q === 'string' && Array.isArray(q.options) && q.options.length >= 2 && q.answer >= 0 && q.answer < q.options.length,
-      ),
+      ...(j.questions ?? [])
+        .map((q) => (q && q.kind !== 'aukko' && q.kind !== 'avoin' ? { ...q, kind: undefined } : { ...q, options: [], answer: 0, max: q.kind === 'avoin' ? Math.max(1, Math.min(6, Number(q.max) || 2)) : undefined }))
+        .filter(validQ),
     );
   }
   return shuffleOptions(qs.slice(0, count));
 }
 
+/** Avoimen kysymyksen pisteytys mallivastausta vasten. */
+export async function gradeOpen(q: QuizQ, answer: string, signal?: AbortSignal): Promise<{ points: number; comment: string }> {
+  const max = q.max ?? 2;
+  const j = parseJson<{ points?: number; comment?: string }>(
+    await ask({
+      signal,
+      json: true,
+      maxTokens: 1500,
+      system: `Pisteytät lukiolaisen lyhyen vastauksen kokeen tapaan mallivastausta vasten. ${LANG}
+Pisteet 0–${max}, puolikkaat sallittu. Anna pisteet sisällöstä, älä kielestä. Puhuttele opiskelijaa sinä-muodossa.
+"comment": yksi tai kaksi virkettä: mikä oli oikein ja mitä puuttui.
+Vastaa vain JSONina: {"points": n, "comment": "…"}`,
+      user: `Kysymys: ${q.q}\nMallivastaus: ${q.text}\n\nOpiskelijan vastaus: ${answer}`,
+    }),
+  );
+  return { points: Math.max(0, Math.min(max, Math.round((Number(j.points) || 0) * 2) / 2)), comment: String(j.comment ?? '').trim() };
+}
+
 /** Models like to put the right answer first; mix the order. */
 function shuffleOptions(qs: QuizQ[]): QuizQ[] {
   return qs.map((q) => {
+    if (q.kind) return q;
     const idx = q.options.map((_, i) => i).sort(() => Math.random() - 0.5);
     return { ...q, options: idx.map((i) => String(q.options[i])), answer: idx.indexOf(q.answer) };
   });

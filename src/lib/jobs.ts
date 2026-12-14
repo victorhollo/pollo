@@ -34,7 +34,7 @@ export const running = (j?: Job) => !!j && !j.error && j.result === undefined;
 export const clearJob = (id: string, kind: JobKind) => put(key(id, kind), null);
 export const cancelJob = (id: string, kind: JobKind) => ctrls[key(id, kind)]?.abort();
 
-export async function startJob(id: string, kind: JobKind, opts: { quizCount?: number } = {}) {
+export async function startJob(id: string, kind: JobKind, opts: { quizCount?: number; quizMix?: boolean } = {}) {
   const k = key(id, kind);
   if (running(jobs[k])) return;
   const d = getData();
@@ -61,7 +61,7 @@ export async function startJob(id: string, kind: JobKind, opts: { quizCount?: nu
       const n = addCards(cards.map((c) => ({ ...c, pageId: id })));
       put(k, { kind, done: 1, total: 1, result: n ? `${n} uutta korttia lisätty.` : 'Uusia kortteja ei tullut (samat olivat jo).' });
     } else {
-      const quiz = await makeQuiz(m.title, text, opts.quizCount ?? 10, ctrl.signal);
+      const quiz = await makeQuiz(m.title, text, opts.quizCount ?? 10, ctrl.signal, opts.quizMix);
       if (!quiz.length) throw new Error('Visaa ei saatu tehtyä. Yritä uudelleen.');
       updatePage(id, { quiz });
       put(k, { kind, done: 1, total: 1, result: '' });
