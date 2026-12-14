@@ -77,5 +77,12 @@ Paikka, jossa poistettu sivu kortteineen ja kertaushistorioineen odottaa palautt
 Sivun aiemmat versiot, joista minkä tahansa voi palauttaa.
 
 **Synkka**:
-Kaikkien tietojen automaattinen tallennus käyttäjän omaan Google Driveen.
+Kaikkien tietojen automaattinen tallennus käyttäjän omaan Google Driveen, josta ne siirtyvät myös hänen muille laitteilleen.
 _Avoid_: Pilvitallennus
+
+**Varmuuskopio**:
+Käyttäjän itse lataama tiedosto kaikista tiedoista, jonka voi palauttaa myöhemmin.
+
+**Vienti**:
+Sivun tai moduulin tallennus PDF- tai Markdown-tiedostoksi muualla käytettäväksi.
+_Avoid_: Tulostus

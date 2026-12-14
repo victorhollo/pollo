@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ModulePicker } from './components/ModulePicker';
 import { Search } from './components/Search';
+import { SyncBar } from './components/SyncBar';
+import { setSyncNote } from './lib/sync';
 import { useData } from './lib/db';
 import { href, useRoute } from './lib/router';
 import { todayQueue } from './lib/stats';
@@ -27,8 +29,9 @@ export function App() {
     showToast = (t) => {
       setMsg(t);
       clearTimeout(timer);
-      timer = window.setTimeout(() => setMsg(''), 2600);
+      timer = window.setTimeout(() => setMsg(''), t.length > 80 ? 6000 : 2600);
     };
+    setSyncNote(showToast);
   }, []);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -94,7 +97,10 @@ export function App() {
           </nav>
         </div>
       </header>
-      <main>{body}</main>
+      <main>
+        {data && <SyncBar />}
+        {body}
+      </main>
       {data && modal === 'new' && <ModulePicker title="Mihin?" onPick={(mid) => (setModal(''), newNote(mid))} onClose={() => setModal('')} />}
       {data && modal === 'search' && <Search onClose={() => setModal('')} />}
       {msg && <div className="toast">{msg}</div>}

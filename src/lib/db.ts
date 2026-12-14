@@ -102,9 +102,9 @@ export interface Data {
   settings: Settings;
 }
 
-const LISTS = ['subjects', 'modules', 'pages', 'cards', 'log', 'quizzes', 'jaksot', 'versions'] as const;
-type Key = (typeof LISTS)[number] | 'settings';
-const KEYS: Key[] = [...LISTS, 'settings'];
+export const LISTS = ['subjects', 'modules', 'pages', 'cards', 'log', 'quizzes', 'jaksot', 'versions'] as const;
+export type Key = (typeof LISTS)[number] | 'settings';
+export const KEYS: Key[] = [...LISTS, 'settings'];
 const VERSION = 2;
 
 const empty = (): Data => ({ subjects: [], modules: [], pages: [], cards: [], log: [], quizzes: [], jaksot: [], versions: [], settings: {} });
@@ -127,7 +127,11 @@ export async function loadData() {
     KEYS.forEach((k, i) => vals[i] !== undefined && (d[k] = vals[i]));
     data = d as unknown as Data;
   }
-  if (pruneVersions()) void set('pollo.v2.versions', data.versions);
+  const pruned = pruneList(data.versions);
+  if (pruned.length !== data.versions.length) void set('pollo.v2.versions', (data.versions = pruned));
+  stamps = ((await get('pollo.sync.stamps')) as Stamps) ?? {};
+  gone = ((await get('pollo.sync.gone')) as Stamps) ?? {};
+  prev = { ...data };
   ready = true;
   emit();
   void navigator.storage?.persist?.();
@@ -139,8 +143,75 @@ function emit() {
 }
 
 function save(...keys: Key[]) {
+  const now = Date.now();
+  for (const k of keys) track(k, now);
   emit();
   for (const k of keys) void set(`pollo.v2.${k}`, data[k]);
+  if (mode !== 'quiet') {
+    void set('pollo.sync.stamps', stamps);
+    void set('pollo.sync.gone', gone);
+    saveSubs.forEach((f) => f());
+  }
+}
+
+/* ---------- synkan kirjanpito ---------- */
+// Jokaisen tietueen viimeisin muutosaika ja poistetut tietueet (milloin poistettu). Muutos tunnistetaan siitä,
+// että muuttunut tietue on aina uusi olio (päivitykset tehdään { ...vanha, ...muutos }).
+
+/** Listan tietue → avain [lista][tunniste] = aika (ms). */
+export type Stamps = Partial<Record<Key, Record<string, number>>>;
+type Rec = Record<string, unknown>;
+export const recKey = (k: Key, r: Rec): string =>
+  k === 'log' ? `${r.cardId}@${r.at}` : k === 'quizzes' ? `${r.pageId}@${r.at}` : k === 'jaksot' ? String(r.key) : String(r.id);
+let stamps: Stamps = {};
+let gone: Stamps = {};
+let prev: Partial<Data> = {};
+/** import: muutokset kirjataan, poistot eivät (varmuuskopion palautus ei poista muiden laitteiden tietoja). quiet: ei kirjata. */
+let mode: 'normal' | 'import' | 'quiet' = 'normal';
+const saveSubs = new Set<() => void>();
+export const onSave = (f: () => void) => (saveSubs.add(f), () => void saveSubs.delete(f));
+
+function track(k: Key, now: number) {
+  const before = prev[k];
+  const after = data[k];
+  prev = { ...prev, [k]: after };
+  if (mode === 'quiet' || before === after) return;
+  const st = (stamps[k] ??= {});
+  if (k === 'settings') return void (st.s = now);
+  const gn = (gone[k] ??= {});
+  const old = new Map(((before ?? []) as Rec[]).map((r) => [recKey(k, r), r]));
+  for (const r of after as unknown as Rec[]) {
+    const id = recKey(k, r);
+    if (old.get(id) !== r) {
+      st[id] = now;
+      delete gn[id];
+    }
+    old.delete(id);
+  }
+  if (mode === 'normal')
+    for (const id of old.keys()) {
+      gn[id] = now;
+      delete st[id];
+    }
+}
+
+export interface SyncData {
+  data: Data;
+  stamps: Stamps;
+  gone: Stamps;
+}
+export const syncSnapshot = (): SyncData => ({ data, stamps, gone });
+
+/** Laittaa yhdistetyn tilan paikalleen. Ei kirjaa muutoksia eikä käynnistä uutta synkkaa. */
+export function applySync(s: SyncData) {
+  mode = 'quiet';
+  data = { ...s.data };
+  stamps = s.stamps;
+  gone = s.gone;
+  save(...KEYS);
+  void set('pollo.sync.stamps', stamps);
+  void set('pollo.sync.gone', gone);
+  mode = 'normal';
 }
 
 export function useData(): Data | null {
@@ -296,18 +367,15 @@ function keepVersion(p: Page, why: Version['why']) {
 }
 
 /** 30 päivää kaikki, sitä vanhemmista sivua kohden viimeisin kultakin päivältä. */
-function pruneVersions(now = Date.now()) {
+export function pruneList(versions: Version[], now = Date.now()) {
   const day = new Map<string, Version>();
-  for (const v of data.versions) {
+  for (const v of versions) {
     if (now - v.saved < 30 * DAY) continue;
     const k = v.pageId + new Date(v.at).toDateString();
     const has = day.get(k);
     if (!has || v.at > has.at) day.set(k, v);
   }
-  const keep = data.versions.filter((v) => now - v.saved < 30 * DAY || day.get(v.pageId + new Date(v.at).toDateString()) === v);
-  if (keep.length === data.versions.length) return false;
-  data.versions = keep;
-  return true;
+  return versions.filter((v) => now - v.saved < 30 * DAY || day.get(v.pageId + new Date(v.at).toDateString()) === v);
 }
 
 /** Palautus: nykyinen tila talteen ensin, joten palautuksenkin voi perua. */
@@ -398,12 +466,21 @@ export function importData(json: string) {
   for (const k of LISTS) next[k] = Array.isArray(d[k]) ? d[k] : [];
   next.settings = d.settings && typeof d.settings === 'object' ? d.settings : {};
   data = next as unknown as Data;
+  mode = 'import';
   save(...KEYS);
+  mode = 'normal';
 }
 
+/** Tyhjentää vain tämän laitteen (ei kirjaa poistoja, joten synkka ei poista muiden laitteiden tietoja). */
 export function wipeData() {
   data = empty();
+  mode = 'quiet';
   save(...KEYS);
+  mode = 'normal';
+  stamps = {};
+  gone = {};
+  void set('pollo.sync.stamps', stamps);
+  void set('pollo.sync.gone', gone);
 }
 
 /* ---------- siirto vanhasta prototyypistä ---------- */

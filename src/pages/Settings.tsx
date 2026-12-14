@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { toast } from '../App';
 import { cleanKey, loadAi, PROVIDERS, saveAi, testConnection, type AiSettings, type Provider } from '../lib/ai';
 import { exportData, importData, useData, wipeData } from '../lib/db';
+import { GOOGLE_CLIENT_ID, startSync, stopSync, syncNow, useSync } from '../lib/sync';
 
 export function Settings() {
   const d = useData()!;
+  const sync = useSync();
   const [s, setS] = useState<AiSettings>(loadAi);
   const [test, setTest] = useState<{ ok: boolean; text: string } | null>(null);
   const [testing, setTesting] = useState(false);
@@ -39,7 +41,7 @@ export function Settings() {
   return (
     <>
       <h1>
-        Asetukset. <span className="g">Kaikki pysyy tällä laitteella.</span>
+        Asetukset. <span className="g">{sync.on ? 'Tiedot ovat tällä laitteella ja Drivessasi.' : 'Kaikki pysyy tällä laitteella.'}</span>
       </h1>
       <div className="grid g2 gap24" style={{ alignItems: 'start' }}>
         <div className="card stack">
@@ -129,9 +131,12 @@ export function Settings() {
         <div className="card stack">
           <h2>Tiedot</h2>
           <p className="small muted" style={{ margin: 0 }}>
-            {d.modules.length} moduulia, {d.pages.filter((p) => !p.deleted).length} sivua, {d.cards.length} korttia. Tiedot ovat vain tämän selaimen muistissa.
-            Ota varmuuskopio, jos vaihdat laitetta tai tyhjennät selaimen. Avaimet eivät tule varmuuskopioon.
+            {d.modules.length} moduulia, {d.pages.filter((p) => !p.deleted).length} sivua, {d.cards.length} korttia. {sync.on
+              ? 'Tiedot ovat tämän selaimen muistissa ja synkattuina Driveesi. Varmuuskopio on lisäksi oma tiedosto talteen.'
+              : 'Tiedot ovat vain tämän selaimen muistissa. Ota varmuuskopio, jos vaihdat laitetta tai tyhjennät selaimen.'}{' '}
+            Avaimet eivät tule varmuuskopioon.
           </p>
+          {GOOGLE_CLIENT_ID && <SyncBox />}
           <div className="row">
             <button className="btn main" onClick={backup}>
               Lataa varmuuskopio
@@ -144,7 +149,13 @@ export function Settings() {
           <div className="gap24">
             <button
               className="btn ghost"
-              onClick={() => confirm('Poistetaanko kaikki moduulit, sivut ja kortit? Tätä ei voi perua. Ota ensin varmuuskopio.') && (wipeData(), toast('Kaikki tiedot poistettu.'))}
+              onClick={() =>
+                confirm(
+                  sync.on
+                    ? 'Poistetaanko tämän laitteen kaikki moduulit, sivut ja kortit? Synkka katkaistaan ensin, joten Driven kopio ja muut laitteet säilyvät.'
+                    : 'Poistetaanko kaikki moduulit, sivut ja kortit? Tätä ei voi perua. Ota ensin varmuuskopio.',
+                ) && (stopSync(), wipeData(), toast('Tämän laitteen tiedot poistettu.'))
+              }
             >
               Poista kaikki tiedot
             </button>
@@ -158,5 +169,46 @@ export function Settings() {
         </div>
       </div>
     </>
+  );
+}
+
+function SyncBox() {
+  const s = useSync();
+  const at = s.last && new Date(s.last);
+  const when = at && (at.toDateString() === new Date().toDateString() ? `tänään klo ${at.toLocaleTimeString('fi-FI', { hour: '2-digit', minute: '2-digit' })}` : at.toLocaleString('fi-FI', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }));
+  return (
+    <div className="card inset stack">
+      <h3 style={{ margin: 0 }}>Synkka Google Driveen</h3>
+      {!s.on ? (
+        <>
+          <p className="small" style={{ margin: 0 }}>
+            Tiedot tallessa omassa Google Drivessasi ja käytössä myös toisella laitteella. Pöllö synkkaa automaattisesti. Tiedot menevät Driven
+            piilotettuun kansioon, jota vain Pöllö näkee. Tekoälyavain ei siirry.
+          </p>
+          <div className="row">
+            <button className="btn main" disabled={s.busy} onClick={() => void startSync()}>
+              {s.busy ? 'Yhdistetään…' : 'Ota synkka käyttöön'}
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="small" style={{ margin: 0 }}>
+            {s.busy ? 'Synkataan…' : s.needsLogin ? 'Tauolla: Google-kirjautuminen vanheni.' : when ? `Synkattu ${when}.` : 'Käytössä.'} Muutokset siirtyvät
+            automaattisesti. Google-kirjautuminen kestää tunnin kerrallaan, minkä jälkeen jatkaminen vaatii yhden klikkauksen. Jos sama sivu muuttuu kahdella
+            laitteella, uudempi jää voimaan ja vanhempi menee sivun versiohistoriaan.
+          </p>
+          <div className="row">
+            <button className="btn" disabled={s.busy} onClick={() => void syncNow(true)}>
+              Synkkaa nyt
+            </button>
+            <button className="btn ghost" onClick={() => confirm('Katkaistaanko synkka tällä laitteella? Tiedot jäävät tähän laitteeseen ja Driveen.') && stopSync()}>
+              Katkaise
+            </button>
+          </div>
+        </>
+      )}
+      {s.error && !s.needsLogin && <div className="err">{s.error}</div>}
+    </div>
   );
 }

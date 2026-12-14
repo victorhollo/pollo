@@ -402,3 +402,4 @@ input.search { border: 0; border-bottom: 1px solid var(--line); border-radius: 0
   .print-doc th, .print-doc td { text-align: left; vertical-align: top; padding: 4pt 6pt; border-bottom: 1px solid #dde; break-inside: avoid; }
   .print-doc th { width: 45%; font-weight: 700; }
 }
+.syncbar { margin-bottom: 24px; }
