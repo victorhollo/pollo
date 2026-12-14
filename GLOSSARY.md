@@ -39,7 +39,7 @@ Sivu, jolla on lähde sellaisenaan: kirjan kuvat, PDF, kalvot tai liitetty tekst
 _Avoid_: Lähde, tiedosto
 
 **Ajatuskartta**:
-Sivu, jolla asiat ovat puuna keskeisen aiheen ympärillä.
+Piirtopohja, jolla asiat ovat laatikkoina ja nuolina, usein puuna keskeisen aiheen ympärillä. Siihen voi myös piirtää käsin.
 _Avoid_: Mind map, käsitekartta
 
 **Laskuvihko**:

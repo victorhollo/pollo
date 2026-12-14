@@ -48,10 +48,12 @@ YO-näkymä kokoaa oppiaineen kaikki moduulit yhteen.
 - PDF ja e-kirja, luentokalvot (PPTX ja PDF)
 - Tekoälyn muistiinpanot tulevat editoriin muokattaviksi, eivät lukittuina
 
-### 5. Ajatuskartat
-- Oma editori: Tab lisää haaran, Enter sisaren, vedä ja pudota, värit, automaattinen asettelu
+### 5. Ajatuskartat (Excalidraw-tyylinen piirtopohja)
+- Pohjana valmis Excalidraw-kirjasto (avoin, ilmainen), ei omaa piirto-ohjelmaa: vapaa pohja, laatikot, nuolet, teksti, kuvat, käsinpiirto kynällä tai hiirellä
+- Ajatuskartan pikanäppäimet päälle: Tab lisää haaran, Enter sisaren, automaattinen asettelu, värit
+- Kaavat (KaTeX) laatikoissa
 - Tekoäly tekee kartan materiaalista tai muistiinpanosta
-- Vienti kuvana, kartta näkyy myös YO-näkymässä
+- Vienti kuvana, kartta näkyy myös YO-näkymässä ja haussa
 
 ### 6. YO-tila
 - YO-kokeiden päivät ja lähtölaskenta
@@ -61,6 +63,14 @@ YO-näkymä kokoaa oppiaineen kaikki moduulit yhteen.
 ### 7. Kysy materiaalista
 - Keskustelu, joka vastaa vain omien muistiinpanojen ja materiaalien pohjalta ja kertoo lähteen (mikä sivu)
 
+
+### 8. Editori 2 (iso hionta)
+- Kerätään toiveet käytön aikana tähän listaan. Pohjaksi:
+- Kappaleen siirto vetämällä (kahva rivin vieressä), sarakkeet vierekkäin
+- Valmiit pohjat (esim. "Luku: käsitteet + esimerkit + Muista!"), sisällysluettelo pitkälle sivulle
+- Linkit toisiin sivuihin (@sivu), upotettu ajatuskartta tai vihko muistiinpanon sisään
+- Viimeistelty ulkoasu, jotta sivu näyttää valmiilta muistiinpanolta
+- Mahdollisesti käsin kirjoitus kynällä (GoodNotes-tyyliin), jos tarvitaan
 
 ## Päätetty (13.12.2026)
 - Google Drive -synkka automaattisesti, käsin otettava varmuuskopio jää lisäksi
