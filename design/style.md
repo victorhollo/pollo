@@ -1,0 +1,38 @@
+# Pöllö – tyyliresepti
+
+Lähde: viisi esityspohjaa (tummansininen + vaalea kaksivärisyys, isot pyöreät arkit, kulmamerkinnät) ja Victorin paletti.
+Mittaukset (PIL-kvantisointi): kuvissa 1–2 tumma sininen ~25–31 % ja vaalea pohja ~50 %; kuvissa 3–5 valkoiset arkit ~30 % harmaansinisellä pohjalla ~30–45 %.
+
+## Tuntuma
+Rauhallinen, varma ja selkeä. Iso lihava otsikko, paljon ilmaa, kaksi pintaa vuorottelee: tumma paneeli ja valkoinen arkki.
+
+## Typografia
+- **Archivo** (Google, leveysakseli 62–125). Otsikot 700, tiivis väli −0.02em, rivinväli 1.05. Kansinäkymän jättiotsikko kapeana (wdth 70–75), versaalina.
+- Leipä Archivo 400, 15–16 px, rivinväli 1.5.
+- Kulmamerkinnät: 11–12 px versaali, 600, väli +0.08em (kuvien "@SITE · PRESENTATION").
+- **Instrument Serif kursiivi** vain isoille luvuille (kortit tänään, päivät kokeeseen, muisti-%). Tämä on suunnitelman ainoa "outo liike", lainattu Sky Riverin käsinkirjoitetuista numeroista.
+- Koot: 12 / 15 / 21 / 34 px (+ luvut 56–96 px serifillä).
+
+## Värit
+| Token | Hex | Tehtävä | Osuus |
+|---|---|---|---|
+| Platinum | #e8e9ed | sivun pohja | ~40 % |
+| Valkoinen | #ffffff | arkit ja kortit | ~30 % |
+| Deep Space Blue | #003249 | teksti, tummat paneelit, ensisijainen pinta | ~20 % |
+| Dark Cyan | #558c8c | muisti hyvä, renkaat, onnistuminen (pieni teksti #3d6b6b) | ~5 % |
+| Atomic Tangerine | #ff7733 | AINOA korostus = "tee nyt": kertaus, Nyt-sarake. Teksti sen päällä #003249 | ~3 % |
+| Intense Cherry | #ad343e | varoitus: koe lähellä, haalistuva muisti | ~2 % |
+
+Muisti-asteikko: cherry (heikko) → cyan (hyvä). Ei aihekohtaisia sävyjä.
+
+## Välit
+Sarja 4, 8, 16, 24, 32, 48. Sivun reuna 32 px (puhelimessa 16). Arkkien sisäreuna 24–32. Osioiden väli 48.
+
+## Asettelu
+Iso pyöreä arkki tai tumma paneeli per osio. Katse: tervehdys → tänään tehtävä → moduulit → aikajana. Sisällä hiusviivat erottavat rivit (kuvien 01/02-listat).
+
+## Yksityiskohdat
+- Kulmat: arkit 28 px, sisäkortit 16 px, napit ja tagit pilleri.
+- Ympyränappi nuolella (→) toimintoihin, kuten kuvissa 3–5.
+- Varjot: korkeintaan hyvin pehmeä 0 1px 2px + 0 12px 32px, 6 %.
+- Ei koskaan: liukuvärejä, emojeita, keskitettyä leipätekstiä, paksuja reunoja, aihekohtaisia sateenkaarivärejä.

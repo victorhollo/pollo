@@ -1,18 +1,30 @@
-// Päänäkymä A: Nyt-kaista (tämän jakson moduulit) + muistiaikajana (koko lukio).
-import { Ring, hueColor, hueStyle, ICON, pct, shortDate } from '../components/ui';
-import { cardsOfModule, examDateOf, jaksoKey, jaksoLabel, nextJakso, pagesOf, parseJakso, subjectOf, useData, type Data, type Module } from '../lib/db';
+// Päänäkymä B "Arkki": tänään-palsta + jakson moduulit numeroituna arkilla + muistiaikajana (koko lukio).
+import { useEffect, useRef } from 'react';
+import { Ring, ICON, memClass, pct } from '../components/ui';
+import { cardsOfModule, examDateOf, jaksoKey, nextJakso, pagesOf, parseJakso, useData, type Data, type Module } from '../lib/db';
 import { go, href } from '../lib/router';
-import { daysTo, examLabel, memory, plural, todayQueue } from '../lib/stats';
+import { daysTo, memory, plural, todayQueue } from '../lib/stats';
 import { newNote } from './Module';
 
-const greet = () => {
-  const h = new Date().getHours();
-  return h < 5 ? 'Hyvää yötä.' : h < 10 ? 'Huomenta.' : h < 17 ? 'Hei.' : 'Hyvää iltaa.';
-};
 const index = (d: Data, k?: string) => {
   if (!k || !d.settings.startYear) return -1;
   const { year, n } = parseJakso(k);
   return (year - d.settings.startYear) * 5 + n - 1;
+};
+const dayFmt = (t: Date) => t.toLocaleDateString('fi-FI', { weekday: 'short', day: 'numeric', month: 'numeric' });
+const isoDay = (iso: string) => {
+  const [y, m, dd] = iso.split('-').map(Number);
+  return dayFmt(new Date(y, m - 1, dd));
+};
+/** "BI2-kokeeseen", "BI2- ja KE2-kokeisiin", "BI2-, KE2- ja HI3-kokeisiin" */
+const toExams = (ms: Module[]) => {
+  const c = ms.map((m) => m.code);
+  return c.length === 1 ? `${c[0]}-kokeeseen` : `${c.slice(0, -1).map((x) => x + '-').join(', ')} ja ${c[c.length - 1]}-kokeisiin`;
+};
+/** "MAA6", "MAA6 ja ÄI5", "MAA6, ÄI5 ja HI3" */
+const joinCodes = (ms: Module[]) => {
+  const c = ms.map((m) => m.code);
+  return c.length === 1 ? c[0] : `${c.slice(0, -1).join(', ')} ja ${c[c.length - 1]}`;
 };
 
 export function Home() {
@@ -22,7 +34,7 @@ export function Home() {
       <div className="narrow gap48">
         <div className="eyebrow">Tervetuloa</div>
         <h1 className="h1">
-          Pöllö pitää kirjaa moduuleistasi <span className="g">ja ajoittaa kertauksen koeviikkoja varten.</span>
+          Pöllö pitää kirjaa moduuleistasi ja ajoittaa kertauksen koeviikkoja varten.
         </h1>
         <p className="lead">Kerro ensin, milloin lukio alkoi ja mitkä moduulit tässä jaksossa on. Vie minuutin.</p>
         <a className="btn go big" href={href('jakso')}>Aloita jakso</a>
@@ -31,18 +43,22 @@ export function Home() {
     );
 
   const cur = d.settings.current;
+  const { year, n: jn } = parseJakso(cur);
+  const vuosi = year - d.settings.startYear + 1;
   const now = index(d, cur);
   const mem = new Map(d.modules.map((m) => [m.id, memory(cardsOfModule(d, m.id))]));
   const nowMods = d.modules.filter((m) => m.jakso === cur).sort((a, b) => (a.palkki ?? 9) - (b.palkki ?? 9));
   const due = todayQueue(d).length;
   const exams = nowMods
-    .map((m) => ({ m, n: daysTo(examDateOf(d, m)) }))
+    .map((m) => ({ m, n: daysTo(examDateOf(d, m)), date: examDateOf(d, m)! }))
     .filter((x) => x.n !== null && x.n >= 0)
     .sort((a, b) => a.n! - b.n!);
+  const first = exams.filter((x) => x.n === exams[0]?.n);
+  const second = exams.filter((x) => x.n === exams[first.length]?.n);
   const days = Object.values(d.jaksot.find((j) => j.key === cur)?.examDays ?? {}).sort();
   const over = days.length > 0 && (daysTo(days[days.length - 1]) ?? 0) < 0;
   const weakest = d.modules
-    .filter((m) => mem.get(m.id) !== null && index(d, m.jakso) < now)
+    .filter((m) => mem.get(m.id) != null && index(d, m.jakso) < now && mem.get(m.id)! < 0.75)
     .sort((a, b) => mem.get(a.id)! - mem.get(b.id)!)
     .slice(0, 3);
 
@@ -50,156 +66,177 @@ export function Home() {
     <>
       {(over || nowMods.length === 0) && (
         <div className="card inset spread gap24">
-          <span>{over ? `${jaksoLabel(d, cur)} on päättynyt.` : 'Tähän jaksoon ei ole vielä valittu moduuleja.'}</span>
+          <span>{over ? `Jakso ${jn} on päättynyt.` : 'Tähän jaksoon ei ole vielä valittu moduuleja.'}</span>
           <a className="btn go" href={href(over ? `jakso?k=${nextJakso(cur)}` : 'jakso')}>
             {over ? `Aloita jakso ${parseJakso(nextJakso(cur)).n}` : 'Valitse moduulit'}
           </a>
         </div>
       )}
-      <div className="now-head">
-        <div>
-          <div className="eyebrow">
-            Nyt · {jaksoLabel(d, cur)} · <a href={href('jakso')}>muokkaa jaksoa</a>
+      <div className="board">
+        <aside className="today">
+          <div className="eyebrow">Tänään · {dayFmt(new Date())}</div>
+          <div>
+            <span className="num">{due}</span>
+            <p className="lab">
+              {due === 1 ? 'kortti' : 'korttia'} kerrattavana{due ? ` · noin ${Math.max(1, Math.round(due * 0.4))} min` : ''}
+            </p>
           </div>
-          <h1 className="h1">
-            {greet()} <span className="g">{plural(nowMods.length, 'moduuli', 'moduulia')} tässä jaksossa.</span>
-          </h1>
-        </div>
-        <div className="today">
-          <a className="due" href={href('kertaa')}>
-            <b>{due}</b> {due === 1 ? 'kortti' : 'korttia'} tänään
-            <span>{due ? `≈ ${Math.max(1, Math.round(due * 0.4))} min · Aloita` : 'Kaikki kerrattu'}</span>
-          </a>
-          {exams[0] ? (
-            <a className="yo" href={href(`moduuli/${exams[0].m.id}`)}>
-              <b>{exams[0].n}</b> pv {exams[0].m.code}-kokeeseen
+          {due > 0 ? (
+            <a className="go-big" href={href('kertaa')}>
+              Aloita kertaus <i>→</i>
             </a>
           ) : (
-            <a className="yo" href={href('jakso')}>
-              <b>–</b> koepäiviä ei asetettu
-            </a>
+            <p className="lab" style={{ margin: 0 }}>Kaikki kerrattu tältä päivältä.</p>
+          )}
+          <hr />
+          {first.length ? (
+            <div className="ex">
+              <span className="num">{first[0].n === 0 ? 'Tänään' : `${first[0].n} pv`}</span>
+              <p>
+                {toExams(first.map((x) => x.m))}
+                <small>
+                  {isoDay(first[0].date)}
+                  {second.length > 0 && ` · ${joinCodes(second.map((x) => x.m))} ${isoDay(second[0].date)}`}
+                </small>
+              </p>
+            </div>
+          ) : (
+            <div className="ex">
+              <span className="num">–</span>
+              <p>
+                {days.length ? 'Ei tulevia kokeita tässä jaksossa.' : 'Koepäiviä ei ole asetettu.'}
+                {!days.length && <small><a href={href('jakso')}>Aseta koepäivät</a></small>}
+              </p>
+            </div>
+          )}
+        </aside>
+
+        <section className="sheet-t">
+          <div className="tab">
+            <h1>Jakso {jn}</h1>
+            <span className="eyebrow">
+              {vuosi}. vuosi · <a href={href('jakso')}>muokkaa</a>
+            </span>
+          </div>
+          <ol className="mlist">
+            {nowMods.map((m, i) => {
+              const ex = examDateOf(d, m);
+              const n = daysTo(ex);
+              const last = pagesOf(d, m.id).sort((a, b) => b.updated - a.updated)[0];
+              return (
+                <li key={m.id} className="mrow">
+                  <span className="no">{String(i + 1).padStart(2, '0')}</span>
+                  <a className="mname" href={href(`moduuli/${m.id}`)}>
+                    <b>{m.code}</b>
+                    <span>{m.name}</span>
+                  </a>
+                  <span className={'exam' + (n !== null && n >= 0 && n <= 3 ? ' soon' : '')}>
+                    {ex && n !== null && n >= 0 ? `Koe ${isoDay(ex)}` : ex ? 'Koe pidetty' : m.palkki ? `Palkki ${m.palkki}` : ''}
+                  </span>
+                  {last ? (
+                    <a className="last" href={href(`sivu/${last.id}`)}>
+                      <span className="ico">{ICON[last.type]}</span>
+                      {last.title || 'Nimetön'}
+                    </a>
+                  ) : (
+                    <span className="last">Ei vielä sivuja</span>
+                  )}
+                  <Ring v={mem.get(m.id) ?? null} />
+                  <button className="add-c" onClick={() => newNote(m.id)} aria-label={`Uusi muistiinpano ${m.code}`} title="Uusi muistiinpano">
+                    <i>+</i>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      </div>
+
+      <section className="sheet-t">
+        <div className="tab">
+          <h2>Muistiaikajana</h2>
+        </div>
+        <div className="sec-h">
+          <p className="muted">Kaikki moduulisi ja kuinka hyvin muistat ne nyt.</p>
+          {weakest.length > 0 && (
+            <div className="weak">
+              Haalistumassa
+              {weakest.map((m) => (
+                <a key={m.id} href={href(`kertaa?moduuli=${m.id}`)}>
+                  {m.code} {pct(mem.get(m.id)!)}
+                </a>
+              ))}
+            </div>
           )}
         </div>
-      </div>
-
-      <div className="tiles">
-        {nowMods.map((m) => {
-          const s = subjectOf(d, m);
-          const ex = examLabel(examDateOf(d, m));
-          return (
-            <div key={m.id} className="tile" style={hueStyle(s?.hue)}>
-              <a className="tile-head" href={href(`moduuli/${m.id}`)}>
-                <div>
-                  <div className="code">{m.code}</div>
-                  <div className="tname">{m.name}</div>
-                  <div className="small muted">{ex ?? s?.name}</div>
-                </div>
-                <Ring v={mem.get(m.id) ?? null} hue={s?.hue} />
-              </a>
-              <ul className="plist">
-                {pagesOf(d, m.id)
-                  .sort((a, b) => b.updated - a.updated)
-                  .slice(0, 3)
-                  .map((p) => (
-                    <li key={p.id}>
-                      <a href={href(`sivu/${p.id}`)}>
-                        <span className="ico">{ICON[p.type]}</span>
-                        <span className="ell">{p.title || 'Nimetön'}</span>
-                        <span className="date">{shortDate(p.updated)}</span>
-                      </a>
-                    </li>
-                  ))}
-              </ul>
-              <button className="add" onClick={() => newNote(m.id)}>+ Muistiinpano</button>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="tl-head">
-        <div>
-          <div className="eyebrow">Muistiaikajana</div>
-          <h2 className="h2">Kaikki moduulisi ja kuinka hyvin muistat ne nyt</h2>
-        </div>
-        {weakest.length > 0 && (
-          <div className="weak">
-            Haalistumassa:
-            {weakest.map((m) => (
-              <a key={m.id} href={href(`kertaa?moduuli=${m.id}`)}>
-                {m.code} {pct(mem.get(m.id)!)}
-              </a>
-            ))}
-          </div>
-        )}
-      </div>
-      <Timeline d={d} now={now} mem={mem} />
+        <Timeline d={d} now={now} mem={mem} />
+      </section>
     </>
   );
 }
 
 function Timeline({ d, now, mem }: { d: Data; now: number; mem: Map<string, number | null> }) {
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const w = wrap.current;
+    const n = w?.querySelector<HTMLElement>('.tl-j.now');
+    if (w && n && w.scrollWidth > w.clientWidth) w.scrollLeft = n.offsetLeft - w.clientWidth / 2;
+  }, []);
   const y0 = d.settings.startYear!;
   const years = Math.max(3, ...d.modules.map((m) => Math.floor(index(d, m.jakso) / 5) + 1));
   const cols = years * 5;
   const placed = d.modules.filter((m) => index(d, m.jakso) >= 0 && index(d, m.jakso) < cols);
   const loose = d.modules.filter((m) => !placed.includes(m));
   const subjects = d.subjects.filter((s) => placed.some((m) => m.subjectId === s.id)).sort((a, b) => a.name.localeCompare(b.name, 'fi'));
-  const grid = { gridTemplateColumns: `170px repeat(${cols}, minmax(0, 1fr))` };
-  const color = (m: Module) => {
-    const h = hueColor(subjectOf(d, m)?.hue);
-    const v = mem.get(m.id);
-    return v == null ? `color-mix(in srgb, ${h} 10%, var(--card))` : `color-mix(in srgb, ${h} ${Math.round(18 + v * 82)}%, #F1EEEA)`;
-  };
   const click = (m: Module) => go(mem.get(m.id) != null && index(d, m.jakso) < now ? `kertaa?moduuli=${m.id}` : `moduuli/${m.id}`);
+  const cls = (j: number) => (j === now ? ' now' : '') + (j % 5 === 0 ? ' ys' : '');
   return (
-    <div className="tl">
-      <div className="tl-row" style={{ gridTemplateColumns: `170px repeat(${years}, minmax(0, 1fr))` }}>
-        <div />
-        {Array.from({ length: years }, (_, y) => (
-          <div key={y} className="year">
-            {y + 1}. vuosi <span className="muted">{y0 + y}–{String(y0 + y + 1).slice(2)}</span>
-          </div>
-        ))}
-      </div>
-      <div className="tl-row tl-jh" style={grid}>
-        <div />
-        {Array.from({ length: cols }, (_, j) => (
-          <a key={j} className={j === now ? 'on' : ''} href={href(`jakso?k=${jaksoKey(y0 + Math.floor(j / 5), (j % 5) + 1)}`)}>
-            {j === now ? 'Nyt' : (j % 5) + 1}
-          </a>
-        ))}
-      </div>
-      {subjects.length === 0 && <div className="small muted" style={{ padding: 12 }}>Moduulit ilmestyvät tähän, kun valitset niitä jaksoihin.</div>}
-      {subjects.map((s) => (
-        <div key={s.id} className="tl-row" style={grid}>
-          <a className="tl-name" href={href(`oppiaine/${s.id}`)}>
-            <i style={{ background: hueColor(s.hue) }} />
-            <span className="ell">{s.name}</span>
-          </a>
+    <>
+      <div className="tl-wrap" ref={wrap}>
+        <div className="tl" style={{ gridTemplateColumns: `var(--lw) repeat(${cols}, minmax(56px, 1fr))` }}>
+          <div className="tl-k" />
+          {Array.from({ length: years }, (_, y) => (
+            <div key={y} className="tl-y" style={{ gridColumn: `${2 + y * 5} / span 5` }}>
+              {y + 1}. vuosi {y0 + y}–{String(y0 + y + 1).slice(2)}
+            </div>
+          ))}
           {Array.from({ length: cols }, (_, j) => (
-            <div key={j} className={'cell' + (j > now ? ' fut' : '') + (j === now ? ' now' : '')}>
-              {placed
-                .filter((m) => m.subjectId === s.id && index(d, m.jakso) === j)
-                .map((m) => (
-                  <button
-                    key={m.id}
-                    className={'bar-m' + (mem.get(m.id) == null ? ' nomem' : '')}
-                    style={{ background: color(m), color: (mem.get(m.id) ?? 0) > 0.55 ? '#fff' : 'var(--text)' }}
-                    title={`${m.code} ${m.name} · ${pct(mem.get(m.id) ?? null)}${index(d, m.jakso) < now && mem.get(m.id) != null ? ' · klikkaa: kertaa' : ''}`}
-                    onClick={() => click(m)}
-                  >
-                    {m.code}
-                  </button>
-                ))}
+            <a key={j} className={'tl-j' + (j === now ? ' now' : '')} style={{ gridColumn: 2 + j }} href={href(`jakso?k=${jaksoKey(y0 + Math.floor(j / 5), (j % 5) + 1)}`)}>
+              {j === now ? 'Nyt' : (j % 5) + 1}
+            </a>
+          ))}
+          {subjects.map((s, r) => (
+            <div key={s.id} style={{ display: 'contents' }}>
+              <a className="tl-s" style={{ gridRow: 3 + r }} href={href(`oppiaine/${s.id}`)}>
+                <span>{s.name}</span>
+              </a>
+              {Array.from({ length: cols }, (_, j) => (
+                <div key={j} className={'tl-c' + cls(j)} style={{ gridRow: 3 + r, gridColumn: 2 + j }}>
+                  {placed
+                    .filter((m) => m.subjectId === s.id && index(d, m.jakso) === j)
+                    .map((m) => (
+                      <button
+                        key={m.id}
+                        className={'tl-b ' + memClass(mem.get(m.id))}
+                        title={`${m.code} ${m.name} · muisti ${pct(mem.get(m.id) ?? null)}${index(d, m.jakso) < now && mem.get(m.id) != null ? ' · klikkaa: kertaa' : ''}`}
+                        onClick={() => click(m)}
+                      >
+                        {m.code}
+                      </button>
+                    ))}
+                </div>
+              ))}
             </div>
           ))}
         </div>
-      ))}
+      </div>
+      {subjects.length === 0 && <p className="small muted">Moduulit ilmestyvät tähän, kun valitset niitä jaksoihin.</p>}
       <div className="tl-foot">
-        <span className="legend">
-          Muistat huonosti <i /> hyvin · katkoviiva = ei kerrattu
-        </span>
-        <span>Vanhan moduulin klikkaus aloittaa sen kertauksen.</span>
+        <span className="legend"><i className="sw hi" /> muistat hyvin</span>
+        <span className="legend"><i className="sw mid" /> kohtalaisesti</span>
+        <span className="legend"><i className="sw lo" /> heikosti</span>
+        <span className="legend"><i className="sw plan" /> ei vielä kerrattu</span>
+        <span className="muted">Vanhan moduulin klikkaus aloittaa sen kertauksen.</span>
       </div>
       {loose.length > 0 && (
         <div className="loose">
@@ -211,6 +248,6 @@ function Timeline({ d, now, mem }: { d: Data; now: number; mem: Map<string, numb
           ))}
         </div>
       )}
-    </div>
+    </>
   );
 }

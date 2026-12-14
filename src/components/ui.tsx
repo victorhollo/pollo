@@ -3,7 +3,8 @@ import type { CSSProperties } from 'react';
 import type { Data, Module, PageType } from '../lib/db';
 import { subjectOf } from '../lib/db';
 
-export const hueColor = (h = 30) => `hsl(${h} 52% 40%)`;
+// Ei aihekohtaisia sävyjä (design/style.md): sävy säilyy tiedoissa, mutta väri on aina muste.
+export const hueColor = (_h?: number) => 'var(--text)';
 export const hueStyle = (h?: number) => ({ '--h': hueColor(h) }) as CSSProperties;
 export const modHue = (d: Data, m?: Module) => subjectOf(d, m)?.hue;
 
@@ -12,13 +13,16 @@ export const ICON: Record<PageType, string> = { muistiinpano: '✎', materiaali:
 export const pct = (v: number | null) => (v === null ? 'ei kerrattu' : Math.round(v * 100) + ' %');
 export const shortDate = (t: number) => new Date(t).toLocaleDateString('fi-FI', { weekday: 'short', day: 'numeric', month: 'numeric' });
 
-export function Ring({ v, hue }: { v: number | null; hue?: number }) {
-  const r = 17, c = 2 * Math.PI * r;
+/** Muistin luokka: hyvä ≥ 75 %, kohtalainen 50–74 %, heikko < 50 %, null = ei vielä kerrattu. */
+export const memClass = (v: number | null | undefined) => (v == null ? 'plan' : v >= 0.75 ? 'hi' : v >= 0.5 ? 'mid' : 'lo');
+
+export function Ring({ v }: { v: number | null; hue?: number }) {
+  const r = 18, c = 2 * Math.PI * r;
   return (
     <svg width="44" height="44" viewBox="0 0 44 44" className="ring" aria-label={`muisti ${pct(v)}`}>
-      <circle cx="22" cy="22" r={r} fill="none" stroke="var(--line)" strokeWidth="5" />
-      {v !== null && <circle cx="22" cy="22" r={r} fill="none" stroke={hueColor(hue)} strokeWidth="5" strokeDasharray={`${c * v} ${c}`} strokeLinecap="round" transform="rotate(-90 22 22)" />}
-      <text x="22" y="26" textAnchor="middle" fontSize="11.5" fill="var(--text)">{v === null ? '–' : Math.round(v * 100)}</text>
+      <circle cx="22" cy="22" r={r} fill="none" stroke="var(--line)" strokeWidth="4" strokeDasharray={v === null ? '3 4' : undefined} />
+      {v !== null && <circle cx="22" cy="22" r={r} fill="none" stroke={v < 0.5 ? 'var(--bad)' : 'var(--cyan)'} strokeWidth="4" strokeDasharray={`${c * v} ${c}`} strokeLinecap="round" transform="rotate(-90 22 22)" />}
+      <text x="22" y="26.5" textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--text)">{v === null ? '–' : Math.round(v * 100)}</text>
     </svg>
   );
 }
