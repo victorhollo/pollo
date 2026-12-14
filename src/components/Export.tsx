@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { download, safeName, toMarkdown, type Doc } from '../lib/export';
 import { filesIn, loadFiles } from '../lib/files';
+import { hasMath, loadKatex } from '../lib/math';
+import { MathText } from './MathText';
 import { NoteView } from './NoteView';
 
 export function Export({ doc }: { doc: () => Doc }) {
@@ -42,6 +44,7 @@ export function Export({ doc }: { doc: () => Doc }) {
                 const d = doc();
                 setOpen(false);
                 await loadFiles(filesIn(JSON.stringify(d)));
+                if (hasMath(JSON.stringify(d))) await loadKatex();
                 setPrinting(d);
               }}>
               <b>PDF</b>
@@ -85,8 +88,8 @@ function PrintDoc({ doc }: { doc: Doc }) {
                 <tbody>
                   {cards.map((c) => (
                     <tr key={c.id}>
-                      <th>{c.front}</th>
-                      <td>{c.back}</td>
+                      <th><MathText text={c.front} /></th>
+                      <td><MathText text={c.back} /></td>
                     </tr>
                   ))}
                 </tbody>

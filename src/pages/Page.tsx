@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { MathText } from '../components/MathText';
 import { toast } from '../App';
 import { hasKey } from '../lib/ai';
 import {
@@ -294,9 +295,9 @@ function Cards({ m }: { m: Page }) {
             <div key={c.id} className="ct">
               <div className="f">
                 <i className={`dot ${cardStatus(c) === 'new' ? '' : cardStatus(c)}`} />
-                {c.front}
+                <MathText text={c.front} />
               </div>
-              <div className="b">{c.back}</div>
+              <MathText className="b" text={c.back} />
               <button className="btn ghost" onClick={() => (setEditing(c.id), setEf(c.front), setEb(c.back))}>
                 Muokkaa
               </button>

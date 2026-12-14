@@ -1,10 +1,19 @@
 // Muistiinpanon muoto. Uudet muistiinpanot ovat editorin HTML:ää, vanhat ja tekoälyn tekemät Markdownia.
 // noteHtml() näyttää kummankin, noteMd() antaa tekoälylle ja viennille Markdownin, noteText() haulle tekstin.
+import { MATH_IN_TEXT } from './math';
 
 export const isHtml = (s: string) => s.trimStart().startsWith('<');
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const inl = (s: string) =>
+const mathEl = (latex: string, block = false) =>
+  block ? `<div data-type="block-math" data-latex="${esc(latex.trim())}"></div>` : `<span data-type="inline-math" data-latex="${esc(latex.trim())}"></span>`;
+/** Rivin sisäinen Markdown. Kaavat ($…$) erotetaan ensin, jotta * ja _ niiden sisällä eivät muutu muotoiluksi. */
+const inl = (s: string) => {
+  const math: string[] = [];
+  const t = s.replace(MATH_IN_TEXT, (_m, a?: string, b?: string) => `\u0000${math.push(mathEl(a ?? b ?? '')) - 1}\u0000`);
+  return inlFmt(t).replace(/\u0000(\d+)\u0000/g, (_m, i) => math[+i]);
+};
+const inlFmt = (s: string) =>
   esc(s)
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/==(.+?)==/g, '<mark data-color="keltainen">$1</mark>')
@@ -36,6 +45,8 @@ export function mdToHtml(md: string): string {
     }
     if (!line.trim()) continue;
     closeAll();
+    const bm = /^\s*\$\$([^$]+)\$\$\s*$/.exec(line);
+    if (bm) { out.push(mathEl(bm[1], true)); continue; }
     const h = /^(#{1,6})\s+(.*)/.exec(line);
     if (h) {
       out.push(`<h${h[1].length <= 2 ? 2 : 3}>${inl(h[2].replace(/\*\*/g, ''))}</h${h[1].length <= 2 ? 2 : 3}>`);
@@ -85,6 +96,7 @@ export function htmlToMd(html: string): string {
       else if (t === 'P') { const s = inline(c).trim(); if (s) out.push(pre + s, ''); }
       else if (t === 'UL' || t === 'OL') out.push(...list(c, 0), '');
       else if (t === 'BLOCKQUOTE') out.push(...block(c).filter(Boolean).map((x) => '> ' + x), '');
+      else if (t === 'DIV' && c.getAttribute('data-latex') !== null) out.push(`$$${c.getAttribute('data-latex')}$$`, '');
       else if (t === 'DIV' && c.getAttribute('data-type') === 'callout') out.push('> **Muista!**', ...block(c).filter(Boolean).map((x) => '> ' + x), '');
       else if (t === 'DETAILS') {
         const sum = c.querySelector(':scope > summary');
@@ -144,7 +156,7 @@ export function noteText(body: string): string {
 const ALLOW: Record<string, string[]> = {
   H1: [], H2: [], H3: [], H4: [], P: [], BR: [], HR: [], UL: [], OL: ['start'], LI: [], STRONG: [], B: [], EM: [], I: [], U: [], S: [],
   CODE: [], PRE: [], BLOCKQUOTE: [], MARK: ['data-color'], TABLE: [], THEAD: [], TBODY: [], TR: [], TH: ['colspan', 'rowspan'], TD: ['colspan', 'rowspan'],
-  DETAILS: ['open'], SUMMARY: [], DIV: ['data-type'], IMG: ['data-file', 'src', 'alt', 'width'], SPAN: ['data-latex', 'data-type'],
+  DETAILS: ['open'], SUMMARY: [], DIV: ['data-type', 'data-latex'], IMG: ['data-file', 'src', 'alt', 'width'], SPAN: ['data-latex', 'data-type'],
 };
 const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'TEMPLATE', 'svg', 'math', 'NOSCRIPT', 'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT']);
 

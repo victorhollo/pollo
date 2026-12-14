@@ -1,7 +1,8 @@
 // Muistiinpanoeditori (TipTap). Tallentuu itsestään, / avaa lisäysvalikon, maalattu teksti saa pikavalikon.
-import { Extension, mergeAttributes, Node, type Editor as TEditor, type Range } from '@tiptap/core';
+import { Extension, InputRule, mergeAttributes, Node, type Editor as TEditor, type Range } from '@tiptap/core';
 import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details';
 import Highlight from '@tiptap/extension-highlight';
+import { BlockMath, InlineMath } from '@tiptap/extension-mathematics';
 import { TableKit } from '@tiptap/extension-table';
 import { Placeholder } from '@tiptap/extensions';
 import { EditorContent, useEditor } from '@tiptap/react';
@@ -9,8 +10,12 @@ import { BubbleMenu } from '@tiptap/react/menus';
 import StarterKit from '@tiptap/starter-kit';
 import Suggestion, { type SuggestionProps } from '@tiptap/suggestion';
 import { insertPoint } from '@tiptap/pm/transform';
+import type { Node as PMNode } from '@tiptap/pm/model';
+import { TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
-import { useEffect, useRef, useState } from 'react';
+import katex from 'katex';
+import 'katex/dist/katex.min.css';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { toast } from '../App';
 import { addCards, getData, updatePage, type Page } from '../lib/db';
 import { fileUrl, loadFiles, onFiles, putFile, shrink } from '../lib/files';
@@ -107,6 +112,48 @@ const Mark = Highlight.extend({
   },
 }).configure({ multicolor: true });
 
+/* ---------- kaavat ---------- */
+// $x^2$ kirjoittamalla tekstin sekaan, $$…$$ yksin rivillä omaksi kaavarivikseen. Kaavaa klikkaamalla sitä muokataan.
+
+let openMathOut: (pos: number | null, block: boolean, latex: string) => void = () => {};
+const clickMath = (block: boolean) => (node: PMNode, pos: number) => openMathOut(pos, block, node.attrs.latex);
+/** $…$ juuri kirjoitettuna: sisältö ei ala eikä lopu välilyöntiin ("5 $ ja 6 $" ei ole kaava). */
+const findInline = (text: string) => {
+  const m = /\$([^$\s](?:[^$\n]*?[^$\s])?)\$$/.exec(text);
+  return m && !(m.index > 0 && text[m.index - 1] === '$') ? { index: m.index, text: m[0], data: { latex: m[1] } } : null;
+};
+const MathInline = InlineMath.extend({
+  addInputRules() {
+    return [new InputRule({ find: findInline, handler: ({ state, range, match }) => void state.tr.replaceWith(range.from, range.to, this.type.create({ latex: match.data!.latex })) })];
+  },
+}).configure({ onClick: clickMath(false), katexOptions: { throwOnError: false } });
+const MathBlock = BlockMath.extend({
+  addInputRules() {
+    return [
+      new InputRule({
+        find: /^\$\$([^$]+)\$\$$/,
+        handler: ({ state, range, match }) => {
+          const $f = state.doc.resolve(range.from);
+          const whole = $f.parent.isTextblock && range.from === $f.start() && range.to === $f.end();
+          const node = this.type.create({ latex: match[1].trim() });
+          const from = whole ? $f.before() : range.from;
+          // kirjoittaminen jatkuu kaavan alla olevalta riviltä
+          state.tr.replaceWith(from, whole ? $f.after() : range.to, whole ? [node, state.schema.nodes.paragraph.create()] : node);
+          if (whole) state.tr.setSelection(TextSelection.create(state.tr.doc, from + node.nodeSize + 1));
+        },
+      }),
+    ];
+  },
+}).configure({ onClick: clickMath(true), katexOptions: { throwOnError: false, displayMode: true } });
+/** Kaava tekstinä korttiin ja kohdan etsintään. */
+const leafText = (n: PMNode) => (n.type.name === 'inlineMath' ? `$${n.attrs.latex}$` : n.type.name === 'blockMath' ? `$$${n.attrs.latex}$$` : ' ');
+const SYMS: [string, string, string][] = [
+  ['a⁄b', '\\frac{}{}', 'Murtoluku'], ['√', '\\sqrt{}', 'Neliöjuuri'], ['x²', '^{2}', 'Potenssi'], ['xₙ', '_{}', 'Alaindeksi'], ['·', '\\cdot ', 'Kertomerkki'],
+  ['±', '\\pm ', 'Plus-miinus'], ['≈', '\\approx ', 'Likimain'], ['≤', '\\leq ', 'Pienempi tai yhtä suuri'], ['≥', '\\geq ', 'Suurempi tai yhtä suuri'],
+  ['π', '\\pi ', 'Pii'], ['Δ', '\\Delta ', 'Delta'], ['°', '^\\circ ', 'Aste'], ['→', '\\rightarrow ', 'Nuoli'], ['teksti', '\\text{}', 'Teksti tai yksikkö kaavassa'],
+];
+type MathEd = { pos: number | null; block: boolean; latex: string; x: number; y: number; top: number } | null;
+
 type Item = { key: string; label: string; hint: string; run: (e: TEditor, r: Range) => void };
 const ITEMS: Item[] = [
   { key: 'otsikko', label: 'Otsikko', hint: 'Uusi osio', run: (e, r) => e.chain().focus().deleteRange(r).setNode('heading', { level: 2 }).run() },
@@ -117,6 +164,8 @@ const ITEMS: Item[] = [
   { key: 'muista', label: 'Muista!-laatikko', hint: 'Tärkein asia näkyviin', run: (e, r) => e.chain().focus().deleteRange(r).toggleWrap('callout').run() },
   { key: 'avattava', label: 'Avattava osio', hint: 'Piilota yksityiskohdat', run: (e, r) => e.chain().focus().deleteRange(r).setDetails().run() },
   { key: 'taulukko', label: 'Taulukko', hint: '3 × 3', run: (e, r) => e.chain().focus().deleteRange(r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+  { key: 'kaava', label: 'Kaava', hint: 'Myös $x^2$ kirjoittamalla', run: (e, r) => (e.chain().focus().deleteRange(r).run(), openMathOut(null, false, '')) },
+  { key: 'kaavarivi', label: 'Kaavarivi', hint: 'Oma keskitetty rivi, myös $$…$$', run: (e, r) => (e.chain().focus().deleteRange(r).run(), openMathOut(null, true, '')) },
   { key: 'kuva', label: 'Kuva', hint: 'Myös liittämällä tai raahaamalla', run: (e, r) => (e.chain().focus().deleteRange(r).run(), pickImage(e.view)) },
   { key: 'viiva', label: 'Viiva', hint: 'Erottaa osat', run: (e, r) => e.chain().focus().deleteRange(r).setHorizontalRule().run() },
 ];
@@ -174,10 +223,12 @@ const extensions = [
   DetailsContent,
   TableKit.configure({ table: { resizable: false } }),
   Img,
+  MathInline,
+  MathBlock,
   Placeholder.configure({
     includeChildren: true,
     placeholder: ({ node, editor }) =>
-      node.type.name === 'detailsSummary' ? 'Osion otsikko' : node.type.name === 'heading' ? 'Otsikko' : editor.isEmpty ? 'Kirjoita muistiinpanoja. / avaa valikon: otsikot, laatikot, taulukot, kuvat…' : '',
+      node.type.name === 'detailsSummary' ? 'Osion otsikko' : node.type.name === 'heading' ? 'Otsikko' : editor.isEmpty ? 'Kirjoita muistiinpanoja. / avaa valikon: otsikot, laatikot, taulukot, kuvat, kaavat…' : '',
   }),
   Slash,
 ];
@@ -192,8 +243,8 @@ const cardFrom = (t: string) => {
   return m ? { front: m[1].trim(), back: m[2].trim() } : { front: '', back: t };
 };
 type CardDraft = { front: string; back: string; quote: string; x: number; y: number; top: number } | null;
-const cardPos = (c: NonNullable<CardDraft>) => {
-  const w = Math.min(360, innerWidth - 16), h = 330;
+const cardPos = (c: { x: number; y: number; top: number }, h = 330) => {
+  const w = Math.min(360, innerWidth - 16);
   return { width: w, left: Math.max(8, Math.min(c.x, innerWidth - w - 8)), top: c.y + 12 + h <= innerHeight ? c.y + 12 : Math.max(8, c.top - 12 - h) };
 };
 
@@ -206,6 +257,7 @@ function showSpot(editor: TEditor, cardId: string) {
   const pos: number[] = [];
   editor.state.doc.descendants((n, p) => {
     if (n.isText) for (let i = 0; i < n.text!.length; i++) (text += n.text![i]), pos.push(p + i);
+    else if (n.isLeaf && n.type.name.endsWith('Math')) for (const ch of leafText(n)) (text += ch), pos.push(p);
     else if (n.isBlock && text && !text.endsWith(' ')) (text += ' '), pos.push(p);
   });
   const norm = text.replace(/\s/g, ' ');
@@ -230,6 +282,13 @@ export default function Editor({ page }: { page: Page }) {
   const [menu, setMenu] = useState<Menu>(null);
   setMenuOut = setMenu;
   const [draft, setDraft] = useState<CardDraft>(null);
+  const [math, setMath] = useState<MathEd>(null);
+  const mathRef = useRef<HTMLTextAreaElement>(null);
+  const caret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const ta = mathRef.current;
+    if (ta && caret.current !== null) ta.focus(), ta.setSelectionRange(caret.current, caret.current), (caret.current = null);
+  }, [math]);
 
   const editor = useEditor({
     extensions,
@@ -239,6 +298,12 @@ export default function Editor({ page }: { page: Page }) {
     shouldRerenderOnTransaction: true,
     editorProps: {
       attributes: { class: 'ed-doc', 'aria-label': 'Muistiinpano', role: 'textbox', 'aria-multiline': 'true' },
+      handleKeyDown: (view, e) => {
+        const n = (view.state.selection as { node?: PMNode }).node;
+        if (e.key !== 'Enter' || !n || !n.type.name.endsWith('Math')) return false;
+        openMathOut(view.state.selection.from, n.type.name === 'blockMath', n.attrs.latex);
+        return true;
+      },
       handlePaste: (view, e) => {
         const f = images(e.clipboardData?.files);
         return f.length > 0 && (void addImages(view, f), true);
@@ -289,7 +354,10 @@ export default function Editor({ page }: { page: Page }) {
 
   useEffect(() => {
     const k = new URLSearchParams(location.hash.split('?')[1] ?? '').get('kohta');
-    if (editor && k) requestAnimationFrame(() => showSpot(editor, k));
+    if (!editor || !k) return;
+    const go = () => requestAnimationFrame(() => !editor.isDestroyed && showSpot(editor, k));
+    if (editor.isInitialized) go();
+    else editor.once('create', go);
   }, [editor]);
 
   useEffect(() => void (editor && editor.isEditable === !!page.deleted && editor.setEditable(!page.deleted, false)), [editor, page.deleted]);
@@ -300,11 +368,43 @@ export default function Editor({ page }: { page: Page }) {
   const inTable = editor.isActive('table');
   const openCard = () => {
     const { from, to } = editor.state.selection;
-    const quote = editor.state.doc.textBetween(from, to, '\n', ' ').trim().slice(0, 1000);
+    const quote = editor.state.doc.textBetween(from, to, '\n', leafText).trim().slice(0, 1000);
     if (!quote) return;
     const a = editor.view.coordsAtPos(from), b = editor.view.coordsAtPos(to);
     setDraft({ ...cardFrom(quote), quote, x: a.left, y: b.bottom, top: a.top });
   };
+  openMathOut = (pos, block, latex) => {
+    if (!editor.isEditable) return;
+    const at = pos ?? editor.state.selection.from;
+    const dom = pos === null ? null : (editor.view.nodeDOM(pos) as HTMLElement | null);
+    const r = dom?.getBoundingClientRect() ?? (({ left, top, bottom }) => ({ left, top, bottom }))(editor.view.coordsAtPos(at));
+    setMath({ pos, block, latex, x: r.left, y: r.bottom, top: r.top });
+  };
+  const closeMath = () => (setMath(null), editor.commands.focus());
+  const saveMath = () => {
+    if (!math) return;
+    const l = math.latex.trim(), t = math.block ? 'blockMath' : 'inlineMath';
+    const ch = editor.chain().focus();
+    if (math.pos === null) l && ch.insertContent(math.block ? [{ type: t, attrs: { latex: l } }, { type: 'paragraph' }] : { type: t, attrs: { latex: l } }).run();
+    else if (!l) (math.block ? ch.deleteBlockMath({ pos: math.pos }) : ch.deleteInlineMath({ pos: math.pos })).run();
+    else (math.block ? ch.updateBlockMath({ pos: math.pos, latex: l }) : ch.updateInlineMath({ pos: math.pos, latex: l })).setTextSelection(math.pos + 1).run();
+    setMath(null);
+  };
+  const dropMath = () => {
+    if (math?.pos == null) return;
+    (math.block ? editor.chain().focus().deleteBlockMath({ pos: math.pos }) : editor.chain().focus().deleteInlineMath({ pos: math.pos })).run();
+    setMath(null);
+  };
+  const putSym = (snip: string) => {
+    const ta = mathRef.current;
+    if (!ta || !math) return;
+    const a = ta.selectionStart, b = ta.selectionEnd;
+    const v = math.latex.slice(0, a) + snip + math.latex.slice(b);
+    const brace = snip.indexOf('{}');
+    caret.current = a + (brace >= 0 ? brace + 1 : snip.length);
+    setMath({ ...math, latex: v });
+  };
+  const preview = math?.latex.trim() ? katex.renderToString(math.latex, { displayMode: math.block, throwOnError: false }) : '';
   const closeCard = () => (setDraft(null), editor.commands.focus());
   const saveCard = () => {
     if (!draft || !draft.front.trim() || !draft.back.trim()) return;
@@ -329,6 +429,7 @@ export default function Editor({ page }: { page: Page }) {
           <button className={'tb' + on('callout')} onClick={() => c().toggleWrap('callout').run()}>Muista!</button>
           <button className={'tb' + on('details')} onClick={() => (editor.isActive('details') ? c().unsetDetails().run() : c().setDetails().run())}>Avattava</button>
           <button className={'tb' + on('table')} onClick={() => !inTable && c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} disabled={inTable}>Taulukko</button>
+          <button className="tb" onClick={() => openMathOut(null, false, '')} title="Lisää kaava (myös $x^2$ kirjoittamalla)">Kaava</button>
           <button className="tb" onClick={() => pickImage(editor.view)} title="Lisää kuva (voit myös liittää tai raahata)">Kuva</button>
           <span className="ed-state small muted" aria-live="polite">{state === 'saving' ? 'Tallennetaan…' : state === 'saved' ? 'Tallennettu' : 'Tallentuu itsestään'}</span>
           </div>
@@ -379,6 +480,34 @@ export default function Editor({ page }: { page: Page }) {
             <button className="btn main" disabled={!draft.front.trim() || !draft.back.trim()} onClick={saveCard}>Lisää kortti</button>
             <button className="btn ghost" onClick={closeCard}>Peruuta</button>
             <span className="small muted hide-xs">Ctrl+Enter</span>
+          </div>
+        </div>
+      )}
+      {math && (
+        <div
+          className="ed-card ed-math"
+          role="dialog"
+          aria-label={math.pos === null ? 'Lisää kaava' : 'Muokkaa kaavaa'}
+          style={cardPos(math, 300)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') e.preventDefault(), closeMath();
+            if (e.key === 'Enter' && !e.shiftKey) e.preventDefault(), saveMath();
+          }}
+        >
+          <label>
+            <span className="small muted">{math.block ? 'Kaavarivi' : 'Kaava'} (LaTeX)</span>
+            <textarea ref={mathRef} autoFocus rows={2} spellCheck={false} value={math.latex} placeholder="esim. \frac{a}{b} tai x^2 + 1" onChange={(e) => setMath({ ...math, latex: e.target.value })} />
+          </label>
+          <div className="syms" role="group" aria-label="Merkit">
+            {SYMS.map(([l, snip, name]) => (
+              <button key={name} className="tb" title={name} aria-label={`${l} ${name}`} onMouseDown={(e) => e.preventDefault()} onClick={() => putSym(snip)}>{l}</button>
+            ))}
+          </div>
+          <div className={'prev' + (preview ? '' : ' muted small')} aria-live="polite" dangerouslySetInnerHTML={{ __html: preview || 'Esikatselu näkyy tässä.' }} />
+          <div className="row">
+            <button className="btn main" onClick={saveMath}>Valmis</button>
+            <button className="btn ghost" onClick={closeMath}>Peruuta</button>
+            {math.pos !== null && <button className="btn ghost" onClick={dropMath}>Poista</button>}
           </div>
         </div>
       )}

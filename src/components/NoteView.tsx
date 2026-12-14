@@ -1,6 +1,7 @@
 // Muistiinpano luettavana (historia, tulostus). Sisältö puhdistetaan, koska se voi tulla varmuuskopiosta tai Drivesta.
 import { useEffect, useMemo, useState } from 'react';
 import { fileUrl, filesIn, loadFiles, onFiles } from '../lib/files';
+import { hasMath, useMath, withMath } from '../lib/math';
 import { cleanHtml, noteHtml } from '../lib/note';
 
 /** Kuvaviitteisiin kuvat näkyviin (kuvat ovat omina tiedostoinaan). */
@@ -20,5 +21,7 @@ export function NoteView({ body }: { body: string }) {
     void loadFiles(ids);
     return off;
   }, [ids]);
-  return <div className="ed-doc read" dangerouslySetInnerHTML={{ __html: ids.length ? withImages(html) : html }} />;
+  const math = useMath(useMemo(() => hasMath(html), [html]));
+  const shown = useMemo(() => (math ? withMath(html) : html), [html, math]);
+  return <div className="ed-doc read" dangerouslySetInnerHTML={{ __html: ids.length ? withImages(shown) : shown }} />;
 }

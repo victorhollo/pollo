@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { MathText } from '../components/MathText';
 import { explainCard, hasKey } from '../lib/ai';
 import { getData, liveCards, logReview, useData, type Card } from '../lib/db';
 import { noteMd } from '../lib/note';
@@ -130,10 +131,10 @@ export function Review({ query }: { query: URLSearchParams }) {
       </div>
       <div className="card fc" onClick={() => !shown && setShown(true)} style={{ cursor: shown ? 'default' : 'pointer' }}>
         {card.srs.state === 0 && !cram && <span className="pill hot" style={{ marginBottom: 20 }}>Uusi</span>}
-        <div className="q">{card.front}</div>
+        <MathText className="q" text={card.front} />
         {shown ? (
           <>
-            <div className="a">{card.back}</div>
+            <MathText className="a" text={card.back} />
             {(() => {
               const p = d.pages.find((x) => x.id === card.pageId && !x.deleted);
               return p && p.type === 'muistiinpano' ? (
