@@ -52,7 +52,7 @@ export async function startJob(id: string, kind: JobKind, opts: { quizCount?: nu
       if (!from) throw new Error('Muistiinpanot tehdään materiaalista.');
       const notes = await makeNotes(from.title, from.body, prog, ctrl.signal);
       const have = linkedNote(from.id);
-      if (have) updatePage(have.id, { body: notes });
+      if (have) updatePage(have.id, { body: notes }, 'tekoäly');
       else addPage({ moduleId: from.moduleId, type: 'muistiinpano', title: from.title, body: notes, sourceId: from.id });
       put(k, { kind, done: 1, total: 1, result: '' });
     } else if (kind === 'cards') {

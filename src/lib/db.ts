@@ -69,6 +69,17 @@ export interface QuizResult {
   total: number;
 }
 
+/** Sivun aiempi tila. Tallennetaan ennen muutosta: enintään 10 min välein, aina ennen tekoälyn tai palautuksen muutosta. */
+export interface Version {
+  id: string;
+  pageId: string;
+  at: number; // milloin tämä sisältö oli sivulla (sivun updated)
+  saved: number; // milloin versio otettiin talteen
+  title: string;
+  body: string;
+  why: 'muokkaus' | 'tekoäly' | 'palautus' | 'synkka';
+}
+
 export interface Jakso {
   key: string; // "2026-2"
   examDays: Record<number, string>; // palkki → yyyy-mm-dd
@@ -87,15 +98,16 @@ export interface Data {
   log: LogEntry[];
   quizzes: QuizResult[];
   jaksot: Jakso[];
+  versions: Version[];
   settings: Settings;
 }
 
-const LISTS = ['subjects', 'modules', 'pages', 'cards', 'log', 'quizzes', 'jaksot'] as const;
+const LISTS = ['subjects', 'modules', 'pages', 'cards', 'log', 'quizzes', 'jaksot', 'versions'] as const;
 type Key = (typeof LISTS)[number] | 'settings';
 const KEYS: Key[] = [...LISTS, 'settings'];
 const VERSION = 2;
 
-const empty = (): Data => ({ subjects: [], modules: [], pages: [], cards: [], log: [], quizzes: [], jaksot: [], settings: {} });
+const empty = (): Data => ({ subjects: [], modules: [], pages: [], cards: [], log: [], quizzes: [], jaksot: [], versions: [], settings: {} });
 let data: Data = empty();
 let ready = false;
 const subs = new Set<() => void>();
@@ -115,6 +127,7 @@ export async function loadData() {
     KEYS.forEach((k, i) => vals[i] !== undefined && (d[k] = vals[i]));
     data = d as unknown as Data;
   }
+  if (pruneVersions()) void set('pollo.v2.versions', data.versions);
   ready = true;
   emit();
   void navigator.storage?.persist?.();
@@ -257,9 +270,49 @@ export function addPage(p: Pick<Page, 'moduleId' | 'type' | 'title'> & Partial<P
   return x;
 }
 
-export function updatePage(id: string, patch: Partial<Page>) {
+/** Sisällön muutos (otsikko tai teksti) tallentaa ensin vanhan tilan versiohistoriaan. */
+export function updatePage(id: string, patch: Partial<Page>, why: Version['why'] = 'muokkaus') {
+  const old = data.pages.find((p) => p.id === id);
+  const changes = old && ((patch.body !== undefined && patch.body !== old.body) || (patch.title !== undefined && patch.title !== old.title));
+  const kept = changes && keepVersion(old, why);
   data.pages = data.pages.map((p) => (p.id === id ? { ...p, ...patch, updated: Date.now() } : p));
-  save('pages');
+  save(...(kept ? (['pages', 'versions'] as Key[]) : (['pages'] as Key[])));
+}
+
+/* ---------- versiohistoria ---------- */
+
+const MIN = 60_000;
+const DAY = 24 * 60 * MIN;
+export const versionsOf = (d: Data, pageId: string) => d.versions.filter((v) => v.pageId === pageId).sort((a, b) => b.at - a.at);
+
+/** Tavallinen muokkaus: enintään 10 min välein. Tekoäly, palautus ja synkka: aina. Tyhjää tai samaa sisältöä ei tallenneta. */
+function keepVersion(p: Page, why: Version['why']) {
+  if (!p.body.trim() && !p.title.trim()) return false;
+  const last = data.versions.filter((v) => v.pageId === p.id).reduce<Version | undefined>((a, v) => (!a || v.saved > a.saved ? v : a), undefined);
+  if (last && last.body === p.body && last.title === p.title) return false;
+  if (why === 'muokkaus' && last && Date.now() - last.saved < 10 * MIN) return false;
+  data.versions = [...data.versions, { id: uid(), pageId: p.id, at: p.updated, saved: Date.now(), title: p.title, body: p.body, why }];
+  return true;
+}
+
+/** 30 päivää kaikki, sitä vanhemmista sivua kohden viimeisin kultakin päivältä. */
+function pruneVersions(now = Date.now()) {
+  const day = new Map<string, Version>();
+  for (const v of data.versions) {
+    if (now - v.saved < 30 * DAY) continue;
+    const k = v.pageId + new Date(v.at).toDateString();
+    const has = day.get(k);
+    if (!has || v.at > has.at) day.set(k, v);
+  }
+  const keep = data.versions.filter((v) => now - v.saved < 30 * DAY || day.get(v.pageId + new Date(v.at).toDateString()) === v);
+  if (keep.length === data.versions.length) return false;
+  data.versions = keep;
+  return true;
+}
+
+/** Palautus: nykyinen tila talteen ensin, joten palautuksenkin voi perua. */
+export function restoreVersion(v: Version) {
+  updatePage(v.pageId, { title: v.title, body: v.body }, 'palautus');
 }
 
 /** Siirtää sivun toiseen moduuliin kortteineen, loppuun. */
@@ -286,7 +339,8 @@ export function purgePage(id: string) {
   data.cards = data.cards.filter((c) => c.pageId !== id);
   data.log = data.log.filter((l) => !cardIds.has(l.cardId));
   data.quizzes = data.quizzes.filter((q) => q.pageId !== id);
-  save('pages', 'cards', 'log', 'quizzes');
+  data.versions = data.versions.filter((v) => v.pageId !== id);
+  save('pages', 'cards', 'log', 'quizzes', 'versions');
 }
 
 /* ---------- kortit ---------- */

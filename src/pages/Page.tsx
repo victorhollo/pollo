@@ -11,6 +11,7 @@ import { go, href } from '../lib/router';
 import { cardStatus, plural } from '../lib/stats';
 import { Missing } from './Module';
 import { ModulePicker } from '../components/ModulePicker';
+import { History } from '../components/History';
 
 const TABS: Record<string, [string, string][]> = {
   muistiinpano: [['muistiinpano', 'Muistiinpano'], ['kortit', 'Kortit'], ['visa', 'Visa']],
@@ -22,7 +23,9 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
   const d = useData()!;
   const p = d.pages.find((x) => x.id === id);
   const [moving, setMoving] = useState(false);
+  const [hist, setHist] = useState(false);
   if (!p) return <Missing />;
+  const nv = d.versions.filter((v) => v.pageId === id).length;
   const mod = moduleOfPage(d, id);
   const subj = subjectOf(d, mod);
   const tabs = TABS[p.type] ?? TABS.muistiinpano;
@@ -61,6 +64,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
           </span>
         )}
         <span style={{ marginLeft: 'auto' }}>Tallentuu: {subj?.name ?? '–'} › {mod?.code || mod?.name}</span>
+        <button className="btn ghost" onClick={() => setHist(true)}>Historia{nv ? ` ${nv}` : ''}</button>
         <button className="btn ghost" onClick={() => setMoving(true)}>Siirrä…</button>
         {!p.deleted && (
           <button
@@ -75,6 +79,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
           </button>
         )}
       </div>
+      {hist && <History page={p} onClose={() => setHist(false)} />}
       {moving && (
         <ModulePicker
           title="Siirrä sivu kortteineen"
@@ -202,7 +207,7 @@ function Notes({ m }: { m: Page }) {
           Muokkaa
         </button>
         {m.sourceId && (
-          <button className="btn ghost" disabled={!ai || running(job)} onClick={() => confirm('Kirjoitetaanko muistiinpanot uudelleen lähteestä? Nykyiset korvataan.') && void startJob(m.id, 'notes')}>
+          <button className="btn ghost" disabled={!ai || running(job)} onClick={() => confirm('Kirjoitetaanko muistiinpanot uudelleen lähteestä? Nykyiset jäävät versiohistoriaan.') && void startJob(m.id, 'notes')}>
             Tee uudelleen
           </button>
         )}
