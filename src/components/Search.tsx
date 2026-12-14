@@ -1,0 +1,67 @@
+// Ctrl+K: pikahaku sivuista (otsikko, teksti, moduuli, oppiaine).
+import { useEffect, useState } from 'react';
+import { livePages, useData, type Page } from '../lib/db';
+import { go } from '../lib/router';
+import { ICON } from './ui';
+
+export function Search({ onClose }: { onClose: () => void }) {
+  const d = useData()!;
+  const [q, setQ] = useState('');
+  const [sel, setSel] = useState(0);
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const mods = new Map(d.modules.map((m) => [m.id, m]));
+  const subj = new Map(d.subjects.map((s) => [s.id, s]));
+  const where = (p: Page) => {
+    const m = mods.get(p.moduleId);
+    return `${m ? subj.get(m.subjectId)?.name ?? '' : ''} › ${m?.code ?? ''}`;
+  };
+  const hits = words.length
+    ? livePages(d)
+        .map((p) => {
+          const head = `${mods.get(p.moduleId)?.code ?? ''} ${mods.get(p.moduleId)?.name ?? ''} ${where(p)} ${p.title}`.toLowerCase();
+          const body = p.body.toLowerCase();
+          if (!words.every((w) => head.includes(w) || body.includes(w))) return null;
+          const score = words.filter((w) => head.includes(w)).length;
+          const i = words.map((w) => body.indexOf(w)).find((x) => x >= 0) ?? -1;
+          const snip = i >= 0 ? p.body.slice(Math.max(0, i - 30), i + 60).replace(/\s+/g, ' ') : '';
+          return { p, score, snip };
+        })
+        .filter((x) => x !== null)
+        .sort((a, b) => b.score - a.score || b.p.updated - a.p.updated)
+        .slice(0, 8)
+    : [...livePages(d)].sort((a, b) => b.updated - a.updated).slice(0, 6).map((p) => ({ p, score: 0, snip: '' }));
+  const open = (p: Page) => (onClose(), go(`sivu/${p.id}`));
+
+  useEffect(() => setSel(0), [q]);
+  return (
+    <div className="modal" onClick={onClose}>
+      <div className="dlg" onClick={(e) => e.stopPropagation()}>
+        <input
+          autoFocus
+          className="search"
+          placeholder="Hae sivuja… esim. bi2 foto"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') onClose();
+            else if (e.key === 'ArrowDown') (e.preventDefault(), setSel((s) => Math.min(hits.length - 1, s + 1)));
+            else if (e.key === 'ArrowUp') (e.preventDefault(), setSel((s) => Math.max(0, s - 1)));
+            else if (e.key === 'Enter' && hits[sel]) open(hits[sel].p);
+          }}
+        />
+        {!words.length && hits.length > 0 && <div className="small muted">Viimeksi muokatut</div>}
+        {hits.map(({ p, snip }, i) => (
+          <button key={p.id} className={'hit' + (i === sel ? ' on' : '')} onMouseEnter={() => setSel(i)} onClick={() => open(p)}>
+            <span className="ico">{ICON[p.type]}</span>
+            <span className="ell">
+              {p.title || new Date(p.created).toLocaleDateString('fi-FI')}
+              {snip && <span className="snip"> … {snip} …</span>}
+            </span>
+            <span className="date">{where(p)}</span>
+          </button>
+        ))}
+        {words.length > 0 && hits.length === 0 && <div className="small muted">Ei osumia.</div>}
+      </div>
+    </div>
+  );
+}

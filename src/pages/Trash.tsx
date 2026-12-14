@@ -1,0 +1,39 @@
+import { toast } from '../App';
+import { ICON } from '../components/ui';
+import { purgePage, restorePage, useData } from '../lib/db';
+import { href } from '../lib/router';
+import { plural } from '../lib/stats';
+
+export function Trash() {
+  const d = useData()!;
+  const del = d.pages.filter((p) => p.deleted).sort((a, b) => b.deleted! - a.deleted!);
+  return (
+    <div className="narrow">
+      <h1 className="h1 gap24">Roskakori</h1>
+      <p className="lead">Poistetut sivut odottavat täällä kortteineen ja kertaushistorioineen. Mitään ei poisteta, ellet itse tyhjennä.</p>
+      {del.length === 0 && <div className="empty">Roskakori on tyhjä.</div>}
+      <div className="pages">
+        {del.map((p) => {
+          const m = d.modules.find((x) => x.id === p.moduleId);
+          const n = d.cards.filter((c) => c.pageId === p.id).length;
+          return (
+            <div key={p.id} className="pagerow">
+              <span className="ico">{ICON[p.type]}</span>
+              <a className="ptitle ell" href={href(`sivu/${p.id}`)}>{p.title || 'Nimetön'}</a>
+              <span className="date">
+                {m?.code} · {plural(n, 'kortti', 'korttia')} · poistettu {new Date(p.deleted!).toLocaleDateString('fi-FI')}
+              </span>
+              <button className="btn" onClick={() => (restorePage(p.id), toast('Palautettu.'))}>Palauta</button>
+              <button
+                className="btn ghost"
+                onClick={() => confirm(`Poistetaanko "${p.title || 'Nimetön'}" lopullisesti? Tätä ei voi perua.`) && (purgePage(p.id), toast('Poistettu lopullisesti.'))}
+              >
+                Poista lopullisesti
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

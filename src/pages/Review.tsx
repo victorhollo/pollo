@@ -1,20 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { explainCard, hasKey } from '../lib/ai';
-import { getData, logReview, useData, type Card } from '../lib/db';
+import { getData, liveCards, logReview, useData, type Card } from '../lib/db';
 import { href } from '../lib/router';
 import { fmtInterval, grade, GRADES, preview } from '../lib/srs';
 import { plural, todayQueue } from '../lib/stats';
 
 export function Review({ query }: { query: URLSearchParams }) {
   const d = useData()!;
-  const courseId = query.get('kurssi');
-  const matId = query.get('materiaali');
+  const modId = query.get('moduuli');
+  const pageId = query.get('sivu');
   const cram = query.get('kaikki') === '1';
-  const scope = (c: Card) => (!courseId || c.courseId === courseId) && (!matId || c.materialId === matId);
+  const inMod = (c: Card) => getData().pages.find((p) => p.id === c.pageId)?.moduleId === modId;
+  const scope = (c: Card) => (!modId || inMod(c)) && (!pageId || c.pageId === pageId);
   // the queue is fixed when the session starts; cards come back only when the user forgets them
   const build = () => {
     const data = getData();
-    const list = cram ? data.cards.filter(scope).sort(() => Math.random() - 0.5) : todayQueue(data, scope);
+    const list = cram ? liveCards(data).filter(scope).sort(() => Math.random() - 0.5) : todayQueue(data, scope);
     return list.map((c) => c.id);
   };
   const [queue, setQueue] = useState<string[]>(build);
@@ -26,8 +27,9 @@ export function Review({ query }: { query: URLSearchParams }) {
   const ctrl = useRef<AbortController | null>(null);
   const card = d.cards.find((c) => c.id === queue[0]);
   const times = useMemo(() => (card && !cram ? preview(card.srs) : null), [card, cram]);
-  const what = courseId ? d.courses.find((c) => c.id === courseId)?.name : matId ? d.materials.find((m) => m.id === matId)?.title : null;
-  const back = matId ? href(`materiaali/${matId}/kortit`) : courseId ? href(`kurssi/${courseId}`) : href('');
+  const mod = modId ? d.modules.find((m) => m.id === modId) : undefined;
+  const what = mod ? `${mod.code} ${mod.name}` : pageId ? d.pages.find((p) => p.id === pageId)?.title : null;
+  const back = pageId ? href(`sivu/${pageId}/kortit`) : modId ? href(`moduuli/${modId}`) : href('');
 
   const rate = (g: number) => {
     if (!card) return;
@@ -68,8 +70,10 @@ export function Review({ query }: { query: URLSearchParams }) {
     const c = new AbortController();
     ctrl.current = c;
     setWhy({ id: card.id, text: '', busy: true });
-    const m = d.materials.find((x) => x.id === card.materialId);
-    const ctx = m ? snippet(m.text, card.front + ' ' + card.back) : '';
+    const p = d.pages.find((x) => x.id === card.pageId);
+    const src = p?.sourceId ? d.pages.find((x) => x.id === p.sourceId) : undefined;
+    const text = [p?.body, src?.body].filter(Boolean).join('\n\n');
+    const ctx = text ? snippet(text, card.front + ' ' + card.back) : '';
     try {
       const t = await explainCard(card.front, card.back, ctx, c.signal);
       setWhy({ id: card.id, text: t, busy: false });
@@ -87,9 +91,9 @@ export function Review({ query }: { query: URLSearchParams }) {
           <div className="big-num">{nothing ? '0' : done}</div>
           <div className="muted">
             {nothing
-              ? d.cards.some(scope)
+              ? liveCards(d).some(scope)
                 ? 'Ei mitään kerrattavaa juuri nyt. Seuraavat kortit tulevat kertaukseen myöhemmin.'
-                : 'Ei vielä kortteja. Lisää materiaali ja tee siitä kortit.'
+                : 'Ei vielä kortteja. Tee kortteja sivun Kortit-välilehdellä.'
               : `${plural(done, 'kortti', 'korttia')} käyty${again ? `, ${again} unohtui ja kerrattiin uudelleen` : ''}. ${cram ? '' : 'Pöllö näyttää kortit taas, kun ne ovat unohtumassa.'}`}
           </div>
           <div className="row gap24">

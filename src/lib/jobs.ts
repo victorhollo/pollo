@@ -1,7 +1,7 @@
 // AI jobs run here, outside the pages, so they keep going when the user moves around the app.
 import { useSyncExternalStore } from 'react';
 import { makeCards, makeNotes, makeQuiz } from './ai';
-import { addCards, getData, updateMaterial } from './db';
+import { addCards, addPage, getData, updatePage, type Page } from './db';
 
 export type JobKind = 'notes' | 'cards' | 'quiz';
 export interface Job {
@@ -36,25 +36,33 @@ export const cancelJob = (id: string, kind: JobKind) => ctrls[key(id, kind)]?.ab
 export async function startJob(id: string, kind: JobKind, opts: { quizCount?: number } = {}) {
   const k = key(id, kind);
   if (running(jobs[k])) return;
-  const m = getData().materials.find((x) => x.id === id);
+  const d = getData();
+  const m = d.pages.find((x) => x.id === id);
   if (!m) return;
+  const src = m.sourceId ? d.pages.find((x) => x.id === m.sourceId) : undefined;
+  const text = m.body.trim() || src?.body || '';
   const ctrl = new AbortController();
   ctrls[k] = ctrl;
   put(k, { kind, done: 0, total: 1 });
   const prog = (done: number, total: number) => put(k, { kind, done, total });
   try {
     if (kind === 'notes') {
-      const notes = await makeNotes(m.title, m.text, prog, ctrl.signal);
-      updateMaterial(id, { notes });
+      // materiaalista tehdään oma muistiinpanosivu, jonka lähde on materiaali
+      const from = m.type === 'materiaali' ? m : src;
+      if (!from) throw new Error('Muistiinpanot tehdään materiaalista.');
+      const notes = await makeNotes(from.title, from.body, prog, ctrl.signal);
+      const have = linkedNote(from.id);
+      if (have) updatePage(have.id, { body: notes });
+      else addPage({ moduleId: from.moduleId, type: 'muistiinpano', title: from.title, body: notes, sourceId: from.id });
       put(k, { kind, done: 1, total: 1, result: '' });
     } else if (kind === 'cards') {
-      const cards = await makeCards(m.title, m.text, prog, ctrl.signal);
-      const n = addCards(cards.map((c) => ({ ...c, courseId: m.courseId, materialId: id })));
+      const cards = await makeCards(m.title, text, prog, ctrl.signal);
+      const n = addCards(cards.map((c) => ({ ...c, pageId: id })));
       put(k, { kind, done: 1, total: 1, result: n ? `${n} uutta korttia lisätty.` : 'Uusia kortteja ei tullut (samat olivat jo).' });
     } else {
-      const quiz = await makeQuiz(m.title, m.text, opts.quizCount ?? 10, ctrl.signal);
+      const quiz = await makeQuiz(m.title, text, opts.quizCount ?? 10, ctrl.signal);
       if (!quiz.length) throw new Error('Visaa ei saatu tehtyä. Yritä uudelleen.');
-      updateMaterial(id, { quiz });
+      updatePage(id, { quiz });
       put(k, { kind, done: 1, total: 1, result: '' });
     }
   } catch (e) {
@@ -62,4 +70,9 @@ export async function startJob(id: string, kind: JobKind, opts: { quizCount?: nu
   } finally {
     delete ctrls[k];
   }
+}
+
+/** Materiaalista tehty muistiinpanosivu (ei roskakorissa). */
+export function linkedNote(materialId: string): Page | undefined {
+  return getData().pages.find((p) => p.sourceId === materialId && p.type === 'muistiinpano' && !p.deleted);
 }

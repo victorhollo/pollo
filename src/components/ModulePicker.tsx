@@ -1,0 +1,50 @@
+// "Mihin?" – moduulin valinta: tämän jakson moduulit numeronäppäimillä, muut haulla.
+import { useEffect, useState } from 'react';
+import { useData, type Module } from '../lib/db';
+import { hueStyle, modHue } from './ui';
+
+export function ModulePicker({ title, onPick, onClose }: { title: string; onPick: (mid: string) => void; onClose: () => void }) {
+  const d = useData()!;
+  const now = d.modules.filter((m) => m.jakso && m.jakso === d.settings.current);
+  const [all, setAll] = useState(now.length === 0);
+  const [q, setQ] = useState('');
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const hay = (m: Module) => `${m.code} ${m.name} ${d.subjects.find((s) => s.id === m.subjectId)?.name ?? ''}`.toLowerCase();
+  const list = all ? d.modules.filter((m) => words.every((w) => hay(m).includes(w))).slice(0, 9) : now;
+
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return onClose();
+      if (all && (e.target as HTMLElement).tagName === 'INPUT' && e.key !== 'Enter') return;
+      const n = Number(e.key);
+      if (n >= 1 && n <= list.length) (e.preventDefault(), onPick(list[n - 1].id));
+      if (e.key === 'Enter' && list[0]) (e.preventDefault(), onPick(list[0].id));
+    };
+    addEventListener('keydown', k);
+    return () => removeEventListener('keydown', k);
+  });
+
+  return (
+    <div className="modal" onClick={onClose}>
+      <div className="dlg" onClick={(e) => e.stopPropagation()}>
+        <h2 style={{ margin: 0 }}>{title}</h2>
+        {all && <input autoFocus className="search" placeholder="Hae moduulia… esim. bi2 tai ekologia" value={q} onChange={(e) => setQ(e.target.value)} />}
+        <div className="pick">
+          {list.map((m, i) => (
+            <button key={m.id} onClick={() => onPick(m.id)} style={hueStyle(modHue(d, m))}>
+              {!all && <kbd>{i + 1}</kbd>}
+              <b>{m.code}</b>
+              <span>{m.name}</span>
+            </button>
+          ))}
+          {all && list.length === 0 && <div className="muted small">Ei moduulia. Lisää moduuleja jakson aloituksessa.</div>}
+        </div>
+        {!all && (
+          <button className="btn ghost" onClick={() => setAll(true)}>
+            Muu moduuli…
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

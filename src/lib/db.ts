@@ -1,14 +1,30 @@
 // All data lives in this browser (IndexedDB). A tiny store with a React hook.
+// Structure: oppiaine → moduuli → sivu; kortit kuuluvat sivuun. Ks. GLOSSARY.md.
 import { get, set } from 'idb-keyval';
 import { useSyncExternalStore } from 'react';
+import { LOPS } from './lops';
 import { newSrs, type Srs } from './srs';
 
-export interface Course {
+export interface Subject {
   id: string;
+  code: string; // LOPS-koodi (MAA, FY …) tai itse keksitty
   name: string;
-  examDate?: string; // yyyy-mm-dd
+  hue: number;
   created: number;
 }
+
+export interface Module {
+  id: string;
+  subjectId: string;
+  code: string; // BI2
+  name: string; // Ekologian perusteet
+  jakso?: string; // "2026-2" = lukuvuosi 2026–27, jakso 2
+  palkki?: number;
+  examDate?: string; // yyyy-mm-dd, ohittaa palkin mukaisen koepäivän
+  created: number;
+}
+
+export type PageType = 'muistiinpano' | 'materiaali' | 'ajatuskartta' | 'laskuvihko';
 
 export interface QuizQ {
   q: string;
@@ -17,20 +33,23 @@ export interface QuizQ {
   explain?: string;
 }
 
-export interface Material {
+export interface Page {
   id: string;
-  courseId: string;
+  moduleId: string;
+  type: PageType;
   title: string;
-  text: string;
+  body: string; // muistiinpano: markdown, materiaali: tunnistettu teksti
+  sourceId?: string; // lähde: materiaali, josta muistiinpano on tehty
+  order: number;
   created: number;
-  notes?: string; // markdown, "## " starts a section
+  updated: number;
+  deleted?: number; // roskakorissa
   quiz?: QuizQ[];
 }
 
 export interface Card {
   id: string;
-  courseId: string;
-  materialId?: string;
+  pageId: string;
   front: string;
   back: string;
   created: number;
@@ -44,30 +63,61 @@ export interface LogEntry {
 }
 
 export interface QuizResult {
-  materialId: string;
+  pageId: string;
   at: number;
   right: number;
   total: number;
 }
 
+export interface Jakso {
+  key: string; // "2026-2"
+  examDays: Record<number, string>; // palkki → yyyy-mm-dd
+}
+
+export interface Settings {
+  startYear?: number; // lukuvuosi, jona lukio alkoi (2025 = 2025–26)
+  current?: string; // nykyinen jakso
+}
+
 export interface Data {
-  courses: Course[];
-  materials: Material[];
+  subjects: Subject[];
+  modules: Module[];
+  pages: Page[];
   cards: Card[];
   log: LogEntry[];
   quizzes: QuizResult[];
+  jaksot: Jakso[];
+  settings: Settings;
 }
 
-const KEYS = ['courses', 'materials', 'cards', 'log', 'quizzes'] as const;
-let data: Data = { courses: [], materials: [], cards: [], log: [], quizzes: [] };
+const LISTS = ['subjects', 'modules', 'pages', 'cards', 'log', 'quizzes', 'jaksot'] as const;
+type Key = (typeof LISTS)[number] | 'settings';
+const KEYS: Key[] = [...LISTS, 'settings'];
+const VERSION = 2;
+
+const empty = (): Data => ({ subjects: [], modules: [], pages: [], cards: [], log: [], quizzes: [], jaksot: [], settings: {} });
+let data: Data = empty();
 let ready = false;
 const subs = new Set<() => void>();
 
 export async function loadData() {
-  const vals = await Promise.all(KEYS.map((k) => get(`pollo.${k}`)));
-  KEYS.forEach((k, i) => ((data as unknown as Record<string, unknown[]>)[k] = (vals[i] as unknown[]) ?? []));
+  const version = await get('pollo.version');
+  if (version !== VERSION) {
+    // vanha prototyyppi: kurssit ja materiaalit. Vanhat avaimet jätetään paikalleen varmuuden vuoksi.
+    const old = await Promise.all(['courses', 'materials', 'cards', 'log', 'quizzes'].map((k) => get(`pollo.${k}`)));
+    const [courses, materials, cards, log, quizzes] = old.map((v) => (v as unknown[]) ?? []);
+    data = migrate({ courses, materials, cards, log, quizzes } as unknown as V1);
+    for (const k of KEYS) await set(`pollo.v2.${k}`, data[k]);
+    await set('pollo.version', VERSION);
+  } else {
+    const vals = await Promise.all(KEYS.map((k) => get(`pollo.v2.${k}`)));
+    const d = empty() as unknown as Record<string, unknown>;
+    KEYS.forEach((k, i) => vals[i] !== undefined && (d[k] = vals[i]));
+    data = d as unknown as Data;
+  }
   ready = true;
   emit();
+  void navigator.storage?.persist?.();
 }
 
 function emit() {
@@ -75,9 +125,9 @@ function emit() {
   subs.forEach((f) => f());
 }
 
-function save(...keys: (typeof KEYS)[number][]) {
+function save(...keys: Key[]) {
   emit();
-  for (const k of keys) void set(`pollo.${k}`, data[k]);
+  for (const k of keys) void set(`pollo.v2.${k}`, data[k]);
 }
 
 export function useData(): Data | null {
@@ -90,57 +140,165 @@ export const getData = () => data;
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
-export function addCourse(name: string, examDate?: string): Course {
-  const c: Course = { id: uid(), name: name.trim(), examDate: examDate || undefined, created: Date.now() };
-  data.courses = [...data.courses, c];
-  save('courses');
-  return c;
+/* ---------- lookups ---------- */
+
+export const livePages = (d: Data) => d.pages.filter((p) => !p.deleted);
+export function pagesOf(d: Data, moduleId: string) {
+  return d.pages.filter((p) => p.moduleId === moduleId && !p.deleted).sort((a, b) => a.order - b.order);
+}
+/** Cards whose page is not in the roskakori. */
+export function liveCards(d: Data) {
+  const live = new Set(livePages(d).map((p) => p.id));
+  return d.cards.filter((c) => live.has(c.pageId));
+}
+export function cardsOfModule(d: Data, moduleId: string) {
+  const ids = new Set(pagesOf(d, moduleId).map((p) => p.id));
+  return d.cards.filter((c) => ids.has(c.pageId));
+}
+export const moduleOfPage = (d: Data, pageId: string) => {
+  const p = d.pages.find((x) => x.id === pageId);
+  return p ? d.modules.find((m) => m.id === p.moduleId) : undefined;
+};
+export const subjectOf = (d: Data, m?: Module) => (m ? d.subjects.find((s) => s.id === m.subjectId) : undefined);
+
+/** Koepäivä: moduulin oma tai jakson koeviikon palkin mukainen. */
+export function examDateOf(d: Data, m: Module): string | undefined {
+  if (m.examDate) return m.examDate;
+  if (!m.jakso || !m.palkki) return undefined;
+  return d.jaksot.find((j) => j.key === m.jakso)?.examDays[m.palkki];
 }
 
-export function updateCourse(id: string, patch: Partial<Course>) {
-  data.courses = data.courses.map((c) => (c.id === id ? { ...c, ...patch } : c));
-  save('courses');
+/* ---------- jaksot ---------- */
+
+export const jaksoKey = (year: number, n: number) => `${year}-${n}`;
+export const parseJakso = (k: string) => {
+  const [y, n] = k.split('-').map(Number);
+  return { year: y, n };
+};
+export function nextJakso(k: string) {
+  const { year, n } = parseJakso(k);
+  return n >= 5 ? jaksoKey(year + 1, 1) : jaksoKey(year, n + 1);
+}
+export function jaksoLabel(d: Data, k: string) {
+  const { year, n } = parseJakso(k);
+  const vuosi = d.settings.startYear ? year - d.settings.startYear + 1 : null;
+  return vuosi ? `${vuosi}. vuosi, jakso ${n}` : `Jakso ${n} (${year}–${String(year + 1).slice(2)})`;
 }
 
-export function deleteCourse(id: string) {
-  const cardIds = new Set(data.cards.filter((c) => c.courseId === id).map((c) => c.id));
-  const matIds = new Set(data.materials.filter((m) => m.courseId === id).map((m) => m.id));
-  data.courses = data.courses.filter((c) => c.id !== id);
-  data.materials = data.materials.filter((m) => m.courseId !== id);
-  data.cards = data.cards.filter((c) => c.courseId !== id);
-  data.log = data.log.filter((l) => !cardIds.has(l.cardId));
-  data.quizzes = data.quizzes.filter((q) => !matIds.has(q.materialId));
-  save(...KEYS);
+export function updateSettings(patch: Partial<Settings>) {
+  data.settings = { ...data.settings, ...patch };
+  save('settings');
 }
 
-export function addMaterial(m: Omit<Material, 'id' | 'created'>): Material {
-  const x: Material = { ...m, id: uid(), created: Date.now() };
-  data.materials = [...data.materials, x];
-  save('materials');
+export function saveJakso(j: Jakso) {
+  data.jaksot = [...data.jaksot.filter((x) => x.key !== j.key), j];
+  save('jaksot');
+}
+
+/* ---------- oppiaineet ja moduulit ---------- */
+
+const HUES: Record<string, number> = {
+  ÄI: 18, MAA: 222, MAB: 222, ENA: 340, RUB1: 48, RUA: 48, FY: 262, KE: 160, BI: 110, GE: 85,
+  HI: 30, YH: 200, PS: 300, FI: 280, UE: 60, UO: 60, ET: 60, TE: 130, LI: 0, MU: 320, KU: 190, OP: 40, B2: 10, B3: 180,
+};
+
+export function addSubject(code: string, name: string): Subject {
+  const have = data.subjects.find((s) => s.code === code && s.name === name);
+  if (have) return have;
+  const hue = HUES[code] ?? [...code].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7);
+  const s: Subject = { id: uid(), code, name: name.trim(), hue, created: Date.now() };
+  data.subjects = [...data.subjects, s];
+  save('subjects');
+  return s;
+}
+
+export function updateSubject(id: string, patch: Partial<Subject>) {
+  data.subjects = data.subjects.map((s) => (s.id === id ? { ...s, ...patch } : s));
+  save('subjects');
+}
+
+export function addModule(m: Omit<Module, 'id' | 'created'>): Module {
+  const x: Module = { ...m, code: m.code.trim(), name: m.name.trim(), id: uid(), created: Date.now() };
+  data.modules = [...data.modules, x];
+  save('modules');
   return x;
 }
 
-export function updateMaterial(id: string, patch: Partial<Material>) {
-  data.materials = data.materials.map((m) => (m.id === id ? { ...m, ...patch } : m));
-  save('materials');
+export function updateModule(id: string, patch: Partial<Module>) {
+  data.modules = data.modules.map((m) => (m.id === id ? { ...m, ...patch } : m));
+  save('modules');
 }
 
-export function deleteMaterial(id: string) {
-  const cardIds = new Set(data.cards.filter((c) => c.materialId === id).map((c) => c.id));
-  data.materials = data.materials.filter((m) => m.id !== id);
-  data.cards = data.cards.filter((c) => c.materialId !== id);
-  data.log = data.log.filter((l) => !cardIds.has(l.cardId));
-  data.quizzes = data.quizzes.filter((q) => q.materialId !== id);
-  save(...KEYS);
+/** Poistaa moduulin vain, jos sillä ei ole yhtään sivua (ei edes roskakorissa). */
+export function deleteModuleIfEmpty(id: string) {
+  if (data.pages.some((p) => p.moduleId === id)) return false;
+  data.modules = data.modules.filter((m) => m.id !== id);
+  save('modules');
+  return true;
 }
 
-export function addCards(list: { courseId: string; materialId?: string; front: string; back: string }[]) {
+/** Find the LOPS subject a module code belongs to (BI2 → Biologia). */
+export function lopsFor(code: string) {
+  for (const s of LOPS) {
+    const m = s.modules.find((x) => x[0].toUpperCase() === code.toUpperCase());
+    if (m) return { subject: s, module: m };
+  }
+  return null;
+}
+
+/* ---------- sivut ---------- */
+
+export function addPage(p: Pick<Page, 'moduleId' | 'type' | 'title'> & Partial<Pick<Page, 'body' | 'sourceId'>>): Page {
   const now = Date.now();
-  const have = new Set(data.cards.map((c) => `${c.courseId}|${c.front.trim().toLowerCase()}`));
+  const order = Math.max(0, ...data.pages.filter((x) => x.moduleId === p.moduleId).map((x) => x.order + 1));
+  const x: Page = { body: '', ...p, id: uid(), order, created: now, updated: now };
+  data.pages = [...data.pages, x];
+  save('pages');
+  return x;
+}
+
+export function updatePage(id: string, patch: Partial<Page>) {
+  data.pages = data.pages.map((p) => (p.id === id ? { ...p, ...patch, updated: Date.now() } : p));
+  save('pages');
+}
+
+/** Siirtää sivun toiseen moduuliin kortteineen, loppuun. */
+export function movePage(id: string, moduleId: string) {
+  const order = Math.max(0, ...data.pages.filter((x) => x.moduleId === moduleId).map((x) => x.order + 1));
+  updatePage(id, { moduleId, order });
+}
+
+/** Uusi järjestys moduulin sivuille (ei muuta muokkausaikaa). */
+export function reorderPages(ids: string[]) {
+  const at = new Map(ids.map((id, i) => [id, i]));
+  data.pages = data.pages.map((p) => (at.has(p.id) ? { ...p, order: at.get(p.id)! } : p));
+  save('pages');
+}
+
+/** Roskakoriin: sivu, kortit ja kertaushistoria säilyvät. */
+export const trashPage = (id: string) => updatePage(id, { deleted: Date.now() });
+export const restorePage = (id: string) => updatePage(id, { deleted: undefined });
+
+/** Lopullinen poisto roskakorista. */
+export function purgePage(id: string) {
+  const cardIds = new Set(data.cards.filter((c) => c.pageId === id).map((c) => c.id));
+  data.pages = data.pages.filter((p) => p.id !== id);
+  data.cards = data.cards.filter((c) => c.pageId !== id);
+  data.log = data.log.filter((l) => !cardIds.has(l.cardId));
+  data.quizzes = data.quizzes.filter((q) => q.pageId !== id);
+  save('pages', 'cards', 'log', 'quizzes');
+}
+
+/* ---------- kortit ---------- */
+
+export function addCards(list: { pageId: string; front: string; back: string }[]) {
+  const now = Date.now();
+  const key = (c: { pageId: string; front: string }) => `${c.pageId}|${c.front.trim().toLowerCase()}`;
+  const have = new Set(data.cards.map(key));
   const fresh = list
     .filter((c) => c.front.trim() && c.back.trim())
     .filter((c) => {
-      const k = `${c.courseId}|${c.front.trim().toLowerCase()}`;
+      const k = key(c);
       if (have.has(k)) return false;
       have.add(k);
       return true;
@@ -172,18 +330,99 @@ export function addQuizResult(r: QuizResult) {
   save('quizzes');
 }
 
+/* ---------- varmuuskopio ---------- */
+
 export function exportData(): string {
-  return JSON.stringify({ app: 'pollo', version: 1, at: Date.now(), ...data });
+  return JSON.stringify({ app: 'pollo', version: VERSION, at: Date.now(), ...data });
 }
 
 export function importData(json: string) {
   const j = JSON.parse(json);
   if (j.app !== 'pollo') throw new Error('Tämä ei ole Pöllön varmuuskopio.');
-  for (const k of KEYS) (data as unknown as Record<string, unknown[]>)[k] = Array.isArray(j[k]) ? j[k] : [];
+  const d = j.version === VERSION ? j : migrate(j as V1);
+  const next = empty() as unknown as Record<string, unknown>;
+  for (const k of LISTS) next[k] = Array.isArray(d[k]) ? d[k] : [];
+  next.settings = d.settings && typeof d.settings === 'object' ? d.settings : {};
+  data = next as unknown as Data;
   save(...KEYS);
 }
 
 export function wipeData() {
-  for (const k of KEYS) (data as unknown as Record<string, unknown[]>)[k] = [];
+  data = empty();
   save(...KEYS);
+}
+
+/* ---------- siirto vanhasta prototyypistä ---------- */
+
+interface V1 {
+  courses?: { id: string; name: string; examDate?: string; created: number }[];
+  materials?: { id: string; courseId: string; title: string; text: string; created: number; notes?: string; quiz?: QuizQ[] }[];
+  cards?: { id: string; courseId: string; materialId?: string; front: string; back: string; created: number; srs: Srs }[];
+  log?: LogEntry[];
+  quizzes?: { materialId: string; at: number; right: number; total: number }[];
+}
+
+function migrate(v: V1): Data {
+  const d = empty();
+  const subjByCode = new Map<string, Subject>();
+  const subject = (code: string, name: string) => {
+    const k = code + '|' + name;
+    if (!subjByCode.has(k)) {
+      const s: Subject = { id: uid(), code, name, hue: HUES[code] ?? 30, created: Date.now() };
+      subjByCode.set(k, s);
+      d.subjects.push(s);
+    }
+    return subjByCode.get(k)!;
+  };
+  const modOf = new Map<string, string>();
+  for (const c of v.courses ?? []) {
+    const code = c.name.match(/^[A-ZÄÖ]{1,5}\d{1,2}/i)?.[0] ?? '';
+    const hit = code ? lopsFor(code) : null;
+    const s = hit ? subject(hit.subject.code, hit.subject.name) : subject('', 'Muut');
+    const m: Module = { id: c.id, subjectId: s.id, code: hit ? hit.module[0] : '', name: hit ? hit.module[1] : c.name, examDate: c.examDate, created: c.created };
+    d.modules.push(m);
+    modOf.set(c.id, m.id);
+  }
+  // materiaali → materiaalisivu (+ muistiinpanosivu, jos muistiinpanot oli tehty)
+  const cardPage = new Map<string, string>();
+  const quizPage = new Map<string, string>();
+  const order = new Map<string, number>();
+  const next = (mid: string) => {
+    const n = order.get(mid) ?? 0;
+    order.set(mid, n + 1);
+    return n;
+  };
+  for (const m of v.materials ?? []) {
+    const mid = modOf.get(m.courseId);
+    if (!mid) continue;
+    const mat: Page = { id: m.id, moduleId: mid, type: 'materiaali', title: m.title, body: m.text, order: next(mid), created: m.created, updated: m.created };
+    d.pages.push(mat);
+    let target = mat;
+    if (m.notes) {
+      target = { id: uid(), moduleId: mid, type: 'muistiinpano', title: m.title, body: m.notes, sourceId: m.id, order: next(mid), created: m.created, updated: m.created };
+      d.pages.push(target);
+    }
+    if (m.quiz) target.quiz = m.quiz;
+    cardPage.set(m.id, target.id);
+    quizPage.set(m.id, target.id);
+  }
+  // kortit ilman materiaalia → moduulin muistiinpanosivu "Kortit"
+  const loose = new Map<string, string>();
+  for (const c of v.cards ?? []) {
+    let pid = c.materialId ? cardPage.get(c.materialId) : undefined;
+    if (!pid) {
+      const mid = modOf.get(c.courseId);
+      if (!mid) continue;
+      if (!loose.has(mid)) {
+        const p: Page = { id: uid(), moduleId: mid, type: 'muistiinpano', title: 'Kortit', body: '', order: next(mid), created: c.created, updated: c.created };
+        d.pages.push(p);
+        loose.set(mid, p.id);
+      }
+      pid = loose.get(mid)!;
+    }
+    d.cards.push({ id: c.id, pageId: pid, front: c.front, back: c.back, created: c.created, srs: c.srs });
+  }
+  d.log = v.log ?? [];
+  d.quizzes = (v.quizzes ?? []).flatMap((q) => (quizPage.has(q.materialId) ? [{ pageId: quizPage.get(q.materialId)!, at: q.at, right: q.right, total: q.total }] : []));
+  return d;
 }

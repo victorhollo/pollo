@@ -67,6 +67,12 @@ export function endOfDay(now = new Date()) {
   return +d;
 }
 
+/** Arvioitu todennäköisyys muistaa kortti hetkellä at (0–1). */
+export function retrievability(s: Srs, at = Date.now()): number {
+  if (s.state === 0) return 0;
+  return f.retrievability(toF(s), new Date(at));
+}
+
 export const isDue = (s: Srs, until = endOfDay()) => s.due <= until;
 export const isNew = (s: Srs) => s.state === 0;
 

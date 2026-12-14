@@ -129,7 +129,7 @@ export function Settings() {
         <div className="card stack">
           <h2>Tiedot</h2>
           <p className="small muted" style={{ margin: 0 }}>
-            {d.courses.length} kurssia, {d.materials.length} materiaalia, {d.cards.length} korttia. Tiedot ovat vain tämän selaimen muistissa.
+            {d.modules.length} moduulia, {d.pages.filter((p) => !p.deleted).length} sivua, {d.cards.length} korttia. Tiedot ovat vain tämän selaimen muistissa.
             Ota varmuuskopio, jos vaihdat laitetta tai tyhjennät selaimen. Avaimet eivät tule varmuuskopioon.
           </p>
           <div className="row">
@@ -144,7 +144,7 @@ export function Settings() {
           <div className="gap24">
             <button
               className="btn ghost"
-              onClick={() => confirm('Poistetaanko kaikki kurssit, materiaalit ja kortit? Tätä ei voi perua.') && (wipeData(), toast('Kaikki tiedot poistettu.'))}
+              onClick={() => confirm('Poistetaanko kaikki moduulit, sivut ja kortit? Tätä ei voi perua. Ota ensin varmuuskopio.') && (wipeData(), toast('Kaikki tiedot poistettu.'))}
             >
               Poista kaikki tiedot
             </button>

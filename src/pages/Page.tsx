@@ -1,41 +1,98 @@
 import { useEffect, useState } from 'react';
 import { toast } from '../App';
 import { hasKey } from '../lib/ai';
-import { addCards, addQuizResult, deleteCard, deleteMaterial, updateCard, updateMaterial, useData, type Material, type QuizQ } from '../lib/db';
-import { cancelJob, clearJob, running, startJob, useJob, type JobKind } from '../lib/jobs';
+import {
+  addCards, addPage, addQuizResult, deleteCard, moduleOfPage, movePage, restorePage, subjectOf, trashPage, updateCard, updatePage, useData,
+  type Page, type QuizQ,
+} from '../lib/db';
+import { cancelJob, clearJob, linkedNote, running, startJob, useJob, type JobKind } from '../lib/jobs';
 import { Body, sections } from '../lib/md';
 import { go, href } from '../lib/router';
 import { cardStatus, plural } from '../lib/stats';
-import { Missing } from './Course';
+import { Missing } from './Module';
+import { ModulePicker } from '../components/ModulePicker';
 
-const TABS = [
-  ['muistiinpanot', 'Muistiinpanot'],
-  ['kortit', 'Kortit'],
-  ['visa', 'Visa'],
-  ['teksti', 'Teksti'],
-] as const;
+const TABS: Record<string, [string, string][]> = {
+  muistiinpano: [['muistiinpano', 'Muistiinpano'], ['kortit', 'Kortit'], ['visa', 'Visa']],
+  materiaali: [['teksti', 'Teksti'], ['kortit', 'Kortit'], ['visa', 'Visa']],
+};
+export const TYPE_LABEL: Record<string, string> = { muistiinpano: 'Muistiinpano', materiaali: 'Materiaali', ajatuskartta: 'Ajatuskartta', laskuvihko: 'Laskuvihko' };
 
-export function MaterialPage({ id, tab }: { id: string; tab: string }) {
+export function PageView({ id, tab }: { id: string; tab?: string }) {
   const d = useData()!;
-  const m = d.materials.find((x) => x.id === id);
-  if (!m) return <Missing />;
-  const course = d.courses.find((c) => c.id === m.courseId);
-  const n = d.cards.filter((c) => c.materialId === id).length;
+  const p = d.pages.find((x) => x.id === id);
+  const [moving, setMoving] = useState(false);
+  if (!p) return <Missing />;
+  const mod = moduleOfPage(d, id);
+  const subj = subjectOf(d, mod);
+  const tabs = TABS[p.type] ?? TABS.muistiinpano;
+  const t = tabs.some(([k]) => k === tab) ? tab! : tabs[0][0];
+  const n = d.cards.filter((c) => c.pageId === id).length;
+  const src = p.sourceId ? d.pages.find((x) => x.id === p.sourceId) : undefined;
   return (
     <>
-      <a className="crumb" href={href(`kurssi/${m.courseId}`)}>
-        ← {course?.name ?? 'Kurssi'}
-      </a>
-      <h1>{m.title}</h1>
+      <div className="crumb">
+        <a href={href(subj ? `oppiaine/${subj.id}` : '')}>{subj?.name ?? 'Etusivu'}</a>
+        <span>›</span>
+        <a href={href(`moduuli/${p.moduleId}`)}>{mod ? `${mod.code} ${mod.name}`.trim() : 'Moduuli'}</a>
+      </div>
+      {p.deleted && (
+        <div className="err spread gap24">
+          <span>Tämä sivu on roskakorissa.</span>
+          <button className="btn" onClick={() => restorePage(id)}>Palauta</button>
+        </div>
+      )}
+      <input
+        className="title-in"
+        key={p.id + p.title}
+        defaultValue={p.title}
+        placeholder={new Date(p.created).toLocaleDateString('fi-FI')}
+        onBlur={(e) => e.target.value.trim() !== p.title && updatePage(id, { title: e.target.value.trim() })}
+        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+      />
+      <div className="row small muted" style={{ marginBottom: 20 }}>
+        <span className="pill">{TYPE_LABEL[p.type]}</span>
+        {src && (
+          <span>
+            Lähde: <a href={href(`sivu/${src.id}`)}>{src.title}</a>
+            {src.deleted ? ' (roskakorissa – palauta avaamalla)' : ''}
+          </span>
+        )}
+        <span style={{ marginLeft: 'auto' }}>Tallentuu: {subj?.name ?? '–'} › {mod?.code || mod?.name}</span>
+        <button className="btn ghost" onClick={() => setMoving(true)}>Siirrä…</button>
+        {!p.deleted && (
+          <button
+            className="btn ghost"
+            onClick={() => {
+              trashPage(id);
+              toast('Siirretty roskakoriin. Palautus: Roskakori.');
+              go(`moduuli/${p.moduleId}`);
+            }}
+          >
+            Roskakoriin
+          </button>
+        )}
+      </div>
+      {moving && (
+        <ModulePicker
+          title="Siirrä sivu kortteineen"
+          onPick={(mid) => {
+            movePage(id, mid);
+            setMoving(false);
+            toast('Siirretty.');
+          }}
+          onClose={() => setMoving(false)}
+        />
+      )}
       <nav className="tabs">
-        {TABS.map(([k, t]) => (
-          <a key={k} href={href(`materiaali/${id}/${k}`)} className={tab === k ? 'on' : ''}>
-            {t}
+        {tabs.map(([k, label]) => (
+          <a key={k} href={href(`sivu/${id}/${k}`)} className={t === k ? 'on' : ''}>
+            {label}
             {k === 'kortit' && n > 0 ? ` ${n}` : ''}
           </a>
         ))}
       </nav>
-      {tab === 'kortit' ? <Cards m={m} /> : tab === 'visa' ? <Quiz m={m} /> : tab === 'teksti' ? <Source m={m} /> : <Notes m={m} />}
+      {t === 'kortit' ? <Cards m={p} /> : t === 'visa' ? <Quiz m={p} /> : t === 'teksti' ? <Source m={p} /> : <Notes m={p} />}
     </>
   );
 }
@@ -96,49 +153,31 @@ function NoKey() {
 
 /* ---------- notes ---------- */
 
-function Notes({ m }: { m: Material }) {
-  const [edit, setEdit] = useState(false);
-  const [draft, setDraft] = useState(m.notes ?? '');
+function Notes({ m }: { m: Page }) {
+  const [edit, setEdit] = useState(!m.body);
+  const [draft, setDraft] = useState(m.body);
   const job = useJob(m.id, 'notes');
   const ai = hasKey();
   if (edit)
     return (
       <div className="card stack">
-        <textarea value={draft} onChange={(e) => setDraft(e.target.value)} style={{ minHeight: 520, fontFamily: 'ui-monospace, monospace', fontSize: 14 }} />
+        <textarea autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} style={{ minHeight: 520, fontFamily: 'ui-monospace, monospace', fontSize: 14 }} />
         <p className="small muted" style={{ margin: 0 }}>
-          "## " aloittaa uuden kortin, "- " on viiva, **näin** lihavoi.
+          "## " aloittaa uuden osion, "- " on viiva, **näin** lihavoi. Kunnon editori tulee seuraavalla kierroksella.
         </p>
         <div className="row">
-          <button className="btn main" onClick={() => (updateMaterial(m.id, { notes: draft }), setEdit(false))}>
+          <button className="btn main" onClick={() => (updatePage(m.id, { body: draft }), setEdit(false))}>
             Tallenna
           </button>
-          <button className="btn ghost" onClick={() => setEdit(false)}>
-            Peruuta
-          </button>
+          {m.body && (
+            <button className="btn ghost" onClick={() => setEdit(false)}>
+              Peruuta
+            </button>
+          )}
         </div>
       </div>
     );
-  if (!m.notes)
-    return (
-      <div className="stack">
-        <JobBox id={m.id} kind="notes" label="Kirjoitetaan muistiinpanoja">
-          <div className="card empty">
-            <h2>Ei vielä muistiinpanoja</h2>
-            <p>Tekoäly tiivistää tekstin aiheittain, ja tärkeät käsitteet lihavoidaan.</p>
-            <div className="row" style={{ justifyContent: 'center' }}>
-              <button className="btn go" disabled={!ai} onClick={() => void startJob(m.id, 'notes')}>
-                Tee muistiinpanot
-              </button>
-              <button className="btn" onClick={() => (setDraft(''), setEdit(true))}>
-                Kirjoita itse
-              </button>
-            </div>
-            {!ai && <NoKey />}
-          </div>
-        </JobBox>
-      </div>
-    );
-  const secs = sections(m.notes);
+  const secs = sections(m.body);
   return (
     <div className="stack">
       <JobBox id={m.id} kind="notes" label="Kirjoitetaan muistiinpanoja uudelleen" />
@@ -151,18 +190,20 @@ function Notes({ m }: { m: Material }) {
         ))}
       </div>
       <div className="row">
-        <a className="btn main" href={href(`materiaali/${m.id}/kortit`)}>
+        <a className="btn main" href={href(`sivu/${m.id}/kortit`)}>
           Kortit
         </a>
-        <a className="btn" href={href(`materiaali/${m.id}/visa`)}>
+        <a className="btn" href={href(`sivu/${m.id}/visa`)}>
           Testaa itsesi visalla
         </a>
-        <button className="btn ghost" onClick={() => (setDraft(m.notes ?? ''), setEdit(true))}>
+        <button className="btn ghost" onClick={() => (setDraft(m.body), setEdit(true))}>
           Muokkaa
         </button>
-        <button className="btn ghost" disabled={!ai || running(job)} onClick={() => confirm('Kirjoitetaanko muistiinpanot uudelleen? Nykyiset korvataan.') && void startJob(m.id, 'notes')}>
-          Tee uudelleen
-        </button>
+        {m.sourceId && (
+          <button className="btn ghost" disabled={!ai || running(job)} onClick={() => confirm('Kirjoitetaanko muistiinpanot uudelleen lähteestä? Nykyiset korvataan.') && void startJob(m.id, 'notes')}>
+            Tee uudelleen
+          </button>
+        )}
         <button className="btn ghost" onClick={() => print()}>
           Tulosta
         </button>
@@ -173,9 +214,9 @@ function Notes({ m }: { m: Material }) {
 
 /* ---------- cards ---------- */
 
-function Cards({ m }: { m: Material }) {
+function Cards({ m }: { m: Page }) {
   const d = useData()!;
-  const cards = d.cards.filter((c) => c.materialId === m.id).sort((a, b) => a.created - b.created);
+  const cards = d.cards.filter((c) => c.pageId === m.id).sort((a, b) => a.created - b.created);
   const [front, setFront] = useState('');
   const [back, setBack] = useState('');
   const [bulk, setBulk] = useState<string | null>(null);
@@ -187,7 +228,7 @@ function Cards({ m }: { m: Material }) {
 
   const add = () => {
     if (!front.trim() || !back.trim()) return;
-    const n = addCards([{ courseId: m.courseId, materialId: m.id, front, back }]);
+    const n = addCards([{ pageId: m.id, front, back }]);
     if (!n) toast('Sama kortti on jo olemassa.');
     setFront('');
     setBack('');
@@ -198,7 +239,7 @@ function Cards({ m }: { m: Material }) {
       .split('\n')
       .map((l) => l.split(/\t| [-–—=:;] |;/))
       .filter((p) => p.length >= 2)
-      .map((p) => ({ courseId: m.courseId, materialId: m.id, front: p[0], back: p.slice(1).join(' – ') }));
+      .map((p) => ({ pageId: m.id, front: p[0], back: p.slice(1).join(' – ') }));
     const n = addCards(rows);
     toast(n ? `${n} korttia lisätty.` : 'Kortteja ei löytynyt. Kirjoita joka riville "kysymys - vastaus".');
     if (n) setBulk(null);
@@ -220,7 +261,7 @@ function Cards({ m }: { m: Material }) {
           </div>
         </div>
         <div className="row">
-          <button className="btn go" disabled={!cards.length} onClick={() => go(`kertaa?materiaali=${m.id}&kaikki=1`)}>
+          <button className="btn go" disabled={!cards.length} onClick={() => go(`kertaa?sivu=${m.id}&kaikki=1`)}>
             Harjoittele nämä
           </button>
           <button className="btn" disabled={!ai || running(job)} onClick={() => void startJob(m.id, 'cards')}>
@@ -291,7 +332,7 @@ function Cards({ m }: { m: Material }) {
 
 /* ---------- quiz ---------- */
 
-function Quiz({ m }: { m: Material }) {
+function Quiz({ m }: { m: Page }) {
   const [count, setCount] = useState(10);
   const [run, setRun] = useState(0);
   const job = useJob(m.id, 'quiz');
@@ -302,7 +343,7 @@ function Quiz({ m }: { m: Material }) {
       <JobBox id={m.id} kind="quiz" label="Tehdään visaa">
         <div className="card empty">
           <h2>Testaa, mitä osaat</h2>
-          <p>Monivalintakysymyksiä tästä materiaalista. Väärät vastaukset voi lisätä korteiksi.</p>
+          <p>Monivalintakysymyksiä tästä sivusta. Väärät vastaukset voi lisätä korteiksi.</p>
           <div className="row" style={{ justifyContent: 'center' }}>
             <div className="seg">
               {[5, 10, 15].map((n) => (
@@ -322,7 +363,7 @@ function Quiz({ m }: { m: Material }) {
   return <QuizRun key={run + ':' + m.quiz.length + m.quiz[0].q} m={m} qs={m.quiz} again={() => setRun((r) => r + 1)} fresh={make} />;
 }
 
-function QuizRun({ m, qs, again, fresh }: { m: Material; qs: QuizQ[]; again: () => void; fresh: () => void }) {
+function QuizRun({ m, qs, again, fresh }: { m: Page; qs: QuizQ[]; again: () => void; fresh: () => void }) {
   const [i, setI] = useState(0);
   const [picked, setPicked] = useState<number[]>([]);
   const [added, setAdded] = useState<Set<number>>(new Set());
@@ -332,7 +373,7 @@ function QuizRun({ m, qs, again, fresh }: { m: Material; qs: QuizQ[]; again: () 
   const right = picked.filter((p, k) => p === qs[k].answer).length;
 
   useEffect(() => {
-    if (finished) addQuizResult({ materialId: m.id, at: Date.now(), right, total: qs.length });
+    if (finished) addQuizResult({ pageId: m.id, at: Date.now(), right, total: qs.length });
   }, [finished]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -379,7 +420,7 @@ function QuizRun({ m, qs, again, fresh }: { m: Material; qs: QuizQ[]; again: () 
                 className="btn"
                 disabled={added.has(k)}
                 onClick={() => {
-                  addCards([{ courseId: m.courseId, materialId: m.id, front: x.q, back: x.options[x.answer] + (x.explain ? `\n\n${x.explain}` : '') }]);
+                  addCards([{ pageId: m.id, front: x.q, back: x.options[x.answer] + (x.explain ? `\n\n${x.explain}` : '') }]);
                   setAdded(new Set([...added, k]));
                 }}
               >
@@ -435,38 +476,62 @@ function QuizRun({ m, qs, again, fresh }: { m: Material; qs: QuizQ[]; again: () 
   );
 }
 
-/* ---------- source text ---------- */
+/* ---------- materiaalin teksti ---------- */
 
-function Source({ m }: { m: Material }) {
-  const [text, setText] = useState(m.text);
-  const [title, setTitle] = useState(m.title);
-  const changed = text !== m.text || title !== m.title;
+function Source({ m }: { m: Page }) {
+  const [text, setText] = useState(m.body);
+  const note = linkedNote(m.id);
+  const job = useJob(m.id, 'notes');
+  const ai = hasKey();
   return (
-    <div className="card stack">
-      <label className="field">
-        <span>Otsikko</span>
-        <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} />
-      </label>
-      <label className="field">
-        <span>Teksti, josta muistiinpanot, kortit ja visat tehdään</span>
-        <textarea value={text} onChange={(e) => setText(e.target.value)} style={{ minHeight: 480 }} />
-      </label>
-      <div className="spread">
-        <button className="btn main" disabled={!changed} onClick={() => (updateMaterial(m.id, { text, title: title.trim() || m.title }), toast('Tallennettu.'))}>
-          Tallenna
-        </button>
-        <button
-          className="btn ghost"
-          onClick={() => {
-            if (confirm(`Poistetaanko ${m.title} ja sen kortit?`)) {
-              deleteMaterial(m.id);
-              go(`kurssi/${m.courseId}`);
-            }
-          }}
-        >
-          Poista materiaali
-        </button>
+    <div className="stack">
+      <JobBox id={m.id} kind="notes" label="Kirjoitetaan muistiinpanoja">
+        <div className="card inset spread">
+          {note ? (
+            <span>
+              Muistiinpano tästä: <a href={href(`sivu/${note.id}`)}>{note.title}</a>
+            </span>
+          ) : (
+            <span>Tästä materiaalista ei ole vielä muistiinpanoa.</span>
+          )}
+          <div className="row">
+            {!note && (
+              <button className="btn go" disabled={!ai || running(job)} onClick={() => void startJob(m.id, 'notes')}>
+                Tee muistiinpanot tekoälyllä
+              </button>
+            )}
+            {!note && (
+              <button
+                className="btn"
+                onClick={() => {
+                  const p = addPage({ moduleId: m.moduleId, type: 'muistiinpano', title: m.title, sourceId: m.id });
+                  go(`sivu/${p.id}`);
+                }}
+              >
+                Kirjoita itse
+              </button>
+            )}
+            {note && (
+              <a className="btn main" href={href(`sivu/${note.id}`)}>
+                Avaa muistiinpano
+              </a>
+            )}
+          </div>
+        </div>
+      </JobBox>
+      {!ai && !note && <NoKey />}
+      <div className="card stack">
+        <label className="field">
+          <span>Teksti, josta muistiinpanot, kortit ja visat tehdään</span>
+          <textarea value={text} onChange={(e) => setText(e.target.value)} style={{ minHeight: 480 }} />
+        </label>
+        <div>
+          <button className="btn main" disabled={text === m.body} onClick={() => (updatePage(m.id, { body: text }), toast('Tallennettu.'))}>
+            Tallenna
+          </button>
+        </div>
       </div>
     </div>
   );
 }
+

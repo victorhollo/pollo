@@ -1,16 +1,17 @@
 import { useRef, useState } from 'react';
 import { hasKey } from '../lib/ai';
-import { addCourse, addMaterial, useData } from '../lib/db';
+import { addPage, jaksoLabel, useData } from '../lib/db';
 import { imageText, pdfText, tidy } from '../lib/extract';
 import { startJob } from '../lib/jobs';
 import { go, href } from '../lib/router';
 
 type Src = 'text' | 'pdf' | 'photo';
 
-export function NewMaterial({ courseId }: { courseId?: string }) {
+export function NewMaterial({ moduleId }: { moduleId?: string }) {
   const d = useData()!;
-  const [course, setCourse] = useState(courseId ?? d.courses[d.courses.length - 1]?.id ?? '');
-  const [newCourse, setNewCourse] = useState('');
+  const now = d.modules.filter((m) => m.jakso && m.jakso === d.settings.current);
+  const rest = d.modules.filter((m) => !now.includes(m)).sort((a, b) => (b.jakso ?? '').localeCompare(a.jakso ?? '') || a.code.localeCompare(b.code, 'fi'));
+  const [mod, setMod] = useState(moduleId ?? now[0]?.id ?? rest[0]?.id ?? '');
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
   const [src, setSrc] = useState<Src>('text');
@@ -19,7 +20,6 @@ export function NewMaterial({ courseId }: { courseId?: string }) {
   const [over, setOver] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const ai = hasKey();
-  const creating = course === '' || course === '__new';
 
   const read = async (files: File[]) => {
     if (!files.length) return;
@@ -49,25 +49,21 @@ export function NewMaterial({ courseId }: { courseId?: string }) {
   };
 
   const save = (thenAi: boolean) => {
-    let cid = course;
-    if (creating) {
-      if (!newCourse.trim()) return setErr('Anna kurssille nimi.');
-      cid = addCourse(newCourse).id;
-    }
-    const m = addMaterial({ courseId: cid, title: title.trim() || 'Nimetön materiaali', text: text.trim() });
+    if (!mod) return setErr('Valitse moduuli.');
+    const m = addPage({ moduleId: mod, type: 'materiaali', title: title.trim() || 'Nimetön materiaali', body: text.trim() });
     if (thenAi) {
       void startJob(m.id, 'notes');
       void startJob(m.id, 'cards');
     }
-    go(`materiaali/${m.id}`);
+    go(`sivu/${m.id}`);
   };
 
   const words = text.trim() ? text.trim().split(/\s+/).length : 0;
-  const ok = text.trim().length > 40 && (!creating || newCourse.trim());
+  const ok = text.trim().length > 40 && !!mod;
 
   return (
     <>
-      <a className="crumb" href={courseId ? href(`kurssi/${courseId}`) : href('')}>
+      <a className="crumb" href={moduleId ? href(`moduuli/${moduleId}`) : href('')}>
         ← Takaisin
       </a>
       <h1>
@@ -139,22 +135,22 @@ export function NewMaterial({ courseId }: { courseId?: string }) {
 
         <div className="card stack">
           <label className="field">
-            <span>Kurssi</span>
-            <select value={creating ? '__new' : course} onChange={(e) => setCourse(e.target.value)}>
-              {d.courses.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-              <option value="__new">+ Uusi kurssi</option>
-            </select>
+            <span>Moduuli</span>
+            {d.modules.length === 0 ? (
+              <span className="small">Ei vielä moduuleja. <a href={href('jakso')}>Valitse jakson moduulit</a> ensin.</span>
+            ) : (
+              <select value={mod} onChange={(e) => setMod(e.target.value)}>
+                {now.length > 0 && (
+                  <optgroup label="Tämä jakso">
+                    {now.map((m) => <option key={m.id} value={m.id}>{m.code} {m.name}</option>)}
+                  </optgroup>
+                )}
+                <optgroup label="Muut">
+                  {rest.map((m) => <option key={m.id} value={m.id}>{m.code} {m.name}{m.jakso ? ` · ${jaksoLabel(d, m.jakso)}` : ''}</option>)}
+                </optgroup>
+              </select>
+            )}
           </label>
-          {creating && (
-            <label className="field">
-              <span>Uuden kurssin nimi</span>
-              <input type="text" value={newCourse} placeholder="esim. Historia 3" onChange={(e) => setNewCourse(e.target.value)} />
-            </label>
-          )}
           <label className="field">
             <span>Otsikko</span>
             <input type="text" value={title} placeholder="esim. Luku 4: Solun rakenne" onChange={(e) => setTitle(e.target.value)} />

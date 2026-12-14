@@ -1,5 +1,5 @@
-import type { Card, Data } from './db';
-import { endOfDay, NEW_PER_DAY } from './srs';
+import { liveCards, type Card, type Data } from './db';
+import { endOfDay, NEW_PER_DAY, retrievability } from './srs';
 
 const dayKey = (t: number) => {
   const d = new Date(t);
@@ -24,7 +24,7 @@ function newStartedToday(d: Data): number {
 /** Today's queue: cards due today, then new cards up to the daily limit. */
 export function todayQueue(d: Data, filter: (c: Card) => boolean = () => true): Card[] {
   const until = endOfDay();
-  const cards = d.cards.filter(filter);
+  const cards = liveCards(d).filter(filter);
   const due = cards.filter((c) => c.srs.state !== 0 && c.srs.due <= until).sort((a, b) => a.srs.due - b.srs.due);
   const room = Math.max(0, NEW_PER_DAY - newStartedToday(d));
   const fresh = cards.filter((c) => c.srs.state === 0).sort((a, b) => a.created - b.created).slice(0, room);
@@ -99,3 +99,10 @@ export function examLabel(date?: string): string | null {
 }
 
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** Keskimääräinen arvioitu muistaminen (0–1) korteista, joita on kerrattu; null jos ei yhtään. */
+export function memory(cards: Card[], at = Date.now()): number | null {
+  const seen = cards.filter((c) => c.srs.state !== 0);
+  if (!seen.length) return null;
+  return seen.reduce((a, c) => a + retrievability(c.srs, at), 0) / seen.length;
+}
