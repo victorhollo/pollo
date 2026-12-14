@@ -1,5 +1,6 @@
 // Päänäkymä B "Arkki": tänään-palsta + jakson moduulit numeroituna arkilla + muistiaikajana (koko lukio).
 import { useEffect, useRef } from 'react';
+import { ExamPlan } from '../components/ExamPlan';
 import { Ring, ICON, memClass, pct } from '../components/ui';
 import { cardsOfModule, examDateOf, jaksoKey, nextJakso, pagesOf, parseJakso, useData, type Data, type Module } from '../lib/db';
 import { go, href } from '../lib/router';
@@ -151,6 +152,8 @@ export function Home() {
           </ol>
         </section>
       </div>
+
+      <ExamPlan d={d} />
 
       <section className="sheet-t">
         <div className="tab">

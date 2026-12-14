@@ -1,4 +1,5 @@
 import { liveCards, type Card, type Data } from './db';
+import { examExtras, itemKey, parseKey, sidesOf, srsOf, upcoming, type Upcoming } from './exam';
 import { endOfDay, NEW_PER_DAY, retrievability } from './srs';
 
 const dayKey = (t: number) => {
@@ -21,15 +22,49 @@ function newStartedToday(d: Data): number {
   return n;
 }
 
-/** Today's queue: cards due today, then new cards up to the daily limit. */
-export function todayQueue(d: Data, filter: (c: Card) => boolean = () => true): Card[] {
+export interface QItem {
+  key: string;
+  card: Card;
+  rev: boolean;
+  exam?: Upcoming;
+}
+
+/** Tämän päivän kertaus: lähestyvien kokeiden kortit ensin (ks. exam.ts), sitten erääntyneet ja uudet päivän rajaan asti. */
+export function todayQueue(d: Data, filter: (c: Card) => boolean = () => true): QItem[] {
   const until = endOfDay();
   const cards = liveCards(d).filter(filter);
-  const due = cards.filter((c) => c.srs.state !== 0 && c.srs.due <= until).sort((a, b) => a.srs.due - b.srs.due);
+  const byId = new Map(cards.map((c) => [c.id, c]));
+  const modOf = new Map(d.pages.map((p) => [p.id, p.moduleId]));
+  const out: QItem[] = [];
+  const seen = new Set<string>();
+  const push = (key: string, exam?: Upcoming) => {
+    const { id, rev } = parseKey(key);
+    const card = byId.get(id);
+    if (!card || seen.has(key)) return;
+    seen.add(key);
+    out.push({ key, card, rev, exam });
+  };
+  const sides = cards.flatMap((c) => sidesOf(c).map((rev) => ({ c, rev, s: srsOf(c, rev) })));
+  const due = sides.filter((x) => x.s.state !== 0 && x.s.due <= until).sort((a, b) => a.s.due - b.s.due);
+  const ups = upcoming(d);
+  for (const u of ups) {
+    due.filter((x) => modOf.get(x.c.pageId) === u.m.id).forEach((x) => push(itemKey(x.c, x.rev), u));
+    const x = examExtras(d, u, filter);
+    [...x.review, ...x.fresh].forEach((k) => push(k, u));
+  }
+  due.forEach((x) => push(itemKey(x.c, x.rev)));
+  const examMods = new Set(ups.map((u) => u.m.id));
   const room = Math.max(0, NEW_PER_DAY - newStartedToday(d));
-  const fresh = cards.filter((c) => c.srs.state === 0).sort((a, b) => a.created - b.created).slice(0, room);
-  return [...due, ...fresh];
+  sides
+    .filter((x) => x.s.state === 0 && !examMods.has(modOf.get(x.c.pageId) ?? ''))
+    .sort((a, b) => a.c.created - b.c.created)
+    .slice(0, room)
+    .forEach((x) => push(itemKey(x.c, x.rev)));
+  return out;
 }
+
+/** Arvio minuuteista: noin 25 s korttia kohden. */
+export const minutesFor = (n: number) => (n ? Math.max(1, Math.round(n * 0.4)) : 0);
 
 export function cardCounts(cards: Card[]) {
   const until = endOfDay();

@@ -6,6 +6,7 @@ import { tex } from '../lib/math';
 import { noteMd } from '../lib/note';
 import { appendTask, blocksToTask, readDoc, taskAround } from '../lib/vihko';
 import { href } from '../lib/router';
+import { itemKey, parseKey, sidesOf, srsOf } from '../lib/exam';
 import { fmtInterval, grade, GRADES, preview } from '../lib/srs';
 import { plural, todayQueue } from '../lib/stats';
 
@@ -19,8 +20,8 @@ export function Review({ query }: { query: URLSearchParams }) {
   // the queue is fixed when the session starts; cards come back only when the user forgets them
   const build = () => {
     const data = getData();
-    const list = cram ? liveCards(data).filter(scope).sort(() => Math.random() - 0.5) : todayQueue(data, scope);
-    return list.map((c) => c.id);
+    if (!cram) return todayQueue(data, scope).map((x) => x.key);
+    return liveCards(data).filter(scope).flatMap((c) => sidesOf(c).map((rev) => itemKey(c, rev))).sort(() => Math.random() - 0.5);
   };
   const [queue, setQueue] = useState<string[]>(build);
   const [shown, setShown] = useState(false);
@@ -31,22 +32,28 @@ export function Review({ query }: { query: URLSearchParams }) {
   const total = useRef(queue.length);
   const ctrl = useRef<AbortController | null>(null);
   const altCtrl = useRef<AbortController | null>(null);
-  const card = d.cards.find((c) => c.id === queue[0]);
-  const times = useMemo(() => (card && !cram ? preview(card.srs) : null), [card, cram]);
+  const cur = queue[0] ? parseKey(queue[0]) : null;
+  const card = cur ? d.cards.find((c) => c.id === cur.id) : undefined;
+  const rev = !!cur?.rev && !!card?.rev;
+  const srs = card && srsOf(card, rev);
+  const times = useMemo(() => (srs && !cram ? preview(srs) : null), [srs, cram]);
+  const front = card ? (rev ? card.back : card.front) : '';
+  const answer = card ? (rev ? card.front : card.back) : '';
   const mod = modId ? d.modules.find((m) => m.id === modId) : undefined;
   const what = mod ? `${mod.code} ${mod.name}` : pageId ? d.pages.find((p) => p.id === pageId)?.title : null;
   const back = pageId ? href(`sivu/${pageId}/kortit`) : modId ? href(`moduuli/${modId}`) : href('');
 
   const rate = (g: number) => {
-    if (!card) return;
+    if (!card || !srs) return;
+    const key = queue[0];
     ctrl.current?.abort();
     altCtrl.current?.abort();
     setWhy(null);
     setAlt(null);
     let requeue = g === 1;
     if (!cram) {
-      const next = grade(card.srs, g as 1 | 2 | 3 | 4);
-      logReview(card.id, g, next);
+      const next = grade(srs, g as 1 | 2 | 3 | 4);
+      logReview(key, g, next);
       requeue = next.due < Date.now() + 20 * 60000;
     }
     setDone((n) => n + 1);
@@ -56,7 +63,7 @@ export function Review({ query }: { query: URLSearchParams }) {
       if (!requeue) return rest;
       // put it back a few cards later, or at the end
       const at = Math.min(rest.length, 4);
-      return [...rest.slice(0, at), card.id, ...rest.slice(at)];
+      return [...rest.slice(0, at), key, ...rest.slice(at)];
     });
     setShown(false);
   };
@@ -159,11 +166,14 @@ export function Review({ query }: { query: URLSearchParams }) {
         <i style={{ width: `${Math.min(100, (done / Math.max(1, done + left)) * 100)}%` }} />
       </div>
       <div className="card fc" onClick={() => !shown && setShown(true)} style={{ cursor: shown ? 'default' : 'pointer' }}>
-        {card.srs.state === 0 && !cram && <span className="pill hot" style={{ marginBottom: 20 }}>Uusi</span>}
-        <MathText className="q" text={card.front} />
+        {srs?.state === 0 && !cram && <span className="pill hot" style={{ marginBottom: 20 }}>Uusi</span>}
+        {card.kind === 'sana' && <span className="pill" style={{ marginBottom: 20 }}>{rev ? 'Käännä takaisin' : 'Sana'}</span>}
+        {card.kind === 'kivi' && <span className="pill" style={{ marginBottom: 20 }}>Kompastuskivi</span>}
+        <MathText className="q" text={front} />
         {shown ? (
           <>
-            <MathText className="a" text={card.back} />
+            <MathText className="a" text={answer} />
+            {card.example && <div className="small muted" style={{ fontStyle: 'italic', marginTop: 8 }}>{card.example}</div>}
             {(() => {
               const p = d.pages.find((x) => x.id === card.pageId && !x.deleted);
               if (p?.type === 'laskuvihko')

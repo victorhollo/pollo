@@ -512,3 +512,17 @@ input.search { border: 0; border-bottom: 1px solid var(--line); border-radius: 0
 .vihko .mathbook { width: 100%; height: max(480px, calc(100dvh - 240px)); border: 0; border-radius: 24px; background: var(--card); box-shadow: 0 1px 2px #0032490f; }
 .vihko .task-prev { padding: 8px 16px; border-radius: 12px; background: var(--card2); white-space: pre-wrap; overflow-x: auto; }
 .vihko .dlg textarea { min-height: 0; field-sizing: content; max-height: 30vh; }
+
+/* koeviikko */
+.prow { display: grid; grid-template-columns: minmax(0, 1.2fr) 180px minmax(0, 1.6fr); gap: 16px; align-items: center; padding: 16px 0; border-top: 1px solid var(--line); }
+.prow:first-child { border-top: 0; }
+.pmain { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pmain .mname { text-decoration: none; }
+.pmain .exam.soon { color: var(--bad); font-weight: 700; }
+.pacts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.meter { display: flex; flex-direction: column; gap: 6px; min-width: 140px; }
+.meter .bar { height: 8px; }
+@media (max-width: 760px) {
+  .prow { grid-template-columns: 1fr; }
+  .pacts { justify-content: flex-start; }
+}

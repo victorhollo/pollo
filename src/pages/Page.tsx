@@ -24,7 +24,7 @@ const TABS: Record<string, [string, string][]> = {
   materiaali: [['teksti', 'Teksti'], ['kortit', 'Kortit'], ['visa', 'Visa']],
   laskuvihko: [['tehtavat', 'Vihko'], ['kortit', 'Kortit']],
 };
-export const TYPE_LABEL: Record<string, string> = { muistiinpano: 'Muistiinpano', materiaali: 'Materiaali', ajatuskartta: 'Ajatuskartta', laskuvihko: 'Laskuvihko' };
+export const TYPE_LABEL: Record<string, string> = { muistiinpano: 'Muistiinpano', materiaali: 'Materiaali', ajatuskartta: 'Ajatuskartta', laskuvihko: 'Laskuvihko', harjoitus: 'Vastausharjoitus' };
 
 export function PageView({ id, tab }: { id: string; tab?: string }) {
   const d = useData()!;

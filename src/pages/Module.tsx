@@ -6,6 +6,8 @@ import { addPage, cardsOfModule, examDateOf, jaksoKey, jaksoLabel, pagesOf, reor
 import { go, href } from '../lib/router';
 import { cardCounts, examLabel, memory, plural } from '../lib/stats';
 import { TYPE_LABEL } from './Page';
+import { Meter } from '../components/ExamPlan';
+import { readiness, upcoming } from '../lib/exam';
 
 export function Missing() {
   return (
@@ -84,6 +86,23 @@ export function ModulePage({ id }: { id: string }) {
         </div>
       </div>
 
+      {(() => {
+        const u = upcoming(d).find((x) => x.m.id === id);
+        if (!u) return null;
+        const r = readiness(d, m, u.date);
+        return (
+          <div className="card inset spread" style={{ marginBottom: 20 }}>
+            <div>
+              <b>Koeviikko</b>
+              <div className="small muted">
+                Muistat koepäivänä arviolta {Math.round(r.recall * 100)} % · kortit {Math.round(r.coverage * 100)} %:lla sivuista. Kortit ajastetaan koepäivään.
+              </div>
+            </div>
+            <Meter v={r.value} />
+            {u.days >= 3 && u.days <= 10 && <a className="btn" href={href(`harjoituskoe?moduuli=${id}`)}>Harjoituskoe</a>}
+          </div>
+        );
+      })()}
       {edit && (
         <div className="card stack" style={{ marginBottom: 20 }}>
           <div className="grid g2">

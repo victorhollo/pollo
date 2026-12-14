@@ -8,7 +8,7 @@ export const hueColor = (_h?: number) => 'var(--text)';
 export const hueStyle = (h?: number) => ({ '--h': hueColor(h) }) as CSSProperties;
 export const modHue = (d: Data, m?: Module) => subjectOf(d, m)?.hue;
 
-export const ICON: Record<PageType, string> = { muistiinpano: '✎', materiaali: '▤', ajatuskartta: '✺', laskuvihko: '∑' };
+export const ICON: Record<PageType, string> = { muistiinpano: '✎', materiaali: '▤', ajatuskartta: '✺', laskuvihko: '∑', harjoitus: '✍' };
 
 export const pct = (v: number | null) => (v === null ? 'ei kerrattu' : Math.round(v * 100) + ' %');
 export const shortDate = (t: number) => new Date(t).toLocaleDateString('fi-FI', { weekday: 'short', day: 'numeric', month: 'numeric' });

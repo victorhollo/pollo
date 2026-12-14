@@ -25,12 +25,18 @@ export interface Module {
   created: number;
 }
 
-export type PageType = 'muistiinpano' | 'materiaali' | 'ajatuskartta' | 'laskuvihko';
+export type PageType = 'muistiinpano' | 'materiaali' | 'ajatuskartta' | 'laskuvihko' | 'harjoitus';
 
 export interface QuizQ {
+  /** mc = monivalinta (oletus), aukko = kirjoita puuttuva sana, avoin = YO-tyylinen avoin kysymys (tekoäly pisteyttää) */
+  kind?: 'mc' | 'aukko' | 'avoin';
   q: string;
   options: string[];
   answer: number;
+  /** aukko: oikea vastaus; avoin: mallivastaus */
+  text?: string;
+  /** avoin: maksimipisteet */
+  max?: number;
   explain?: string;
 }
 
@@ -59,6 +65,12 @@ export interface Card {
   quote?: string;
   /** Tehtäväkortti: laskuvihkon tehtävä, josta kortti tehtiin. */
   taskId?: string;
+  /** sana = sanapari (kaksi suuntaa), kivi = vastausharjoituksen kompastuskivi */
+  kind?: 'sana' | 'kivi';
+  /** Sanakortin toinen suunta (vastaus → kysymys), ajastetaan erikseen. */
+  rev?: Srs;
+  /** Sanakortin esimerkkilause. */
+  example?: string;
 }
 
 export interface LogEntry {
@@ -93,6 +105,7 @@ export interface Jakso {
 export interface Settings {
   startYear?: number; // lukuvuosi, jona lukio alkoi (2025 = 2025–26)
   current?: string; // nykyinen jakso
+  budget?: number; // päivän opiskeluaika minuutteina (oletus 30)
 }
 
 export interface Data {
@@ -411,7 +424,7 @@ export function purgePage(id: string) {
   const cardIds = new Set(data.cards.filter((c) => c.pageId === id).map((c) => c.id));
   data.pages = data.pages.filter((p) => p.id !== id);
   data.cards = data.cards.filter((c) => c.pageId !== id);
-  data.log = data.log.filter((l) => !cardIds.has(l.cardId));
+  data.log = data.log.filter((l) => !cardIds.has(l.cardId.replace(/~r$/, '')));
   data.quizzes = data.quizzes.filter((q) => q.pageId !== id);
   data.versions = data.versions.filter((v) => v.pageId !== id);
   save('pages', 'cards', 'log', 'quizzes', 'versions');
@@ -423,7 +436,7 @@ export const usedFiles = (d: Data = data) => new Set(filesIn(JSON.stringify([d.p
 
 /* ---------- kortit ---------- */
 
-export function addCards(list: { pageId: string; front: string; back: string; quote?: string }[]) {
+export function addCards(list: (Pick<Card, 'pageId' | 'front' | 'back'> & Partial<Pick<Card, 'quote' | 'kind' | 'example'>>)[]) {
   const now = Date.now();
   const key = (c: { pageId: string; front: string }) => `${c.pageId}|${c.front.trim().toLowerCase()}`;
   const have = new Set(data.cards.map(key));
@@ -435,7 +448,7 @@ export function addCards(list: { pageId: string; front: string; back: string; qu
       have.add(k);
       return true;
     })
-    .map((c, i) => ({ ...c, front: c.front.trim(), back: c.back.trim(), id: uid(), created: now + i, srs: newSrs() }));
+    .map((c, i) => ({ ...c, front: c.front.trim(), back: c.back.trim(), id: uid(), created: now + i, srs: newSrs(), ...(c.kind === 'sana' ? { rev: newSrs() } : {}) }));
   data.cards = [...data.cards, ...fresh];
   save('cards');
   return fresh.length;
@@ -464,9 +477,12 @@ export function deleteCard(id: string) {
   save('cards');
 }
 
-export function logReview(cardId: string, rating: number, srs: Srs) {
-  data.cards = data.cards.map((c) => (c.id === cardId ? { ...c, srs } : c));
-  data.log = [...data.log, { cardId, at: Date.now(), rating }];
+/** key = kortin id tai sanakortin toinen suunta "id~r". */
+export function logReview(key: string, rating: number, srs: Srs) {
+  const rev = key.endsWith('~r');
+  const id = key.replace(/~r$/, '');
+  data.cards = data.cards.map((c) => (c.id === id ? (rev ? { ...c, rev: srs } : { ...c, srs }) : c));
+  data.log = [...data.log, { cardId: key, at: Date.now(), rating }];
   save('cards', 'log');
 }
 
