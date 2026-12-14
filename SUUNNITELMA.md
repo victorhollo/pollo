@@ -1,7 +1,7 @@
 # Pöllö – suunnitelma
 
 **Tavoite:** lukiolaisen koko opiskelu yhdessä paikassa: omat muistiinpanot, ajatuskartat, kirjan ja kalvojen materiaali,
-kortit, visat ja kertaus. Kaikki pysyy tallessa kolme vuotta YO-kokeisiin asti. Myöhemmin mukaan tulee laskuvihko.
+kortit, visat ja kertaus. Kaikki pysyy tallessa kolme vuotta YO-kokeisiin asti. Tärkeintä: auttaa kertaamaan ja jaksottamaan opiskelu koeviikkoja varten.
 
 **Pohjasäännöt (samat kuin Ratsussa):**
 - Nettisivu (GitHub Pages), tietokone ensin (1675×1040), puhelin toissijainen.
@@ -15,7 +15,7 @@ Nämä osat käytetään uudelleen, mutta rakenne ja muistiinpanot tehdään uus
 
 ## Rakenne
 **Oppiaine** (Biologia) → **moduuli** (BI2 Ekologia ja ympäristö) → **sivut**.
-Sivu on joko muistiinpano, ajatuskartta tai materiaali. Kortit ja visat kuuluvat sivuihin.
+Sivu on muistiinpano, materiaali, ajatuskartta tai laskuvihko. Moduuli käydään jossain jaksossa ja palkissa. Kortit ja visat kuuluvat sivuihin.
 Oppiaineet ja moduulit valitaan valmiista LOPS 2021 -listasta, mutta omia voi lisätä.
 YO-näkymä kokoaa oppiaineen kaikki moduulit yhteen.
 
@@ -23,6 +23,7 @@ YO-näkymä kokoaa oppiaineen kaikki moduulit yhteen.
 
 ### 1. Tallessa pysyminen ja rakenne
 - Oppiaine → moduuli → sivut, LOPS 2021 -lista, haku kaikista muistiinpanoista
+- Jaksot ja palkit, "Aloita jakso N", päänäkymä A (Nyt-kaista + muistiaikajana), Ctrl+N "Mihin?", Ctrl+K
 - Selaimelta pyydetään pysyvä tallennus (ettei selain siivoa tietoja)
 - Google Drive -synkka automaattisesti (Ratsun tapa ja sama Google-sovellus), myös toinen laite
 - Roskakori (poistettu palautettavissa 30 pv), sivun versiohistoria, vienti PDF:ksi tai Markdowniksi
@@ -36,19 +37,21 @@ YO-näkymä kokoaa oppiaineen kaikki moduulit yhteen.
 - Laskuvihko (MA, FY, KE) sivuna samaan rakenteeseen; epäonnistuneen ratkaisun voi merkitä → tehtäväkortti
 - Tehtäväkortti: kysymys = laskutehtävä, vastaus = ratkaisu vaiheineen; "Sama tehtävä uusilla luvuilla" tekoälyllä
 
-### 3. Materiaalit sisään
+### 3. Kertaus ja koeviikko
+- Nykyinen FSRS-kertaus parannettuna: kuvakortit, aukkotehtävät
+- Visat: monivalinta, aukko ja **YO-tyyliset avoimet kysymykset**, joihin tekoäly antaa pisteet ja palautteen YO-kriteereillä
+- Koeviikko (ks. Päätetty): koepäivään ajastus, päivän suunnitelma, valmiusmittari, harjoituskoe, sanakortit
+- Ennen rakentamista koeviikkonäkymän nopea prototyyppi (päivän suunnitelma, valmiusmittari, "Aloita jakso")
+
+### 4. Materiaalit sisään
 - Kuvat kirjan sivuista: Gemini lukee kuvan (paljon tarkempi kuin nykyinen), ilman avainta tunnistus tehdään selaimessa
 - PDF ja e-kirja, luentokalvot (PPTX ja PDF)
 - Tekoälyn muistiinpanot tulevat editoriin muokattaviksi, eivät lukittuina
 
-### 4. Ajatuskartat
+### 5. Ajatuskartat
 - Oma editori: Tab lisää haaran, Enter sisaren, vedä ja pudota, värit, automaattinen asettelu
 - Tekoäly tekee kartan materiaalista tai muistiinpanosta
 - Vienti kuvana, kartta näkyy myös YO-näkymässä
-
-### 5. Kertaus ja visat
-- Nykyinen FSRS-kertaus parannettuna: kuvakortit, aukkotehtävät
-- Visat: monivalinta, aukko ja **YO-tyyliset avoimet kysymykset**, joihin tekoäly antaa pisteet ja palautteen YO-kriteereillä
 
 ### 6. YO-tila
 - YO-kokeiden päivät ja lähtölaskenta
@@ -76,6 +79,8 @@ YO-näkymä kokoaa oppiaineen kaikki moduulit yhteen.
 - Poistetun lähteen muistiinpano säilyy, linkissä "Lähde roskakorissa – palauta"
 - Haku kattaa muistiinpanot ja materiaalien tunnistetun tekstin, osuman tyyppi näkyy
 - Termit: GLOSSARY.md
+- Kierrosjärjestys: kertaus ja koeviikko nostettu kierrokselle 3
+- Ei puhelinilmoituksia aluksi, päivän suunnitelma näkyy etusivulla
 
 ### Päänäkymä (prototyyppi, haara `prototyyppi/paanakyma`)
 - Voittaja **A**: Nyt-kaista + muistiaikajana (3 v × 5 jaksoa). Tietotaivas (B) hylätty päänäkymänä
