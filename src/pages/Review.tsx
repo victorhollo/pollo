@@ -114,6 +114,7 @@ export function Review({ query }: { query: URLSearchParams }) {
   const left = queue.length;
   return (
     <div className="fc-wrap">
+      <h1 className="sr">Kertaus{what ? ': ' + what : ''}</h1>
       <div className="spread" style={{ margin: '16px 0 8px' }}>
         <a className="crumb" style={{ margin: 0 }} href={back}>
           ← {what ?? 'Lopeta'}

@@ -42,8 +42,10 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
           <button className="btn" onClick={() => restorePage(id)}>Palauta</button>
         </div>
       )}
+      <h1 className="sr">{p.title || 'Nimetön sivu'}</h1>
       <input
         className="title-in"
+        aria-label="Sivun otsikko"
         key={p.id + p.title}
         defaultValue={p.title}
         placeholder={new Date(p.created).toLocaleDateString('fi-FI')}
@@ -84,7 +86,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
           onClose={() => setMoving(false)}
         />
       )}
-      <nav className="tabs">
+      <nav className="tabs" aria-label="Sivun näkymät">
         {tabs.map(([k, label]) => (
           <a key={k} href={href(`sivu/${id}/${k}`)} className={t === k ? 'on' : ''}>
             {label}
@@ -161,7 +163,7 @@ function Notes({ m }: { m: Page }) {
   if (edit)
     return (
       <div className="card stack">
-        <textarea autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} style={{ minHeight: 520, fontFamily: 'ui-monospace, monospace', fontSize: 14 }} />
+        <textarea aria-label="Muistiinpanon teksti" autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} style={{ minHeight: 520, fontFamily: 'ui-monospace, monospace', fontSize: 14 }} />
         <p className="small muted" style={{ margin: 0 }}>
           "## " aloittaa uuden osion, "- " on viiva, **näin** lihavoi. Kunnon editori tulee seuraavalla kierroksella.
         </p>
@@ -279,7 +281,7 @@ function Cards({ m }: { m: Page }) {
           <p className="small muted" style={{ margin: 0 }}>
             Joka riville yksi kortti: kysymys ja vastaus viivalla, puolipisteellä tai sarkaimella erotettuna. Quizletin vienti käy suoraan.
           </p>
-          <textarea value={bulk} onChange={(e) => setBulk(e.target.value)} placeholder={'mitokondrio - solun energiantuottaja\nfotosynteesi; valon energia sokeriksi'} />
+          <textarea aria-label="Monta korttia kerralla" value={bulk} onChange={(e) => setBulk(e.target.value)} placeholder={'mitokondrio - solun energiantuottaja\nfotosynteesi; valon energia sokeriksi'} />
           <div className="row">
             <button className="btn main" onClick={importBulk}>
               Lisää kortit
@@ -292,8 +294,8 @@ function Cards({ m }: { m: Page }) {
       )}
       <div className="cards-tbl">
         <div className="ct">
-          <input id="nf" type="text" value={front} placeholder="Kysymys" onChange={(e) => setFront(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && document.getElementById('nb')?.focus()} />
-          <input id="nb" type="text" value={back} placeholder="Vastaus" onChange={(e) => setBack(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
+          <input id="nf" aria-label="Kysymys" type="text" value={front} placeholder="Kysymys" onChange={(e) => setFront(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && document.getElementById('nb')?.focus()} />
+          <input id="nb" aria-label="Vastaus" type="text" value={back} placeholder="Vastaus" onChange={(e) => setBack(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
           <button className="btn main" disabled={!front.trim() || !back.trim()} onClick={add}>
             Lisää
           </button>
@@ -301,8 +303,8 @@ function Cards({ m }: { m: Page }) {
         {[...cards].reverse().map((c) =>
           editing === c.id ? (
             <div key={c.id} className="ct">
-              <textarea value={ef} onChange={(e) => setEf(e.target.value)} />
-              <textarea value={eb} onChange={(e) => setEb(e.target.value)} />
+              <textarea aria-label="Kysymys" value={ef} onChange={(e) => setEf(e.target.value)} />
+              <textarea aria-label="Vastaus" value={eb} onChange={(e) => setEb(e.target.value)} />
               <div className="stack" style={{ gap: 6 }}>
                 <button className="btn main" onClick={() => (updateCard(c.id, { front: ef.trim(), back: eb.trim() }), setEditing(null))}>
                   Tallenna
@@ -523,7 +525,7 @@ function Source({ m }: { m: Page }) {
       <div className="card stack">
         <label className="field">
           <span>Teksti, josta muistiinpanot, kortit ja visat tehdään</span>
-          <textarea value={text} onChange={(e) => setText(e.target.value)} style={{ minHeight: 480 }} />
+          <textarea aria-label="Teksti" value={text} onChange={(e) => setText(e.target.value)} style={{ minHeight: 480 }} />
         </label>
         <div>
           <button className="btn main" disabled={text === m.body} onClick={() => (updatePage(m.id, { body: text }), toast('Tallennettu.'))}>

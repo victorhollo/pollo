@@ -26,9 +26,9 @@ export function ModulePicker({ title, onPick, onClose }: { title: string; onPick
 
   return (
     <div className="modal" onClick={onClose}>
-      <div className="dlg" onClick={(e) => e.stopPropagation()}>
+      <div className="dlg" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <h2 style={{ margin: 0 }}>{title}</h2>
-        {all && <input autoFocus className="search" placeholder="Hae moduulia… esim. bi2 tai ekologia" value={q} onChange={(e) => setQ(e.target.value)} />}
+        {all && <input autoFocus aria-label="Hae moduulia" className="search" placeholder="Hae moduulia… esim. bi2 tai ekologia" value={q} onChange={(e) => setQ(e.target.value)} />}
         <div className="pick">
           {list.map((m, i) => (
             <button key={m.id} onClick={() => onPick(m.id)} style={hueStyle(modHue(d, m))}>

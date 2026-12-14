@@ -15,7 +15,8 @@ export function SubjectPage({ id }: { id: string }) {
       <div className="mod-head" style={hueStyle(s.hue)}>
         <div>
           <div className="eyebrow">Oppiaine</div>
-          <input className="title-in" key={s.name} defaultValue={s.name} onBlur={(e) => e.target.value.trim() && updateSubject(id, { name: e.target.value.trim() })} />
+          <h1 className="sr">{s.name}</h1>
+          <input className="title-in" aria-label="Oppiaineen nimi" key={s.name} defaultValue={s.name} onBlur={(e) => e.target.value.trim() && updateSubject(id, { name: e.target.value.trim() })} />
         </div>
       </div>
       <div className="pages">

@@ -26,7 +26,7 @@ Rauhallinen, varma ja selkeä. Iso lihava otsikko, paljon ilmaa, kaksi pintaa vu
 Muisti-asteikko: cherry (heikko) → cyan (hyvä). Ei aihekohtaisia sävyjä.
 
 ## Välit
-Sarja 4, 8, 16, 24, 32, 48. Sivun reuna 32 px (puhelimessa 16). Arkkien sisäreuna 24–32. Osioiden väli 48.
+Sarja 4, 8, 12, 16, 24, 32, 48 (12 vain säätimien sisäreunaan). Kosketusalue aina vähintään 44 × 44. Sivun reuna 32 px (puhelimessa 16). Arkkien sisäreuna 24–32. Osioiden väli 48.
 
 ## Asettelu
 Iso pyöreä arkki tai tumma paneeli per osio. Katse: tervehdys → tänään tehtävä → moduulit → aikajana. Sisällä hiusviivat erottavat rivit (kuvien 01/02-listat).

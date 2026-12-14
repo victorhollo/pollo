@@ -115,7 +115,7 @@ export function Home() {
           <div className="tab">
             <h1>Jakso {jn}</h1>
             <span className="eyebrow">
-              {vuosi}. vuosi · <a href={href('jakso')}>muokkaa</a>
+              <span className="hide-xs">{vuosi}. vuosi · </span><a href={href('jakso')}>muokkaa</a>
             </span>
           </div>
           <ol className="mlist">
@@ -197,7 +197,7 @@ function Timeline({ d, now, mem }: { d: Data; now: number; mem: Map<string, numb
           <div className="tl-k" />
           {Array.from({ length: years }, (_, y) => (
             <div key={y} className="tl-y" style={{ gridColumn: `${2 + y * 5} / span 5` }}>
-              {y + 1}. vuosi {y0 + y}–{String(y0 + y + 1).slice(2)}
+              <span>{y + 1}. vuosi {y0 + y}–{String(y0 + y + 1).slice(2)}</span>
             </div>
           ))}
           {Array.from({ length: cols }, (_, j) => (

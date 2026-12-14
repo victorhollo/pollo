@@ -35,7 +35,7 @@ export function Search({ onClose }: { onClose: () => void }) {
   useEffect(() => setSel(0), [q]);
   return (
     <div className="modal" onClick={onClose}>
-      <div className="dlg" onClick={(e) => e.stopPropagation()}>
+      <div className="dlg" role="dialog" aria-modal="true" aria-label="Haku" onClick={(e) => e.stopPropagation()}>
         <input
           autoFocus
           className="search"

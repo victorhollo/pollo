@@ -71,23 +71,23 @@ export function App() {
             <img src="./favicon.svg" alt="" />
             <span>Pöllö</span>
           </a>
-          <button className="k" onClick={() => setModal('search')} aria-label="Hae">
+          <button className="k" onClick={() => setModal('search')}>
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M11 11l3.5 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
             <span className="lbl">Hae…</span> <kbd>Ctrl K</kbd>
           </button>
           {data?.settings.current && (
-            <button className="k go" onClick={() => setModal('new')} aria-label="Uusi muistiinpano">
+            <button className="k go" onClick={() => setModal('new')}>
               +<span className="lbl"> Muistiinpano</span> <kbd>N</kbd>
             </button>
           )}
-          <nav className="nav">
+          <nav className="nav" aria-label="Päävalikko">
             <a href={href('kertaa')} className={page === 'kertaa' ? 'on' : ''}>
               Kertaus{due > 0 && <span className="badge">{due}</span>}
             </a>
             <a href={href('roskakori')} className={'hide-s' + (page === 'roskakori' ? ' on' : '')}>
               Roskakori
             </a>
-            <a href={href('asetukset')} className={page === 'asetukset' ? 'on' : ''} aria-label="Asetukset">
+            <a href={href('asetukset')} className={page === 'asetukset' ? 'on' : ''}>
               <svg className="ico-s" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h8M14 5h2M2 13h2M8 13h8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /><circle cx="12" cy="5" r="2" fill="none" stroke="currentColor" strokeWidth="1.8" /><circle cx="6" cy="13" r="2" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>
               <span className="lbl">Asetukset</span>
             </a>
