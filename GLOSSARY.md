@@ -9,7 +9,7 @@ Lukion oppiaine oppimäärineen, jonka alle moduulit kuuluvat (esim. Biologia, M
 _Avoid_: Aine, oppimäärä (ei erillinen käsite)
 
 **Moduuli**:
-Oppiaineen osa (esim. BI2 Ekologia ja ympäristö), joka sisältää sivut.
+Oppiaineen osa (esim. BI2 Ekologian perusteet), joka sisältää sivut.
 _Avoid_: Kurssi, opintojakso
 
 **Jakso**:

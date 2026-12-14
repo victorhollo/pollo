@@ -14,7 +14,7 @@ Kurssit, materiaali (teksti, PDF, kuvat), AI-muistiinpanot, kortit, visa, FSRS-k
 Nämä osat käytetään uudelleen, mutta rakenne ja muistiinpanot tehdään uusiksi alla olevan mukaan.
 
 ## Rakenne
-**Oppiaine** (Biologia) → **moduuli** (BI2 Ekologia ja ympäristö) → **sivut**.
+**Oppiaine** (Biologia) → **moduuli** (BI2 Ekologian perusteet) → **sivut**.
 Sivu on muistiinpano, materiaali, ajatuskartta tai laskuvihko. Moduuli käydään jossain jaksossa ja palkissa. Kortit ja visat kuuluvat sivuihin.
 Oppiaineet ja moduulit valitaan valmiista LOPS 2021 -listasta, mutta omia voi lisätä.
 YO-näkymä kokoaa oppiaineen kaikki moduulit yhteen.
