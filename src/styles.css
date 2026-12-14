@@ -526,3 +526,36 @@ input.search { border: 0; border-bottom: 1px solid var(--line); border-radius: 0
   .prow { grid-template-columns: 1fr; }
   .pacts { justify-content: flex-start; }
 }
+
+/* vastausharjoitus */
+.hj { display: flex; flex-direction: column; gap: 12px; }
+.hj-h { font-size: var(--l, 1.25rem); margin: 16px 0 0; }
+.hj input.hj-max { width: 80px; padding: 8px 12px; min-height: 44px; border: 1px solid var(--line); border-radius: 99px; background: var(--card); }
+.hj-make input { flex: 1 1 240px; }
+.hj-mat summary { cursor: pointer; font-weight: 700; padding: 8px 0; }
+.hj-answer { font-size: 1.05rem; line-height: 1.6; min-height: 320px; }
+.hj-time { font-weight: 700; font-variant-numeric: tabular-nums; padding: 8px 16px; border-radius: 99px; background: var(--card); }
+.hj-time.soon { background: #FF773333; }
+.hj-time.over { background: #F8ECED; color: var(--bad); }
+.hj-kivet ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+.hj-res { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+.hj-res ul { margin: 0; padding-left: 20px; }
+.hj-pts { font-size: 1.5rem; }
+.hj-pts b { font-size: 2.5rem; }
+.hj-crit { width: 100%; border-collapse: collapse; font-size: var(--s); }
+.hj-crit th, .hj-crit td { text-align: left; vertical-align: top; padding: 8px 8px 8px 0; border-top: 1px solid var(--line); }
+.hj-crit th { width: 32%; }
+.hj-kivi { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; }
+.hj-kivi input { width: 20px; height: 20px; margin-top: 2px; flex: none; }
+.hj-hist { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.hj-hist li { display: grid; grid-template-columns: 90px minmax(0, 1fr) minmax(80px, 1.2fr) 56px; gap: 12px; align-items: center; }
+.hj-hist li:not(:has(a)) { grid-template-columns: 90px minmax(80px, 1fr) 56px; }
+.hj-hist .bar { height: 8px; }
+.nowrap { white-space: nowrap; }
+.hj-crit td.nowrap { width: 1%; padding-right: 16px; }
+@media (max-width: 760px) {
+  .hj-crit th { width: auto; }
+  .hj-hist li { grid-template-columns: 76px minmax(0, 1fr) 48px; }
+  .hj-hist li .bar { display: none; }
+  .hj-hist li:not(:has(a)) .bar { display: block; }
+}

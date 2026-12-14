@@ -2,6 +2,7 @@
 // noteHtml() näyttää kummankin, noteMd() antaa tekoälylle ja viennille Markdownin, noteText() haulle tekstin.
 import { MATH_IN_TEXT } from './math';
 import { blockText, isVihko, mathLine, readDoc } from './vihko';
+import { harjoitusHtml, isHarjoitus } from './harjoitus';
 
 export const isHtml = (s: string) => s.trimStart().startsWith('<');
 
@@ -83,7 +84,8 @@ const vihkoHtml = (body: string) =>
     })
     .join('');
 
-export const noteHtml = (body: string) => (!body.trim() ? '' : isVihko(body) ? vihkoHtml(body) : isHtml(body) ? body : mdToHtml(body));
+export const noteHtml = (body: string) =>
+  !body.trim() ? '' : isVihko(body) ? vihkoHtml(body) : isHarjoitus(body) ? harjoitusHtml(body) : isHtml(body) ? body : mdToHtml(body);
 
 const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html').body;
 
@@ -150,12 +152,12 @@ export function htmlToMd(html: string): string {
 }
 
 /** Muistiinpano Markdownina tekoälylle ja vientiin. Materiaalin teksti palautuu sellaisenaan. */
-export const noteMd = (body: string) => (isVihko(body) ? htmlToMd(vihkoHtml(body)) : isHtml(body) ? htmlToMd(body) : body);
+export const noteMd = (body: string) => (isVihko(body) || isHarjoitus(body) ? htmlToMd(noteHtml(body)) : isHtml(body) ? htmlToMd(body) : body);
 
 const textCache = new Map<string, string>();
 /** Pelkkä teksti hakua varten. */
 export function noteText(body: string): string {
-  if (!isHtml(body) && !isVihko(body)) return body;
+  if (!isHtml(body) && !isVihko(body) && !isHarjoitus(body)) return body;
   let t = textCache.get(body);
   if (t === undefined) {
     const el = parse(noteHtml(body).replace(/<\/(p|h\d|li|td|th|summary)>/g, ' $&'));

@@ -7,6 +7,7 @@ import { go, href } from '../lib/router';
 import { cardCounts, examLabel, memory, plural } from '../lib/stats';
 import { TYPE_LABEL } from './Page';
 import { Meter } from '../components/ExamPlan';
+import { kindFor, newHarjoitus } from '../lib/harjoitus';
 import { readiness, upcoming } from '../lib/exam';
 
 export function Missing() {
@@ -25,6 +26,8 @@ export function Missing() {
 export const newNote = (moduleId: string) => go(`sivu/${addPage({ moduleId, type: 'muistiinpano', title: '' }).id}`);
 /** Laskuvihko tarjotaan matematiikkaan, fysiikkaan ja kemiaan. */
 export const MATHS = /^(MA[AB]?|FY|KE)$/i;
+const newHj = (moduleId: string, code?: string) =>
+  go(`sivu/${addPage({ moduleId, type: 'harjoitus', title: '', body: JSON.stringify(newHarjoitus(kindFor(code))) }).id}`);
 const newVihko = (moduleId: string) => go(`sivu/${addPage({ moduleId, type: 'laskuvihko', title: '' }).id}`);
 
 /** Kaikki jaksot lukion alusta neljä vuotta eteenpäin. */
@@ -82,6 +85,7 @@ export function ModulePage({ id }: { id: string }) {
           {cc.total > 0 && <a className="btn" href={href(`kertaa?moduuli=${id}`)}>Kertaa moduuli</a>}
           <a className="btn" href={href(`uusi?moduuli=${id}`)}>+ Materiaali</a>
           {s && MATHS.test(s.code) && <button className="btn" onClick={() => newVihko(id)}>+ Laskuvihko</button>}
+          {!(s && MATHS.test(s.code)) && <button className="btn" onClick={() => newHj(id, s?.code)}>+ Vastausharjoitus</button>}
           <button className="btn main" onClick={() => newNote(id)}>+ Muistiinpano</button>
         </div>
       </div>

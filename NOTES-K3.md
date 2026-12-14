@@ -7,7 +7,7 @@ Järjestys (tärkein ensin), merkitse [x] kun commitoitu:
 - [x] 1. Koeviikko: lib/exam.ts (koepäivään ajastus, uudet kortit tasaisesti, ≥1 kertaus viim. 3 pv, muisti koepäivänä ≥ 90 %),
       todayQueue käyttää sitä, päivän suunnitelma etusivulle (aikabudjetti, oletus 30 min), valmiusmittari moduulille,
       kortittomat sivut puutteena + "Tee kortit tekoälyllä"
-- [ ] 2. Vastausharjoitus: sivutyyppi 'harjoitus', ÄI lukutaito/kirjoitustaito, EN; ajastin, merkkimäärä, AI-pisteet YO-kriteereillä,
+- [x] 2. Vastausharjoitus: sivutyyppi 'harjoitus', ÄI lukutaito/kirjoitustaito, EN; ajastin, merkkimäärä, AI-pisteet YO-kriteereillä,
       kompastuskivet = kortit (kind 'kivi'), näkyvät ennen seuraavaa harjoitusta; lyhyet harjoitukset; pisteiden kehitys oppiaineessa
 - [ ] 3. Visat: aukko- ja avoimet kysymykset (AI pisteet), harjoituskoe moduulista ~viikkoa ennen, väärät → ehdotuskortit
 - [ ] 4. Kortit: aukkokortit [[sana]], sanakortit (kaksi suuntaa erikseen ajastettuna, esimerkkilause AI), kuvakortit

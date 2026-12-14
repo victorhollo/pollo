@@ -1,6 +1,7 @@
 import { Ring, hueStyle } from '../components/ui';
 import { cardsOfModule, jaksoLabel, pagesOf, updateSubject, useData } from '../lib/db';
 import { href } from '../lib/router';
+import { KINDS, readH } from '../lib/harjoitus';
 import { memory, plural } from '../lib/stats';
 import { Missing } from './Module';
 
@@ -29,6 +30,32 @@ export function SubjectPage({ id }: { id: string }) {
           </a>
         ))}
       </div>
+      {(() => {
+        const mids = new Set(mods.map((m) => m.id));
+        const rs = d.pages
+          .filter((p) => p.type === 'harjoitus' && !p.deleted && mids.has(p.moduleId))
+          .flatMap((p) => {
+            const h = readH(p.body);
+            return h ? h.results.map((r) => ({ p, h, r })) : [];
+          })
+          .sort((a, b) => a.r.at - b.r.at);
+        if (!rs.length) return null;
+        return (
+          <section className="gap24" aria-label="Vastausharjoitusten pisteet">
+            <h2>Vastausharjoitukset</h2>
+            <ol className="hj-hist">
+              {rs.map(({ p, h, r }) => (
+                <li key={p.id + r.at}>
+                  <span className="date">{new Date(r.at).toLocaleDateString('fi-FI')}</span>
+                  <a className="ell" href={href(`sivu/${p.id}`)}>{p.title || KINDS[h.kind].label}</a>
+                  <span className="bar"><i style={{ width: `${(100 * r.points) / r.max}%` }} /></span>
+                  <b>{r.points.toLocaleString('fi-FI')}/{r.max}</b>
+                </li>
+              ))}
+            </ol>
+          </section>
+        );
+      })()}
     </div>
   );
 }

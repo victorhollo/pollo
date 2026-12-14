@@ -16,6 +16,7 @@ import { Export } from '../components/Export';
 import { pageDoc } from '../lib/export';
 import { Vihko } from '../components/Vihko';
 import { isVihko } from '../lib/vihko';
+import { Harjoitus } from '../components/Harjoitus';
 
 const Editor = lazy(() => import('../components/Editor'));
 
@@ -23,6 +24,7 @@ const TABS: Record<string, [string, string][]> = {
   muistiinpano: [['muistiinpano', 'Muistiinpano'], ['kortit', 'Kortit'], ['visa', 'Visa']],
   materiaali: [['teksti', 'Teksti'], ['kortit', 'Kortit'], ['visa', 'Visa']],
   laskuvihko: [['tehtavat', 'Vihko'], ['kortit', 'Kortit']],
+  harjoitus: [['harjoitus', 'Harjoitus'], ['kortit', 'Kompastuskivet']],
 };
 export const TYPE_LABEL: Record<string, string> = { muistiinpano: 'Muistiinpano', materiaali: 'Materiaali', ajatuskartta: 'Ajatuskartta', laskuvihko: 'Laskuvihko', harjoitus: 'Vastausharjoitus' };
 
@@ -107,7 +109,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
           </a>
         ))}
       </nav>
-      {t === 'kortit' ? <Cards m={p} /> : t === 'visa' ? <Quiz m={p} /> : t === 'teksti' ? <Source m={p} /> : t === 'tehtavat' ? <Vihko key={'vihko-' + p.id} page={p} /> : <Notes m={p} />}
+      {t === 'kortit' ? <Cards m={p} /> : t === 'visa' ? <Quiz m={p} /> : t === 'teksti' ? <Source m={p} /> : t === 'tehtavat' ? <Vihko key={'vihko-' + p.id} page={p} /> : t === 'harjoitus' ? <Harjoitus key={'hj-' + p.id} page={p} /> : <Notes m={p} />}
     </>
   );
 }
