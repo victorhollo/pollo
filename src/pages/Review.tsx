@@ -132,7 +132,17 @@ export function Review({ query }: { query: URLSearchParams }) {
         {card.srs.state === 0 && !cram && <span className="pill hot" style={{ marginBottom: 20 }}>Uusi</span>}
         <div className="q">{card.front}</div>
         {shown ? (
-          <div className="a">{card.back}</div>
+          <>
+            <div className="a">{card.back}</div>
+            {(() => {
+              const p = d.pages.find((x) => x.id === card.pageId && !x.deleted);
+              return p && p.type === 'muistiinpano' ? (
+                <a className="small src-link" href={href(`sivu/${p.id}${card.quote ? `?kohta=${card.id}` : ''}`)}>
+                  {card.quote ? 'Kohta muistiinpanossa' : 'Muistiinpano'}: {p.title || 'Nimetön'} →
+                </a>
+              ) : null;
+            })()}
+          </>
         ) : (
           <div className="small muted" style={{ marginTop: 32 }}>
             Mieti vastaus ja napauta <span className="kbd">välilyönti</span>

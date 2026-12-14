@@ -55,6 +55,8 @@ export interface Card {
   back: string;
   created: number;
   srs: Srs;
+  /** Muistiinpanon kohta, josta kortti tehtiin (maalattu teksti). */
+  quote?: string;
 }
 
 export interface LogEntry {
@@ -419,7 +421,7 @@ export const usedFiles = (d: Data = data) => new Set(filesIn(JSON.stringify([d.p
 
 /* ---------- kortit ---------- */
 
-export function addCards(list: { pageId: string; front: string; back: string }[]) {
+export function addCards(list: { pageId: string; front: string; back: string; quote?: string }[]) {
   const now = Date.now();
   const key = (c: { pageId: string; front: string }) => `${c.pageId}|${c.front.trim().toLowerCase()}`;
   const have = new Set(data.cards.map(key));

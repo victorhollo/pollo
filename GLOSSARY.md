@@ -58,7 +58,7 @@ Muistiinpanon kohta, jonka sisältö on piilossa, kunnes sen avaa; yksityiskohdi
 ## Kertaus
 
 **Kortti**:
-Kysymys–vastaus-pari, joka kuuluu aina tasan yhteen sivuun.
+Kysymys–vastaus-pari, joka kuuluu aina tasan yhteen sivuun. Muistiinpanosta tehty kortti muistaa kohdan, josta se tehtiin.
 _Avoid_: Flashcard, muistikortti
 
 **Tehtäväkortti**:

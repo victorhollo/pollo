@@ -12,7 +12,7 @@ import { insertPoint } from '@tiptap/pm/transform';
 import type { EditorView } from '@tiptap/pm/view';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from '../App';
-import { updatePage, type Page } from '../lib/db';
+import { addCards, getData, updatePage, type Page } from '../lib/db';
 import { fileUrl, loadFiles, onFiles, putFile, shrink } from '../lib/files';
 import { noteHtml } from '../lib/note';
 
@@ -186,6 +186,39 @@ const menuPos = (m: NonNullable<Menu>) => {
   const h = Math.min(320, m.items.length * 52 + 12);
   return { left: Math.max(8, Math.min(m.x, innerWidth - 288)), top: m.y + 8 + h <= innerHeight ? m.y + 8 : Math.max(8, m.top - 8 - h) };
 };
+/** "termi: selitys" → kysymys ja vastaus valmiiksi, muuten maalattu teksti vastaukseksi. */
+const cardFrom = (t: string) => {
+  const m = /^([^\n:–—=]{2,60}?)\s*(?::|\s[–—-]\s|\s=\s)\s*([\s\S]{2,})$/.exec(t);
+  return m ? { front: m[1].trim(), back: m[2].trim() } : { front: '', back: t };
+};
+type CardDraft = { front: string; back: string; quote: string; x: number; y: number; top: number } | null;
+const cardPos = (c: NonNullable<CardDraft>) => {
+  const w = Math.min(360, innerWidth - 16), h = 330;
+  return { width: w, left: Math.max(8, Math.min(c.x, innerWidth - w - 8)), top: c.y + 12 + h <= innerHeight ? c.y + 12 : Math.max(8, c.top - 12 - h) };
+};
+
+/** Kortin kohta muistiinpanossa (?kohta=kortin tunniste): valitaan ja vieritetään näkyviin. */
+function showSpot(editor: TEditor, cardId: string) {
+  const q = getData().cards.find((c) => c.id === cardId)?.quote?.replace(/\s+/g, ' ').trim();
+  if (!q) return;
+  // tekstin paikat dokumentissa: merkkijonon indeksi → sijainti
+  let text = '';
+  const pos: number[] = [];
+  editor.state.doc.descendants((n, p) => {
+    if (n.isText) for (let i = 0; i < n.text!.length; i++) (text += n.text![i]), pos.push(p + i);
+    else if (n.isBlock && text && !text.endsWith(' ')) (text += ' '), pos.push(p);
+  });
+  const norm = text.replace(/\s/g, ' ');
+  const key = q.slice(0, 80);
+  const at = norm.indexOf(key);
+  if (at < 0) return;
+  const end = Math.min(norm.length - 1, at + q.length - 1);
+  editor.chain().focus().setTextSelection({ from: pos[at], to: pos[end] + 1 }).run();
+  // kohta ruudun keskelle, ei alareunaan maalausvalikon alle
+  const y = editor.view.coordsAtPos(pos[at]).top + scrollY;
+  scrollTo({ top: Math.max(0, y - innerHeight / 2.5), behavior: 'instant' });
+}
+
 const bubbleShow = ({ editor, from, to }: { editor: TEditor; from: number; to: number }) => from !== to && editor.isEditable && !editor.isActive('table');
 
 /* ---------- editori ---------- */
@@ -196,6 +229,7 @@ export default function Editor({ page }: { page: Page }) {
   const [state, setState] = useState<'' | 'saving' | 'saved'>('');
   const [menu, setMenu] = useState<Menu>(null);
   setMenuOut = setMenu;
+  const [draft, setDraft] = useState<CardDraft>(null);
 
   const editor = useEditor({
     extensions,
@@ -253,12 +287,31 @@ export default function Editor({ page }: { page: Page }) {
     editor.commands.setContent(noteHtml(page.body), { emitUpdate: false });
   }, [editor, page.body]);
 
+  useEffect(() => {
+    const k = new URLSearchParams(location.hash.split('?')[1] ?? '').get('kohta');
+    if (editor && k) requestAnimationFrame(() => showSpot(editor, k));
+  }, [editor]);
+
   useEffect(() => void (editor && editor.isEditable === !!page.deleted && editor.setEditable(!page.deleted, false)), [editor, page.deleted]);
 
   if (!editor) return null;
   const on = (name: string, attrs?: Record<string, unknown>) => (editor.isActive(name, attrs) ? ' on' : '');
   const c = () => editor.chain().focus();
   const inTable = editor.isActive('table');
+  const openCard = () => {
+    const { from, to } = editor.state.selection;
+    const quote = editor.state.doc.textBetween(from, to, '\n', ' ').trim().slice(0, 1000);
+    if (!quote) return;
+    const a = editor.view.coordsAtPos(from), b = editor.view.coordsAtPos(to);
+    setDraft({ ...cardFrom(quote), quote, x: a.left, y: b.bottom, top: a.top });
+  };
+  const closeCard = () => (setDraft(null), editor.commands.focus());
+  const saveCard = () => {
+    if (!draft || !draft.front.trim() || !draft.back.trim()) return;
+    const n = addCards([{ pageId: page.id, front: draft.front, back: draft.back, quote: draft.quote }]);
+    toast(n ? 'Kortti lisätty. Se tulee kertaukseen.' : 'Sama kortti on jo olemassa.');
+    closeCard();
+  };
   return (
     <div className="ed" onKeyDown={(e) => (e.ctrlKey || e.metaKey) && e.key === 's' && (e.preventDefault(), flush())}>
       {!page.deleted && (
@@ -291,7 +344,7 @@ export default function Editor({ page }: { page: Page }) {
           )}
         </div>
       )}
-      <BubbleMenu editor={editor} className="ed-bubble" shouldShow={bubbleShow}>
+      <BubbleMenu editor={editor} className={"ed-bubble" + (draft ? " off" : "")} shouldShow={bubbleShow}>
         <button className={'tb b' + on('bold')} onClick={() => c().toggleBold().run()} aria-label="Lihavoi">B</button>
         <button className={'tb i' + on('italic')} onClick={() => c().toggleItalic().run()} aria-label="Kursiivi">I</button>
         {COLORS.map(([k, label]) => (
@@ -299,8 +352,36 @@ export default function Editor({ page }: { page: Page }) {
             <mark data-color={k} />
           </button>
         ))}
+        <i className="sep" />
+        <button className="tb card-btn" onClick={openCard}>Tee kortti</button>
       </BubbleMenu>
       <EditorContent editor={editor} />
+      {draft && (
+        <div
+          className="ed-card"
+          role="dialog"
+          aria-label="Tee kortti"
+          style={cardPos(draft)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') e.preventDefault(), closeCard();
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) e.preventDefault(), saveCard();
+          }}
+        >
+          <label>
+            <span className="small muted">Kysymys</span>
+            <textarea autoFocus rows={2} value={draft.front} placeholder="Mitä haluat kysyä?" onChange={(e) => setDraft({ ...draft, front: e.target.value })} />
+          </label>
+          <label>
+            <span className="small muted">Vastaus</span>
+            <textarea rows={4} value={draft.back} onChange={(e) => setDraft({ ...draft, back: e.target.value })} />
+          </label>
+          <div className="row">
+            <button className="btn main" disabled={!draft.front.trim() || !draft.back.trim()} onClick={saveCard}>Lisää kortti</button>
+            <button className="btn ghost" onClick={closeCard}>Peruuta</button>
+            <span className="small muted hide-xs">Ctrl+Enter</span>
+          </div>
+        </div>
+      )}
       {menu && (
         <div className="ed-menu" role="listbox" aria-label="Lisää" style={menuPos(menu)}>
           {menu.items.map((it, i) => (
