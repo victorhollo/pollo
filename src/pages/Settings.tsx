@@ -18,8 +18,8 @@ export function Settings() {
     setTest(null);
   };
 
-  const backup = () => {
-    const blob = new Blob([exportData()], { type: 'application/json' });
+  const backup = async () => {
+    const blob = new Blob([await exportData()], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `pollo-${new Date().toISOString().slice(0, 10)}.json`;
@@ -31,7 +31,7 @@ export function Settings() {
     try {
       const t = await f.text();
       if (!confirm('Korvataanko nykyiset tiedot varmuuskopiolla?')) return;
-      importData(t);
+      await importData(t);
       toast('Varmuuskopio palautettu.');
     } catch (e) {
       toast((e as Error).message || 'Tiedostoa ei voitu lukea.');

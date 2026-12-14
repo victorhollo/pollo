@@ -8,8 +8,12 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import StarterKit from '@tiptap/starter-kit';
 import Suggestion, { type SuggestionProps } from '@tiptap/suggestion';
+import { insertPoint } from '@tiptap/pm/transform';
+import type { EditorView } from '@tiptap/pm/view';
 import { useEffect, useRef, useState } from 'react';
+import { toast } from '../App';
 import { updatePage, type Page } from '../lib/db';
+import { fileUrl, loadFiles, onFiles, putFile, shrink } from '../lib/files';
 import { noteHtml } from '../lib/note';
 
 /* ---------- omat palat ---------- */
@@ -30,6 +34,65 @@ const Callout = Node.create({
     },
   }),
 });
+
+// Kuva: sivulle tallentuu vain viittaus, itse kuva on oma tiedostonsa.
+const Img = Node.create({
+  name: 'image',
+  group: 'block',
+  atom: true,
+  draggable: true,
+  addAttributes: () => ({
+    file: { default: null, parseHTML: (el) => el.getAttribute('data-file'), renderHTML: (a) => ({ 'data-file': a.file }) },
+    alt: { default: '', parseHTML: (el) => el.getAttribute('alt') ?? '', renderHTML: (a) => (a.alt ? { alt: a.alt } : {}) },
+  }),
+  parseHTML: () => [{ tag: 'img[data-file]' }],
+  renderHTML: ({ HTMLAttributes }) => ['img', HTMLAttributes],
+  addNodeView: () => ({ node }) => {
+    const dom = document.createElement('div');
+    dom.className = 'ed-fig';
+    const img = document.createElement('img');
+    img.alt = node.attrs.alt || 'Kuva';
+    dom.append(img);
+    const paint = () => {
+      const u = fileUrl(node.attrs.file);
+      if (u && img.src !== u) img.src = u;
+      dom.classList.toggle('miss', !u);
+    };
+    paint();
+    void loadFiles([node.attrs.file]);
+    const off = onFiles(paint);
+    return { dom, destroy: off, update: (n) => n.type.name === 'image' && n.attrs.file === node.attrs.file };
+  },
+});
+
+async function addImages(view: EditorView, files: File[], at?: number) {
+  for (const f of files) {
+    try {
+      const id = await putFile(await shrink(f));
+      const node = view.state.schema.nodes.image.create({ file: id });
+      const { tr } = view.state;
+      if (at === undefined) tr.replaceSelectionWith(node);
+      else {
+        const p = insertPoint(tr.doc, Math.min(at, tr.doc.content.size), node.type) ?? at;
+        tr.insert(p, node);
+        at = p + node.nodeSize;
+      }
+      view.dispatch(tr.scrollIntoView());
+    } catch (e) {
+      toast(e instanceof Error && e.message.startsWith('Vain') ? e.message : 'Kuvaa ei voitu lisätä.');
+    }
+  }
+  view.focus();
+}
+const images = (l?: FileList | null) => [...(l ?? [])].filter((f) => f.type.startsWith('image/'));
+function pickImage(view: EditorView) {
+  const i = document.createElement('input');
+  i.type = 'file';
+  i.accept = 'image/png,image/jpeg,image/webp,image/gif';
+  i.multiple = true;
+  i.onchange = () => void addImages(view, images(i.files));
+  i.click();
+}
 
 export const COLORS: [string, string][] = [['keltainen', 'Keltainen'], ['syaani', 'Syaani'], ['punainen', 'Punainen']];
 const Mark = Highlight.extend({
@@ -54,6 +117,7 @@ const ITEMS: Item[] = [
   { key: 'muista', label: 'Muista!-laatikko', hint: 'Tärkein asia näkyviin', run: (e, r) => e.chain().focus().deleteRange(r).toggleWrap('callout').run() },
   { key: 'avattava', label: 'Avattava osio', hint: 'Piilota yksityiskohdat', run: (e, r) => e.chain().focus().deleteRange(r).setDetails().run() },
   { key: 'taulukko', label: 'Taulukko', hint: '3 × 3', run: (e, r) => e.chain().focus().deleteRange(r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+  { key: 'kuva', label: 'Kuva', hint: 'Myös liittämällä tai raahaamalla', run: (e, r) => (e.chain().focus().deleteRange(r).run(), pickImage(e.view)) },
   { key: 'viiva', label: 'Viiva', hint: 'Erottaa osat', run: (e, r) => e.chain().focus().deleteRange(r).setHorizontalRule().run() },
 ];
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -109,10 +173,11 @@ const extensions = [
   DetailsSummary,
   DetailsContent,
   TableKit.configure({ table: { resizable: false } }),
+  Img,
   Placeholder.configure({
     includeChildren: true,
     placeholder: ({ node, editor }) =>
-      node.type.name === 'detailsSummary' ? 'Osion otsikko' : node.type.name === 'heading' ? 'Otsikko' : editor.isEmpty ? 'Kirjoita muistiinpanoja. / avaa valikon: otsikot, laatikot, taulukot…' : '',
+      node.type.name === 'detailsSummary' ? 'Osion otsikko' : node.type.name === 'heading' ? 'Otsikko' : editor.isEmpty ? 'Kirjoita muistiinpanoja. / avaa valikon: otsikot, laatikot, taulukot, kuvat…' : '',
   }),
   Slash,
 ];
@@ -138,7 +203,20 @@ export default function Editor({ page }: { page: Page }) {
     editable: !page.deleted,
     autofocus: !page.body.trim() && !page.deleted ? 'start' : false,
     shouldRerenderOnTransaction: true,
-    editorProps: { attributes: { class: 'ed-doc', 'aria-label': 'Muistiinpano', role: 'textbox', 'aria-multiline': 'true' } },
+    editorProps: {
+      attributes: { class: 'ed-doc', 'aria-label': 'Muistiinpano', role: 'textbox', 'aria-multiline': 'true' },
+      handlePaste: (view, e) => {
+        const f = images(e.clipboardData?.files);
+        return f.length > 0 && (void addImages(view, f), true);
+      },
+      handleDrop: (view, e, _s, moved) => {
+        const f = moved ? [] : images(e.dataTransfer?.files);
+        if (!f.length) return false;
+        e.preventDefault();
+        void addImages(view, f, view.posAtCoords({ left: e.clientX, top: e.clientY })?.pos);
+        return true;
+      },
+    },
     onUpdate: () => {
       setState('saving');
       clearTimeout(timer.current);
@@ -198,6 +276,7 @@ export default function Editor({ page }: { page: Page }) {
           <button className={'tb' + on('callout')} onClick={() => c().toggleWrap('callout').run()}>Muista!</button>
           <button className={'tb' + on('details')} onClick={() => (editor.isActive('details') ? c().unsetDetails().run() : c().setDetails().run())}>Avattava</button>
           <button className={'tb' + on('table')} onClick={() => !inTable && c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} disabled={inTable}>Taulukko</button>
+          <button className="tb" onClick={() => pickImage(editor.view)} title="Lisää kuva (voit myös liittää tai raahata)">Kuva</button>
           <span className="ed-state small muted" aria-live="polite">{state === 'saving' ? 'Tallennetaan…' : state === 'saved' ? 'Tallennettu' : 'Tallentuu itsestään'}</span>
           </div>
           {inTable && (

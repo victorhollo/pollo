@@ -4,6 +4,7 @@ import { get, set } from 'idb-keyval';
 import { useSyncExternalStore } from 'react';
 import { LOPS } from './lops';
 import { newSrs, type Srs } from './srs';
+import { dropUnused, filesIn, putFiles, readFiles } from './files';
 
 export interface Subject {
   id: string;
@@ -135,6 +136,7 @@ export async function loadData() {
   ready = true;
   emit();
   void navigator.storage?.persist?.();
+  void dropUnused(usedFiles());
 }
 
 function emit() {
@@ -409,7 +411,11 @@ export function purgePage(id: string) {
   data.quizzes = data.quizzes.filter((q) => q.pageId !== id);
   data.versions = data.versions.filter((v) => v.pageId !== id);
   save('pages', 'cards', 'log', 'quizzes', 'versions');
+  void dropUnused(usedFiles());
 }
+
+/** Kuvat, joihin jokin sivu tai versio viittaa. */
+export const usedFiles = (d: Data = data) => new Set(filesIn(JSON.stringify([d.pages.map((p) => p.body), d.versions.map((v) => v.body)])));
 
 /* ---------- kortit ---------- */
 
@@ -454,17 +460,19 @@ export function addQuizResult(r: QuizResult) {
 
 /* ---------- varmuuskopio ---------- */
 
-export function exportData(): string {
-  return JSON.stringify({ app: 'pollo', version: VERSION, at: Date.now(), ...data });
+export async function exportData(): Promise<string> {
+  const files = await readFiles([...usedFiles()]);
+  return JSON.stringify({ app: 'pollo', version: VERSION, at: Date.now(), ...data, files });
 }
 
-export function importData(json: string) {
+export async function importData(json: string) {
   const j = JSON.parse(json);
   if (j.app !== 'pollo') throw new Error('Tämä ei ole Pöllön varmuuskopio.');
   const d = j.version === VERSION ? j : migrate(j as V1);
   const next = empty() as unknown as Record<string, unknown>;
   for (const k of LISTS) next[k] = Array.isArray(d[k]) ? d[k] : [];
   next.settings = d.settings && typeof d.settings === 'object' ? d.settings : {};
+  if (d.files && typeof d.files === 'object') await putFiles(d.files);
   data = next as unknown as Data;
   mode = 'import';
   save(...KEYS);

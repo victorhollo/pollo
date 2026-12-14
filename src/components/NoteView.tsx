@@ -1,8 +1,24 @@
 // Muistiinpano luettavana (historia, tulostus). Sisältö puhdistetaan, koska se voi tulla varmuuskopiosta tai Drivesta.
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { fileUrl, filesIn, loadFiles, onFiles } from '../lib/files';
 import { cleanHtml, noteHtml } from '../lib/note';
+
+/** Kuvaviitteisiin kuvat näkyviin (kuvat ovat omina tiedostoinaan). */
+export const withImages = (html: string) =>
+  html.replace(/<img data-file="([a-z0-9]+)"[^>]*>/g, (m, id: string) => {
+    const u = fileUrl(id);
+    return u ? m.replace('<img ', `<img src="${u}" `) : '<p class="img-miss">Kuva ei ole vielä tällä laitteella. Se tulee synkan mukana.</p>';
+  });
 
 export function NoteView({ body }: { body: string }) {
   const html = useMemo(() => cleanHtml(noteHtml(body)), [body]);
-  return <div className="ed-doc read" dangerouslySetInnerHTML={{ __html: html }} />;
+  const ids = useMemo(() => filesIn(html), [html]);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!ids.length) return;
+    const off = onFiles(() => tick((x) => x + 1));
+    void loadFiles(ids);
+    return off;
+  }, [ids]);
+  return <div className="ed-doc read" dangerouslySetInnerHTML={{ __html: ids.length ? withImages(html) : html }} />;
 }

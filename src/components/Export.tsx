@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { download, safeName, toMarkdown, type Doc } from '../lib/export';
+import { filesIn, loadFiles } from '../lib/files';
 import { NoteView } from './NoteView';
 
 export function Export({ doc }: { doc: () => Doc }) {
@@ -37,7 +38,12 @@ export function Export({ doc }: { doc: () => Doc }) {
               <button className="btn ghost" onClick={() => setOpen(false)}>Sulje</button>
             </div>
             <p className="muted" style={{ marginTop: 0 }}>Mukaan tulevat muistiinpanot, tekstit ja kortit.</p>
-            <button className="hit opt" onClick={() => (setOpen(false), setPrinting(doc()))}>
+            <button className="hit opt" onClick={async () => {
+                const d = doc();
+                setOpen(false);
+                await loadFiles(filesIn(JSON.stringify(d)));
+                setPrinting(d);
+              }}>
               <b>PDF</b>
               <span className="muted">Avaa tulostuksen. Valitse kohteeksi "Tallenna PDF:nä".</span>
             </button>

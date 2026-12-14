@@ -2,7 +2,8 @@
 // Sama Google-sovellus ja kirjautumistapa kuin Ratsussa. Kirjautuminen kestää tunnin; sen jälkeen yksi klikkaus jatkaa.
 import { get, set } from 'idb-keyval';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { applySync, onSave, syncSnapshot, uid } from './db';
+import { applySync, onSave, syncSnapshot, uid, usedFiles } from './db';
+import { fileAge, isImageUrl, localFileIds, putFile, readFiles } from './files';
 import { changedFor, mergeSnaps, type Snap } from './syncMerge';
 
 /** OAuth-asiakastunnus (julkinen, ei salaisuus). Tyhjä = synkkaa ei tarjota. */
@@ -127,6 +128,40 @@ async function upload(t: string, id: string | null, s: Snap) {
   await drive(t, url, { method: id ? 'PATCH' : 'POST', body });
 }
 
+// Kuvat ovat omia tiedostojaan (pollo-file-<tunniste>). Ne eivät muutu, joten riittää siirtää puuttuvat.
+const PRE = 'pollo-file-';
+async function cloudFiles(t: string) {
+  const out = new Map<string, string>();
+  let page = '';
+  do {
+    const q = encodeURIComponent(`name contains '${PRE}'`);
+    const r = await drive(t, `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=nextPageToken,files(id,name)&pageSize=1000${page && '&pageToken=' + encodeURIComponent(page)}`);
+    const j = (await r.json()) as { files: { id: string; name: string }[]; nextPageToken?: string };
+    for (const f of j.files) if (f.name.startsWith(PRE)) out.set(f.name.slice(PRE.length), f.id);
+    page = j.nextPageToken ?? '';
+  } while (page);
+  return out;
+}
+
+async function syncFiles(t: string, used: Set<string>) {
+  const cloud = await cloudFiles(t);
+  const local = new Set(await localFileIds());
+  for (const id of used) {
+    if (local.has(id) && !cloud.has(id)) {
+      const body = new FormData();
+      body.append('metadata', new Blob([JSON.stringify({ name: PRE + id, parents: ['appDataFolder'] })], { type: 'application/json' }));
+      body.append('file', new Blob([(await readFiles([id]))[id]], { type: 'text/plain' }), PRE + id);
+      await drive(t, 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', { method: 'POST', body });
+    } else if (!local.has(id) && cloud.has(id)) {
+      const r = await drive(t, `https://www.googleapis.com/drive/v3/files/${cloud.get(id)}?alt=media`);
+      const u = await r.text();
+      if (isImageUrl(u)) await putFile(u, id);
+    }
+  }
+  // kuva, johon mikään ei ole viitannut kuukauteen, poistetaan Drivesta (laite, jolla se vielä on, lähettää sen uudelleen)
+  for (const [id, did] of cloud) if (!used.has(id) && fileAge(id) > 30 * 864e5) await drive(t, `https://www.googleapis.com/drive/v3/files/${did}`, { method: 'DELETE' });
+}
+
 // ---------------------------------------------- synkka
 
 let note: (t: string) => void = () => {};
@@ -161,6 +196,7 @@ export function syncNow(interactive = false): Promise<void> {
         // tällä laitteella muokattiin synkan aikana: uusi kierros heti perään, mitään ei korvata nyt
         again = true;
       } else if (changedFor(mine, snap) || !same(mine.stamps, snap.stamps) || !same(mine.gone, snap.gone)) applySync(snap);
+      await syncFiles(t, usedFiles(snap.data));
       await set('pollo.sync.base', Object.fromEntries(snap.data.pages.map((p) => [p.id, p.updated])));
       syncState.set({ on: true, last: Date.now() });
       if (conflicts) note(`${conflicts === 1 ? 'Sivu oli' : `${conflicts} sivua oli`} muuttunut kahdella laitteella. Uudempi jäi voimaan, vanhempi on sivun versiohistoriassa.`);
