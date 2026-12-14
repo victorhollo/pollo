@@ -67,8 +67,10 @@ export interface Card {
   quote?: string;
   /** Tehtäväkortti: laskuvihkon tehtävä, josta kortti tehtiin. */
   taskId?: string;
-  /** sana = sanapari (kaksi suuntaa), kivi = vastausharjoituksen kompastuskivi */
-  kind?: 'sana' | 'kivi';
+  /** sana = sanapari (kaksi suuntaa), kivi = vastausharjoituksen kompastuskivi, aukko = täydennettävä lause */
+  kind?: 'sana' | 'kivi' | 'aukko';
+  /** Kuva kortin kysymyspuolella (tiedoston tunniste, ks. files.ts). */
+  img?: string;
   /** Sanakortin toinen suunta (vastaus → kysymys), ajastetaan erikseen. */
   rev?: Srs;
   /** Sanakortin esimerkkilause. */
@@ -434,11 +436,12 @@ export function purgePage(id: string) {
 }
 
 /** Kuvat, joihin jokin sivu tai versio viittaa. */
-export const usedFiles = (d: Data = data) => new Set(filesIn(JSON.stringify([d.pages.map((p) => p.body), d.versions.map((v) => v.body)])));
+export const usedFiles = (d: Data = data) =>
+  new Set([...filesIn(JSON.stringify([d.pages.map((p) => p.body), d.versions.map((v) => v.body)])), ...d.cards.flatMap((c) => (c.img ? [c.img] : []))]);
 
 /* ---------- kortit ---------- */
 
-export function addCards(list: (Pick<Card, 'pageId' | 'front' | 'back'> & Partial<Pick<Card, 'quote' | 'kind' | 'example'>>)[]) {
+export function addCards(list: (Pick<Card, 'pageId' | 'front' | 'back'> & Partial<Pick<Card, 'quote' | 'kind' | 'example' | 'img'>>)[]) {
   const now = Date.now();
   const key = (c: { pageId: string; front: string }) => `${c.pageId}|${c.front.trim().toLowerCase()}`;
   const have = new Set(data.cards.map(key));

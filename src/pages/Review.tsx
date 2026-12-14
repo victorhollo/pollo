@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { CardImg } from '../components/CardImg';
 import { MathText } from '../components/MathText';
 import { explainCard, hasKey, sameTaskNewNumbers, type TaskVariant } from '../lib/ai';
 import { getData, liveCards, logReview, updatePage, useData, type Card } from '../lib/db';
@@ -169,10 +170,13 @@ export function Review({ query }: { query: URLSearchParams }) {
         {srs?.state === 0 && !cram && <span className="pill hot" style={{ marginBottom: 20 }}>Uusi</span>}
         {card.kind === 'sana' && <span className="pill" style={{ marginBottom: 20 }}>{rev ? 'Käännä takaisin' : 'Sana'}</span>}
         {card.kind === 'kivi' && <span className="pill" style={{ marginBottom: 20 }}>Kompastuskivi</span>}
+        {card.kind === 'aukko' && <span className="pill" style={{ marginBottom: 20 }}>Täydennä</span>}
+        {card.img && (!rev || shown) && <CardImg id={card.img} />}
         <MathText className="q" text={front} />
         {shown ? (
           <>
             <MathText className="a" text={answer} />
+            {card.kind === 'aukko' && front.includes('___') && <div className="small muted" style={{ marginTop: 8 }}>{front.replace('___', answer.split('\n')[0])}</div>}
             {card.example && <div className="small muted" style={{ fontStyle: 'italic', marginTop: 8 }}>{card.example}</div>}
             {(() => {
               const p = d.pages.find((x) => x.id === card.pageId && !x.deleted);

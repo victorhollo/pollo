@@ -10,7 +10,7 @@ Järjestys (tärkein ensin), merkitse [x] kun commitoitu:
 - [x] 2. Vastausharjoitus: sivutyyppi 'harjoitus', ÄI lukutaito/kirjoitustaito, EN; ajastin, merkkimäärä, AI-pisteet YO-kriteereillä,
       kompastuskivet = kortit (kind 'kivi'), näkyvät ennen seuraavaa harjoitusta; lyhyet harjoitukset; pisteiden kehitys oppiaineessa
 - [x] 3. Visat: aukko- ja avoimet kysymykset (AI pisteet), harjoituskoe moduulista ~viikkoa ennen, väärät → ehdotuskortit
-- [ ] 4. Kortit: aukkokortit [[sana]], sanakortit (kaksi suuntaa erikseen ajastettuna, esimerkkilause AI), kuvakortit
-- [ ] 5. Testit (Playwright scratchpad), build, NOTES/muisti, raportti käyttäjälle
+- [x] 4. Kortit: aukkokortit [[sana]], sanakortit (kaksi suuntaa erikseen ajastettuna, esimerkkilause AI), kuvakortit
+- [x] 5. Testit (Playwright scratchpad), build, NOTES/muisti, raportti käyttäjälle
 
 Testaus: playwright-core /home/v/ratsu/node_modules, dev 4378, Mathbook 8813. AI mockataan reitillä **/chat/completions.

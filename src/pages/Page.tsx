@@ -4,7 +4,7 @@ import { toast } from '../App';
 import { hasKey } from '../lib/ai';
 import {
   addCards, addPage, addQuizResult, deleteCard, moduleOfPage, movePage, restorePage, subjectOf, trashPage, updateCard, updatePage, useData,
-  type Page,
+  type Card, type Page,
 } from '../lib/db';
 import { cancelJob, clearJob, linkedNote, running, startJob, useJob, type JobKind } from '../lib/jobs';
 import { go, href } from '../lib/router';
@@ -18,6 +18,8 @@ import { Vihko } from '../components/Vihko';
 import { isVihko } from '../lib/vihko';
 import { Harjoitus } from '../components/Harjoitus';
 import { QuizRun } from '../components/QuizRun';
+import { CardImg, pastedImage, saveImage } from '../components/CardImg';
+import { clozeCards, exampleSentences, hasGap, isLangCode } from '../lib/cards';
 
 const Editor = lazy(() => import('../components/Editor'));
 
@@ -202,32 +204,75 @@ function Notes({ m }: { m: Page }) {
 function Cards({ m }: { m: Page }) {
   const d = useData()!;
   const cards = d.cards.filter((c) => c.pageId === m.id).sort((a, b) => a.created - b.created);
+  const lang = isLangCode(subjectOf(d, moduleOfPage(d, m.id))?.code);
   const [front, setFront] = useState('');
   const [back, setBack] = useState('');
+  const [img, setImg] = useState<string | null>(null);
+  const [sana, setSana] = useState(lang);
   const [bulk, setBulk] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [ef, setEf] = useState('');
   const [eb, setEb] = useState('');
+  const [ex, setEx] = useState('');
+  const [eimg, setEimg] = useState<string | null>(null);
+  const [exBusy, setExBusy] = useState(false);
   const job = useJob(m.id, 'cards');
   const ai = hasKey();
+  const gap = hasGap(front);
+  const noEx = cards.filter((c) => c.kind === 'sana' && !c.example);
 
   const add = () => {
-    if (!front.trim() || !back.trim()) return;
-    const n = addCards([{ pageId: m.id, front, back }]);
+    if (!front.trim() || (!back.trim() && !gap)) return;
+    const extra = img ? { img } : {};
+    const n = gap
+      ? addCards(clozeCards(front).map((c) => ({ ...c, ...extra, pageId: m.id, kind: 'aukko' as const, back: back.trim() ? `${c.back}\n\n${back.trim()}` : c.back })))
+      : addCards([{ pageId: m.id, front, back, ...extra, ...(sana ? { kind: 'sana' as const } : {}) }]);
     if (!n) toast('Sama kortti on jo olemassa.');
+    else if (gap && n > 1) toast(`${n} korttia lisätty, yksi jokaisesta aukosta.`);
     setFront('');
     setBack('');
+    setImg(null);
     document.getElementById('nf')?.focus();
   };
   const importBulk = () => {
     const rows = (bulk ?? '')
       .split('\n')
-      .map((l) => l.split(/\t| [-–—=:;] |;/))
-      .filter((p) => p.length >= 2)
-      .map((p) => ({ pageId: m.id, front: p[0], back: p.slice(1).join(' – ') }));
+      .flatMap((l): Parameters<typeof addCards>[0] => {
+        if (hasGap(l)) return clozeCards(l).map((c) => ({ ...c, pageId: m.id, kind: 'aukko' as const }));
+        const p = l.split(/\t| [-–—=:;] |;/);
+        return p.length >= 2 ? [{ pageId: m.id, front: p[0], back: p.slice(1).join(' – '), ...(sana ? { kind: 'sana' as const } : {}) }] : [];
+      });
     const n = addCards(rows);
-    toast(n ? `${n} korttia lisätty.` : 'Kortteja ei löytynyt. Kirjoita joka riville "kysymys - vastaus".');
+    toast(n ? `${n} korttia lisätty.` : 'Kortteja ei löytynyt. Kirjoita joka riville "kysymys - vastaus" tai lause, jossa [[aukko]].');
     if (n) setBulk(null);
+  };
+  const examples = async (list: Card[]) => {
+    setExBusy(true);
+    try {
+      for (let i = 0; i < list.length; i += 25) {
+        const part = list.slice(i, i + 25);
+        const got = await exampleSentences(part);
+        part.forEach((c, k) => got[k] && updateCard(c.id, { example: got[k] }));
+      }
+      toast('Esimerkkilauseet lisätty.');
+    } catch (e) {
+      toast(`Tekoäly ei vastannut: ${(e as Error).message}`);
+    } finally {
+      setExBusy(false);
+    }
+  };
+  const pickImg = (set: (id: string | null) => void) => {
+    const i = document.createElement('input');
+    i.type = 'file';
+    i.accept = 'image/png,image/jpeg,image/webp,image/gif';
+    i.onchange = async () => set(await saveImage(i.files?.[0]));
+    i.click();
+  };
+  const paste = (set: (id: string | null) => void) => async (e: React.ClipboardEvent) => {
+    const f = pastedImage(e);
+    if (!f) return;
+    e.preventDefault();
+    set(await saveImage(f));
   };
   const counts = { new: 0, due: 0, learn: 0, know: 0 };
   cards.forEach((c) => counts[cardStatus(c)]++);
@@ -258,13 +303,21 @@ function Cards({ m }: { m: Page }) {
         </div>
       </div>
       {!ai && !cards.length && <NoKey />}
+      {ai && noEx.length > 0 && (
+        <div className="card inset spread">
+          <span className="small">{plural(noEx.length, 'sanakortti', 'sanakorttia')} ilman esimerkkilausetta.</span>
+          <button className="btn" disabled={exBusy} onClick={() => void examples(noEx)}>
+            {exBusy ? 'Tehdään lauseita…' : 'Tee esimerkkilauseet tekoälyllä'}
+          </button>
+        </div>
+      )}
       {bulk !== null && (
         <div className="card stack">
           <h3>Tuo kortit listana</h3>
           <p className="small muted" style={{ margin: 0 }}>
-            Joka riville yksi kortti: kysymys ja vastaus viivalla, puolipisteellä tai sarkaimella erotettuna. Quizletin vienti käy suoraan.
+            Joka riville yksi kortti: kysymys ja vastaus viivalla, puolipisteellä tai sarkaimella erotettuna. Quizletin vienti käy suoraan. Rivi, jossa on [[hakasulkeissa]] sana, tekee täydennettävän kortin.
           </p>
-          <textarea aria-label="Monta korttia kerralla" value={bulk} onChange={(e) => setBulk(e.target.value)} placeholder={'mitokondrio - solun energiantuottaja\nfotosynteesi; valon energia sokeriksi'} />
+          <textarea aria-label="Monta korttia kerralla" value={bulk} onChange={(e) => setBulk(e.target.value)} placeholder={'mitokondrio - solun energiantuottaja\nfotosynteesi; valon energia sokeriksi\nSuomi itsenäistyi vuonna [[1917]].'} />
           <div className="row">
             <button className="btn main" onClick={importBulk}>
               Lisää kortit
@@ -276,20 +329,72 @@ function Cards({ m }: { m: Page }) {
         </div>
       )}
       <div className="cards-tbl">
-        <div className="ct">
-          <input id="nf" aria-label="Kysymys" type="text" value={front} placeholder="Kysymys" onChange={(e) => setFront(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && document.getElementById('nb')?.focus()} />
-          <input id="nb" aria-label="Vastaus" type="text" value={back} placeholder="Vastaus" onChange={(e) => setBack(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
-          <button className="btn main" disabled={!front.trim() || !back.trim()} onClick={add}>
+        <div className="ct add">
+          <div className="stack" style={{ gap: 6 }}>
+            <input id="nf" aria-label="Kysymys" type="text" value={front} placeholder={sana ? 'Sana' : 'Kysymys, tai lause jossa [[aukko]]'} onChange={(e) => setFront(e.target.value)} onPaste={paste(setImg)} onKeyDown={(e) => e.key === 'Enter' && (gap ? add() : document.getElementById('nb')?.focus())} />
+            {img && (
+              <span className="row" style={{ gap: 8 }}>
+                <CardImg id={img} className="card-img thumb" />
+                <button className="btn ghost" onClick={() => setImg(null)}>Poista kuva</button>
+              </span>
+            )}
+          </div>
+          <input id="nb" aria-label="Vastaus" type="text" value={back} placeholder={gap ? 'Lisätieto (vapaaehtoinen)' : sana ? 'Käännös' : 'Vastaus'} onChange={(e) => setBack(e.target.value)} onPaste={paste(setImg)} onKeyDown={(e) => e.key === 'Enter' && add()} />
+          <button className="btn main" disabled={!front.trim() || (!back.trim() && !gap)} onClick={add}>
             Lisää
           </button>
+          <div className="row small muted ct-opts">
+            <button className="btn ghost" onClick={() => pickImg(setImg)}>{img ? 'Vaihda kuva' : 'Lisää kuva'}</button>
+            {gap ? (
+              <span>{plural(clozeCards(front).length, 'täydennettävä kortti', 'täydennettävää korttia')}</span>
+            ) : (
+              <label className="row" style={{ gap: 6 }}>
+                <input type="checkbox" checked={sana} onChange={(e) => setSana(e.target.checked)} /> Sanakortti, kerrataan molempiin suuntiin
+              </label>
+            )}
+          </div>
         </div>
         {[...cards].reverse().map((c) =>
           editing === c.id ? (
             <div key={c.id} className="ct">
-              <textarea aria-label="Kysymys" value={ef} onChange={(e) => setEf(e.target.value)} />
-              <textarea aria-label="Vastaus" value={eb} onChange={(e) => setEb(e.target.value)} />
               <div className="stack" style={{ gap: 6 }}>
-                <button className="btn main" onClick={() => (updateCard(c.id, { front: ef.trim(), back: eb.trim() }), setEditing(null))}>
+                <textarea aria-label="Kysymys" value={ef} onChange={(e) => setEf(e.target.value)} onPaste={paste(setEimg)} />
+                {eimg ? (
+                  <span className="row" style={{ gap: 8 }}>
+                    <CardImg id={eimg} className="card-img thumb" />
+                    <button className="btn ghost" onClick={() => setEimg(null)}>Poista kuva</button>
+                  </span>
+                ) : (
+                  <span><button className="btn ghost" onClick={() => pickImg(setEimg)}>Lisää kuva</button></span>
+                )}
+              </div>
+              <div className="stack" style={{ gap: 6 }}>
+                <textarea aria-label="Vastaus" value={eb} onChange={(e) => setEb(e.target.value)} />
+                {c.kind === 'sana' && (
+                  <>
+                    <input type="text" aria-label="Esimerkkilause" value={ex} placeholder="Esimerkkilause" onChange={(e) => setEx(e.target.value)} />
+                    {ai && (
+                      <span>
+                        <button className="btn ghost" disabled={exBusy} onClick={async () => {
+                          setExBusy(true);
+                          try {
+                            const [s] = await exampleSentences([{ front: ef, back: eb }]);
+                            if (s) setEx(s);
+                          } catch (e) {
+                            toast(`Tekoäly ei vastannut: ${(e as Error).message}`);
+                          } finally {
+                            setExBusy(false);
+                          }
+                        }}>
+                          {exBusy ? 'Tehdään…' : 'Esimerkkilause tekoälyllä'}
+                        </button>
+                      </span>
+                    )}
+                  </>
+                )}
+              </div>
+              <div className="stack" style={{ gap: 6 }}>
+                <button className="btn main" onClick={() => (updateCard(c.id, { front: ef.trim(), back: eb.trim(), img: eimg ?? undefined, ...(c.kind === 'sana' ? { example: ex.trim() || undefined } : {}) }), setEditing(null))}>
                   Tallenna
                 </button>
                 <button className="btn ghost" onClick={() => (deleteCard(c.id), setEditing(null))}>
@@ -301,10 +406,16 @@ function Cards({ m }: { m: Page }) {
             <div key={c.id} className="ct">
               <div className="f">
                 <i className={`dot ${cardStatus(c) === 'new' ? '' : cardStatus(c)}`} />
+                {c.kind === 'sana' && <span className="pill tiny">Sana</span>}
+                {c.kind === 'aukko' && <span className="pill tiny">Täydennä</span>}
                 <MathText text={c.front} />
+                {c.img && <CardImg id={c.img} className="card-img thumb" />}
               </div>
-              <MathText className="b" text={c.back} />
-              <button className="btn ghost" onClick={() => (setEditing(c.id), setEf(c.front), setEb(c.back))}>
+              <div className="b">
+                <MathText text={c.back} />
+                {c.example && <div className="small muted" style={{ fontStyle: 'italic', marginTop: 4 }}>{c.example}</div>}
+              </div>
+              <button className="btn ghost" onClick={() => (setEditing(c.id), setEf(c.front), setEb(c.back), setEx(c.example ?? ''), setEimg(c.img ?? null))}>
                 Muokkaa
               </button>
             </div>
