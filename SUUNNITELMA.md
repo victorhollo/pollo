@@ -61,7 +61,6 @@ YO-näkymä kokoaa oppiaineen kaikki moduulit yhteen.
 ### 7. Kysy materiaalista
 - Keskustelu, joka vastaa vain omien muistiinpanojen ja materiaalien pohjalta ja kertoo lähteen (mikä sivu)
 
-### Myöhemmin
 
 ## Päätetty (13.12.2026)
 - Google Drive -synkka automaattisesti, käsin otettava varmuuskopio jää lisäksi
