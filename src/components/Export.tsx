@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { download, safeName, toMarkdown, type Doc } from '../lib/export';
-import { Body, sections } from '../lib/md';
+import { NoteView } from './NoteView';
 
 export function Export({ doc }: { doc: () => Doc }) {
   const [open, setOpen] = useState(false);
@@ -70,12 +70,7 @@ function PrintDoc({ doc }: { doc: Doc }) {
         <section key={page.id}>
           {!single && <h2>{page.title || 'Nimetön'}</h2>}
           {page.type === 'muistiinpano'
-            ? sections(page.body).map((s, i) => (
-                <div key={i}>
-                  {s.title && <h3>{s.title}</h3>}
-                  <Body md={s.body} />
-                </div>
-              ))
+            ? <NoteView body={page.body} />
             : page.body.trim() && <p style={{ whiteSpace: 'pre-wrap' }}>{page.body.trim()}</p>}
           {cards.length > 0 && (
             <>

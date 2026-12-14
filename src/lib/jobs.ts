@@ -1,6 +1,7 @@
 // AI jobs run here, outside the pages, so they keep going when the user moves around the app.
 import { useSyncExternalStore } from 'react';
 import { makeCards, makeNotes, makeQuiz } from './ai';
+import { mdToHtml, noteMd } from './note';
 import { addCards, addPage, getData, updatePage, type Page } from './db';
 
 export type JobKind = 'notes' | 'cards' | 'quiz';
@@ -40,7 +41,7 @@ export async function startJob(id: string, kind: JobKind, opts: { quizCount?: nu
   const m = d.pages.find((x) => x.id === id);
   if (!m) return;
   const src = m.sourceId ? d.pages.find((x) => x.id === m.sourceId) : undefined;
-  const text = m.body.trim() || src?.body || '';
+  const text = noteMd(m.body).trim() || src?.body || '';
   const ctrl = new AbortController();
   ctrls[k] = ctrl;
   put(k, { kind, done: 0, total: 1 });
@@ -50,7 +51,7 @@ export async function startJob(id: string, kind: JobKind, opts: { quizCount?: nu
       // materiaalista tehdään oma muistiinpanosivu, jonka lähde on materiaali
       const from = m.type === 'materiaali' ? m : src;
       if (!from) throw new Error('Muistiinpanot tehdään materiaalista.');
-      const notes = await makeNotes(from.title, from.body, prog, ctrl.signal);
+      const notes = mdToHtml(await makeNotes(from.title, from.body, prog, ctrl.signal));
       const have = linkedNote(from.id);
       if (have) updatePage(have.id, { body: notes }, 'tekoäly');
       else addPage({ moduleId: from.moduleId, type: 'muistiinpano', title: from.title, body: notes, sourceId: from.id });

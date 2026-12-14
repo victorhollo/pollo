@@ -1,0 +1,176 @@
+// Muistiinpanon muoto. Uudet muistiinpanot ovat editorin HTML:ää, vanhat ja tekoälyn tekemät Markdownia.
+// noteHtml() näyttää kummankin, noteMd() antaa tekoälylle ja viennille Markdownin, noteText() haulle tekstin.
+
+export const isHtml = (s: string) => s.trimStart().startsWith('<');
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const inl = (s: string) =>
+  esc(s)
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/==(.+?)==/g, '<mark data-color="keltainen">$1</mark>')
+    .replace(/(^|[^*])\*([^*\s][^*]*?)\*/g, '$1<em>$2</em>')
+    .replace(/`(.+?)`/g, '<code>$1</code>');
+
+/** Muistiinpanojen Markdown-osajoukko → HTML: otsikot, sisäkkäiset listat, taulukot, lainaukset, lihavointi. */
+export function mdToHtml(md: string): string {
+  const out: string[] = [];
+  const lines = md.replace(/\r/g, '').split('\n');
+  type L = { indent: number; tag: 'ul' | 'ol' };
+  const stack: L[] = [];
+  const closeTo = (indent: number) => {
+    while (stack.length && stack[stack.length - 1].indent > indent) out.push(`</li></${stack.pop()!.tag}>`);
+  };
+  const closeAll = () => closeTo(-1);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const li = /^(\s*)([-*•]|\d+[.)])\s+(.*)/.exec(line);
+    if (li) {
+      const indent = li[1].replace(/\t/g, '  ').length;
+      const tag = /\d/.test(li[2]) ? 'ol' : 'ul';
+      closeTo(indent);
+      const top = stack[stack.length - 1];
+      if (top && top.indent === indent) out.push('</li>');
+      else stack.push({ indent, tag }), out.push(`<${tag}>`);
+      out.push(`<li><p>${inl(li[3])}</p>`);
+      continue;
+    }
+    if (!line.trim()) continue;
+    closeAll();
+    const h = /^(#{1,6})\s+(.*)/.exec(line);
+    if (h) {
+      out.push(`<h${h[1].length <= 2 ? 2 : 3}>${inl(h[2].replace(/\*\*/g, ''))}</h${h[1].length <= 2 ? 2 : 3}>`);
+    } else if (/^\s*\|/.test(line)) {
+      const rows: string[][] = [];
+      for (; i < lines.length && /^\s*\|/.test(lines[i]); i++)
+        if (!/^\s*\|[\s:|-]+\|\s*$/.test(lines[i])) rows.push(lines[i].trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim()));
+      i--;
+      out.push('<table><tbody>' + rows.map((r, k) => '<tr>' + r.map((c) => (k ? `<td><p>${inl(c)}</p></td>` : `<th><p>${inl(c)}</p></th>`)).join('') + '</tr>').join('') + '</tbody></table>');
+    } else if (/^>\s?/.test(line)) {
+      const q: string[] = [];
+      for (; i < lines.length && /^>\s?/.test(lines[i]); i++) q.push(lines[i].replace(/^>\s?/, ''));
+      i--;
+      out.push(`<blockquote>${q.filter((x) => x.trim()).map((x) => `<p>${inl(x)}</p>`).join('')}</blockquote>`);
+    } else out.push(`<p>${inl(line.trim())}</p>`);
+  }
+  closeAll();
+  return out.join('');
+}
+
+export const noteHtml = (body: string) => (!body.trim() ? '' : isHtml(body) ? body : mdToHtml(body));
+
+const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html').body;
+
+/** HTML → Markdown (vientiin ja tekoälylle). Korostus ==näin==, Muista!-laatikko lainauksena. */
+export function htmlToMd(html: string): string {
+  const inline = (n: Node): string => {
+    if (n.nodeType === 3) return (n.textContent ?? '').replace(/\s+/g, ' ');
+    if (!(n instanceof Element)) return '';
+    const kids = [...n.childNodes].map(inline).join('');
+    switch (n.tagName) {
+      case 'STRONG': case 'B': return kids.trim() ? `**${kids}**` : kids;
+      case 'EM': case 'I': return kids.trim() ? `*${kids}*` : kids;
+      case 'MARK': return kids.trim() ? `==${kids}==` : kids;
+      case 'CODE': return '`' + kids + '`';
+      case 'BR': return '\n';
+      case 'IMG': return '';
+      case 'SPAN': return n.getAttribute('data-latex') ? `$${n.getAttribute('data-latex')}$` : kids;
+      default: return kids;
+    }
+  };
+  const block = (n: Element, pre = ''): string[] => {
+    const out: string[] = [];
+    for (const c of n.children) {
+      const t = c.tagName;
+      if (/^H[1-6]$/.test(t)) out.push('#'.repeat(Math.max(2, Math.min(3, +t[1]))) + ' ' + inline(c).trim(), '');
+      else if (t === 'P') { const s = inline(c).trim(); if (s) out.push(pre + s, ''); }
+      else if (t === 'UL' || t === 'OL') out.push(...list(c, 0), '');
+      else if (t === 'BLOCKQUOTE') out.push(...block(c).filter(Boolean).map((x) => '> ' + x), '');
+      else if (t === 'DIV' && c.getAttribute('data-type') === 'callout') out.push('> **Muista!**', ...block(c).filter(Boolean).map((x) => '> ' + x), '');
+      else if (t === 'DETAILS') {
+        const sum = c.querySelector(':scope > summary');
+        out.push(`**${inline(sum ?? c).trim()}**`, '');
+        const body = c.querySelector(':scope > div') ?? c;
+        out.push(...block(body).filter((x, i, a) => x || a[i - 1]));
+      } else if (t === 'TABLE') {
+        const rows = [...c.querySelectorAll('tr')].map((r) => [...r.children].map((x) => inline(x).trim().replace(/\|/g, '\\|')));
+        if (rows.length) {
+          out.push('| ' + rows[0].join(' | ') + ' |', '|' + rows[0].map(() => ' --- ').join('|') + '|');
+          rows.slice(1).forEach((r) => out.push('| ' + r.join(' | ') + ' |'));
+          out.push('');
+        }
+      } else if (t === 'HR') out.push('---', '');
+      else if (t === 'PRE') out.push('```', c.textContent ?? '', '```', '');
+      else if (t === 'DIV' || t === 'SECTION') out.push(...block(c, pre));
+      else if (t === 'IMG' || c.querySelector('img')) continue;
+      else { const s = inline(c).trim(); if (s) out.push(s, ''); }
+    }
+    return out;
+  };
+  const list = (ul: Element, depth: number): string[] => {
+    const out: string[] = [];
+    let k = 1;
+    for (const li of ul.children) {
+      if (li.tagName !== 'LI') continue;
+      const mark = ul.tagName === 'OL' ? `${k++}.` : '-';
+      const text = [...li.childNodes].filter((x) => !(x instanceof Element && (x.tagName === 'UL' || x.tagName === 'OL'))).map((x) => (x instanceof Element && x.tagName === 'P' ? inline(x).trim() : inline(x))).filter((x) => x.trim()).join(' ');
+      out.push('  '.repeat(depth) + mark + ' ' + text.trim());
+      for (const sub of li.children) if (sub.tagName === 'UL' || sub.tagName === 'OL') out.push(...list(sub, depth + 1));
+    }
+    return out;
+  };
+  return block(parse(html)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** Muistiinpano Markdownina tekoälylle ja vientiin. Materiaalin teksti palautuu sellaisenaan. */
+export const noteMd = (body: string) => (isHtml(body) ? htmlToMd(body) : body);
+
+const textCache = new Map<string, string>();
+/** Pelkkä teksti hakua varten. */
+export function noteText(body: string): string {
+  if (!isHtml(body)) return body;
+  let t = textCache.get(body);
+  if (t === undefined) {
+    const el = parse(body.replace(/<\/(p|h\d|li|td|th|summary)>/g, ' $&'));
+    t = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+    if (textCache.size > 500) textCache.clear();
+    textCache.set(body, t);
+  }
+  return t;
+}
+
+/* ---------- turvallinen näyttö ---------- */
+// Sivun HTML voi tulla varmuuskopiosta tai Drivesta, joten näytettäessä vain tunnetut tagit ja attribuutit jäävät.
+
+const ALLOW: Record<string, string[]> = {
+  H1: [], H2: [], H3: [], H4: [], P: [], BR: [], HR: [], UL: [], OL: ['start'], LI: [], STRONG: [], B: [], EM: [], I: [], U: [], S: [],
+  CODE: [], PRE: [], BLOCKQUOTE: [], MARK: ['data-color'], TABLE: [], THEAD: [], TBODY: [], TR: [], TH: ['colspan', 'rowspan'], TD: ['colspan', 'rowspan'],
+  DETAILS: ['open'], SUMMARY: [], DIV: ['data-type'], IMG: ['data-file', 'src', 'alt', 'width'], SPAN: ['data-latex', 'data-type'],
+};
+const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'TEMPLATE', 'svg', 'math', 'NOSCRIPT', 'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT']);
+
+export function cleanHtml(html: string): string {
+  const src = parse(html);
+  const doc = document.implementation.createHTMLDocument('');
+  const copy = (from: Node, to: Node) => {
+    for (const n of from.childNodes) {
+      if (n.nodeType === 3) to.appendChild(doc.createTextNode(n.textContent ?? ''));
+      else if (n instanceof Element) {
+        if (DROP.has(n.tagName)) continue;
+        const ok = ALLOW[n.tagName];
+        if (!ok) { copy(n, to); continue; }
+        const el = doc.createElement(n.tagName.toLowerCase());
+        for (const a of ok) {
+          const v = n.getAttribute(a);
+          if (v === null) continue;
+          if (a === 'src' && !/^data:image\/(png|jpeg|webp|gif);/.test(v)) continue;
+          el.setAttribute(a, v);
+        }
+        to.appendChild(el);
+        copy(n, el);
+      }
+    }
+  };
+  const root = doc.createElement('div');
+  copy(src, root);
+  return root.innerHTML;
+}

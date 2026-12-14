@@ -1,4 +1,5 @@
 // Vienti: sivu tai moduuli Markdowniksi (lataus) tai tulostettavaksi asiakirjaksi (PDF tulostusikkunasta).
+import { noteMd } from './note';
 import { pagesOf, subjectOf, type Card, type Data, type Page } from './db';
 
 export interface Doc {
@@ -30,7 +31,7 @@ export function toMarkdown(doc: Doc): string {
   const out = [`# ${doc.title}`, doc.sub && `*${doc.sub}*`];
   for (const { page, cards } of doc.pages) {
     if (!single) out.push(`## ${page.title || 'Nimetön'}`);
-    const body = page.body.trim().replace(/^(#{1,5}) /gm, (_, h: string) => '#'.repeat(Math.min(6, h.length + lvl - 1)) + ' ');
+    const body = noteMd(page.body).trim().replace(/^(#{1,5}) /gm, (_, h: string) => '#'.repeat(Math.min(6, h.length + lvl - 1)) + ' ');
     if (body) out.push(body);
     if (cards.length) out.push(`${'#'.repeat(lvl + 1)} Kortit`, cards.map((c) => `- **${one(c.front)}** – ${one(c.back)}`).join('\n'));
   }

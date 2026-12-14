@@ -1,6 +1,7 @@
 // Ctrl+K: pikahaku sivuista (otsikko, teksti, moduuli, oppiaine).
 import { useEffect, useState } from 'react';
 import { livePages, useData, type Page } from '../lib/db';
+import { noteText } from '../lib/note';
 import { go } from '../lib/router';
 import { ICON } from './ui';
 
@@ -19,11 +20,12 @@ export function Search({ onClose }: { onClose: () => void }) {
     ? livePages(d)
         .map((p) => {
           const head = `${mods.get(p.moduleId)?.code ?? ''} ${mods.get(p.moduleId)?.name ?? ''} ${where(p)} ${p.title}`.toLowerCase();
-          const body = p.body.toLowerCase();
+          const text = noteText(p.body);
+          const body = text.toLowerCase();
           if (!words.every((w) => head.includes(w) || body.includes(w))) return null;
           const score = words.filter((w) => head.includes(w)).length;
           const i = words.map((w) => body.indexOf(w)).find((x) => x >= 0) ?? -1;
-          const snip = i >= 0 ? p.body.slice(Math.max(0, i - 30), i + 60).replace(/\s+/g, ' ') : '';
+          const snip = i >= 0 ? text.slice(Math.max(0, i - 30), i + 60).replace(/\s+/g, ' ') : '';
           return { p, score, snip };
         })
         .filter((x) => x !== null)

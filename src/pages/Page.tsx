@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { toast } from '../App';
 import { hasKey } from '../lib/ai';
 import {
@@ -6,7 +6,6 @@ import {
   type Page, type QuizQ,
 } from '../lib/db';
 import { cancelJob, clearJob, linkedNote, running, startJob, useJob, type JobKind } from '../lib/jobs';
-import { Body, sections } from '../lib/md';
 import { go, href } from '../lib/router';
 import { cardStatus, plural } from '../lib/stats';
 import { Missing } from './Module';
@@ -14,6 +13,8 @@ import { ModulePicker } from '../components/ModulePicker';
 import { History } from '../components/History';
 import { Export } from '../components/Export';
 import { pageDoc } from '../lib/export';
+
+const Editor = lazy(() => import('../components/Editor'));
 
 const TABS: Record<string, [string, string][]> = {
   muistiinpano: [['muistiinpano', 'Muistiinpano'], ['kortit', 'Kortit'], ['visa', 'Visa']],
@@ -164,41 +165,14 @@ function NoKey() {
 /* ---------- notes ---------- */
 
 function Notes({ m }: { m: Page }) {
-  const [edit, setEdit] = useState(!m.body);
-  const [draft, setDraft] = useState(m.body);
   const job = useJob(m.id, 'notes');
   const ai = hasKey();
-  if (edit)
-    return (
-      <div className="card stack">
-        <textarea aria-label="Muistiinpanon teksti" autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} style={{ minHeight: 520, fontFamily: 'ui-monospace, monospace', fontSize: 14 }} />
-        <p className="small muted" style={{ margin: 0 }}>
-          "## " aloittaa uuden osion, "- " on viiva, **näin** lihavoi. Kunnon editori tulee seuraavalla kierroksella.
-        </p>
-        <div className="row">
-          <button className="btn main" onClick={() => (updatePage(m.id, { body: draft }), setEdit(false))}>
-            Tallenna
-          </button>
-          {m.body && (
-            <button className="btn ghost" onClick={() => setEdit(false)}>
-              Peruuta
-            </button>
-          )}
-        </div>
-      </div>
-    );
-  const secs = sections(m.body);
   return (
     <div className="stack">
       <JobBox id={m.id} kind="notes" label="Kirjoitetaan muistiinpanoja uudelleen" />
-      <div className="notes">
-        {secs.map((s, i) => (
-          <div key={i} className="card note">
-            {s.title && <h3>{s.title}</h3>}
-            <Body md={s.body} />
-          </div>
-        ))}
-      </div>
+      <Suspense fallback={<div className="ed-load muted">Avataan editoria…</div>}>
+        <Editor key={m.id} page={m} />
+      </Suspense>
       <div className="row">
         <a className="btn main" href={href(`sivu/${m.id}/kortit`)}>
           Kortit
@@ -206,9 +180,6 @@ function Notes({ m }: { m: Page }) {
         <a className="btn" href={href(`sivu/${m.id}/visa`)}>
           Testaa itsesi visalla
         </a>
-        <button className="btn ghost" onClick={() => (setDraft(m.body), setEdit(true))}>
-          Muokkaa
-        </button>
         {m.sourceId && (
           <button className="btn ghost" disabled={!ai || running(job)} onClick={() => confirm('Kirjoitetaanko muistiinpanot uudelleen lähteestä? Nykyiset jäävät versiohistoriaan.') && void startJob(m.id, 'notes')}>
             Tee uudelleen

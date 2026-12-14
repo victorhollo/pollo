@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from '../App';
 import { restoreVersion, useData, versionsOf, type Page } from '../lib/db';
-import { Body, sections } from '../lib/md';
+import { NoteView } from './NoteView';
 
 const WHY: Record<string, string> = { tekoäly: 'ennen tekoälyn muutosta', palautus: 'ennen palautusta', synkka: 'toiselta laitteelta' };
 const when = (t: number) => {
@@ -56,12 +56,7 @@ export function History({ page, onClose }: { page: Page; onClose: () => void }) 
               <h3>{shown.title || 'Nimetön'}</h3>
               <div className="note">
                 {page.type === 'muistiinpano' ? (
-                  sections(shown.body).map((s, i) => (
-                    <div key={i}>
-                      {s.title && <h4>{s.title}</h4>}
-                      <Body md={s.body} />
-                    </div>
-                  ))
+                  <NoteView body={shown.body} />
                 ) : (
                   <p style={{ whiteSpace: 'pre-wrap' }}>{shown.body}</p>
                 )}

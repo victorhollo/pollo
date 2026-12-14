@@ -48,6 +48,13 @@ Sivu, jolle ratkaistaan laskutehtäviä vaiheittain.
 **Lähde** (suhde):
 Muistiinpano voi viitata materiaaliin, josta se on tehty.
 
+**Muista!-laatikko**:
+Muistiinpanon korostettu kohta asialle, joka on ehdottomasti osattava kokeessa.
+_Avoid_: Huomiolaatikko, callout
+
+**Avattava osio**:
+Muistiinpanon kohta, jonka sisältö on piilossa, kunnes sen avaa; yksityiskohdille ja esimerkeille.
+
 ## Kertaus
 
 **Kortti**:

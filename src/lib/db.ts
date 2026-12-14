@@ -38,7 +38,7 @@ export interface Page {
   moduleId: string;
   type: PageType;
   title: string;
-  body: string; // muistiinpano: markdown, materiaali: tunnistettu teksti
+  body: string; // muistiinpano: editorin HTML (vanhat Markdownia), materiaali: tunnistettu teksti
   sourceId?: string; // lähde: materiaali, josta muistiinpano on tehty
   order: number;
   created: number;

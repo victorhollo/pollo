@@ -10,6 +10,16 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@tiptap/extension-bubble-menu": "^3.35.2",
+    "@tiptap/extension-details": "^3.35.2",
+    "@tiptap/extension-highlight": "^3.35.2",
+    "@tiptap/extension-image": "^3.35.2",
+    "@tiptap/extension-table": "^3.35.2",
+    "@tiptap/extensions": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
+    "@tiptap/suggestion": "^3.35.2",
     "idb-keyval": "^6.3.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",

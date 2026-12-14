@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { explainCard, hasKey } from '../lib/ai';
 import { getData, liveCards, logReview, useData, type Card } from '../lib/db';
+import { noteMd } from '../lib/note';
 import { href } from '../lib/router';
 import { fmtInterval, grade, GRADES, preview } from '../lib/srs';
 import { plural, todayQueue } from '../lib/stats';
@@ -72,7 +73,7 @@ export function Review({ query }: { query: URLSearchParams }) {
     setWhy({ id: card.id, text: '', busy: true });
     const p = d.pages.find((x) => x.id === card.pageId);
     const src = p?.sourceId ? d.pages.find((x) => x.id === p.sourceId) : undefined;
-    const text = [p?.body, src?.body].filter(Boolean).join('\n\n');
+    const text = [p && noteMd(p.body), src?.body].filter(Boolean).join('\n\n');
     const ctx = text ? snippet(text, card.front + ' ' + card.back) : '';
     try {
       const t = await explainCard(card.front, card.back, ctx, c.signal);
