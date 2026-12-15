@@ -105,6 +105,7 @@ export function App() {
         <ModulePicker
           title="Uusi sivu"
           ask="Mihin moduuliin?"
+          prefer={page === 'moduuli' ? parts[1] : page === 'sivu' ? data.pages.find((x) => x.id === parts[1])?.moduleId : query.get('moduuli') ?? undefined}
           top={
             <div className="seg" role="group" aria-label="Sivun tyyppi">
               {kindsFor('MAA').map((k) => (

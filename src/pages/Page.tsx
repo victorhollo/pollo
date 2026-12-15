@@ -404,7 +404,7 @@ function Cards({ m }: { m: Page }) {
               </div>
             </div>
           ) : (
-            <div key={c.id} className="ct">
+            <div key={c.id} className="ct view">
               <div className="f">
                 <i className={`dot ${cardStatus(c) === 'new' ? '' : cardStatus(c)}`} />
                 {c.kind === 'sana' && <span className="pill tiny">Sana</span>}

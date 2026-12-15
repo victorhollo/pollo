@@ -3,9 +3,10 @@ import { useEffect, useState } from 'react';
 import { useData, type Module } from '../lib/db';
 import { hueStyle, modHue } from './ui';
 
-export function ModulePicker({ title, onPick, onClose, top, ask }: { title: string; onPick: (mid: string) => void; onClose: () => void; top?: React.ReactNode; ask?: string }) {
+export function ModulePicker({ title, onPick, onClose, top, ask, prefer }: { title: string; onPick: (mid: string) => void; onClose: () => void; top?: React.ReactNode; ask?: string; /** moduuli, jossa ollaan nyt: listan ensimmäiseksi */ prefer?: string }) {
   const d = useData()!;
-  const now = d.modules.filter((m) => m.jakso && m.jakso === d.settings.current);
+  const here = d.modules.find((m) => m.id === prefer);
+  const now = [...(here ? [here] : []), ...d.modules.filter((m) => m.jakso && m.jakso === d.settings.current && m.id !== here?.id)];
   const [all, setAll] = useState(now.length === 0);
   const [q, setQ] = useState('');
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -37,6 +38,7 @@ export function ModulePicker({ title, onPick, onClose, top, ask }: { title: stri
               {!all && <kbd>{i + 1}</kbd>}
               <b>{m.code}</b>
               <span>{m.name}</span>
+              {!all && m.id === here?.id && <small className="here">tämä</small>}
             </button>
           ))}
           {all && list.length === 0 && <div className="muted small">Ei moduulia. Lisää moduuleja jakson aloituksessa.</div>}

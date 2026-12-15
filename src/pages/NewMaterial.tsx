@@ -113,7 +113,7 @@ export function NewMaterial({ moduleId }: { moduleId?: string }) {
       <h1>
         Uusi materiaali. <span className="g">Kirjan luku, moniste tai omat muistiinpanot.</span>
       </h1>
-      <div className="hero gap24" style={{ gridTemplateColumns: '1fr 360px', alignItems: 'start' }}>
+      <div className="hero nm gap24">
         <div className="card stack">
           <div className="seg">
             {(

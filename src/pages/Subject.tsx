@@ -23,7 +23,7 @@ export function SubjectPage({ id }: { id: string }) {
       </div>
       <div className="pages">
         {mods.map((m) => (
-          <a key={m.id} className="pagerow" href={href(`moduuli/${m.id}`)}>
+          <a key={m.id} className="pagerow subrow" href={href(`moduuli/${m.id}`)}>
             <b className="mcode">{m.code}</b>
             <span className="ptitle ell">{m.name}</span>
             <span className="date">{m.jakso ? jaksoLabel(d, m.jakso) : 'ei jaksoa'} · {plural(pagesOf(d, m.id).length, 'sivu', 'sivua')}</span>

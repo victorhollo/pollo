@@ -8,5 +8,5 @@ Tehdään itsenäisesti, huolella, ei raportteja välissä. Ei pushia eikä julk
 - [x] 4. Laskuvihko esiin: "+ Laskuvihko" moduulisivulle ja N-ikkunaan; vite preview -välitys /mathbook/app → 8813
 - [x] 5. Muistiinpanon teko helpoksi: suoraan kirjoittamaan, otsikko ensimmäisestä rivistä, ei "Nimetön"-sivuja
 - [x] 6. Rakenne yksinkertaisemmaksi: ylävalikko (Roskakori Asetuksiin), sivutyyppien luonti selkeäksi
-- [ ] 7. Kaikki sivut läpi 1000x650 + puhelin (vis.cjs), korjaa rumat; "yllätys"
-- [ ] 8. Testit uusille, kaikki vanhat testit, npm run build (päivittää 4377), commit, muisti
+- [x] 7. Kaikki sivut läpi 1000x650 + puhelin (vis.cjs), korjaa rumat; "yllätys"
+- [x] 8. Testit uusille, kaikki vanhat testit, npm run build (päivittää 4377), commit, muisti
