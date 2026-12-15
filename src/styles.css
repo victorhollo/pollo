@@ -1074,3 +1074,38 @@ div.crumb a.crumb-f { gap: 6px; }
 }
 .ed-count { max-width: 760px; margin: -28px auto 0; padding: 0 40px 20px; font-variant-numeric: tabular-nums; }
 @media (max-width: 640px) { .ed-count { padding: 0 20px 16px; } }
+/* koealue */
+.ka-start { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; width: 100%; margin: 0 0 20px; padding: 14px 20px; border: 1.5px dashed var(--card3); border-radius: var(--r2); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.ka-start:hover { background: var(--card); border-color: var(--line); }
+.ka { margin: 0 0 20px; padding: 20px 24px; }
+.ka-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ka-head h2 { margin: 0; font-size: 18px; }
+.ka-n { font-variant-numeric: tabular-nums; }
+.ka-clear { margin-left: auto; }
+.ka-bar { height: 6px; margin: 10px 0 6px; border-radius: 99px; background: var(--card2); overflow: hidden; }
+.ka-bar i { display: block; height: 100%; border-radius: inherit; background: var(--good); transition: width .25s ease; }
+.ka-list { list-style: none; margin: 0; padding: 0; }
+.ka-row { display: flex; align-items: flex-start; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--card2); }
+.ka-row > input[type='checkbox'] { flex: none; width: 18px; height: 18px; margin: 11px 0 0; accent-color: var(--good); }
+.ka-row textarea { flex: 1; min-width: 0; min-height: 40px; padding: 9px 8px; border: 1px solid transparent; border-radius: 10px; background: transparent; font: inherit; line-height: 1.45; color: var(--text); resize: none; overflow: hidden; }
+.ka-row textarea:hover { background: var(--card2); }
+.ka-row textarea:focus { background: var(--card); border-color: var(--text); }
+.ka-row.done textarea:not(:focus) { color: var(--muted); text-decoration: line-through; text-decoration-color: rgb(65 89 106 / .5); }
+.ka-page { flex: none; max-width: 38%; margin-top: 11px; color: var(--good); font-weight: 600; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ka-page:hover { text-decoration: underline; }
+.ka-del { flex: none; width: 40px; height: 40px; border: 0; border-radius: 99px; background: transparent; color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; opacity: .55; }
+.ka-row:hover .ka-del, .ka-del:focus-visible { opacity: 1; }
+.ka-del:hover { background: var(--card2); color: var(--text); }
+.ka-add { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; }
+.ka-add textarea { flex: 1; min-width: 0; min-height: 44px; padding: 11px 14px; border-radius: 14px; resize: none; overflow: hidden; line-height: 1.4; }
+.ka-add .btn { flex: none; min-height: 44px; }
+.ka-tip { margin: 8px 0 0; }
+.ka-mini { color: var(--muted); text-decoration: none; }
+.ka-mini:hover { color: var(--text); text-decoration: underline; }
+@media (max-width: 640px) {
+  .ka { padding: 16px; }
+  .ka-row { flex-wrap: wrap; }
+  .ka-row textarea { flex-basis: calc(100% - 78px); }
+  .ka-page { order: 3; max-width: 100%; margin: -4px 0 6px 36px; }
+  .ka-del { opacity: 1; }
+}

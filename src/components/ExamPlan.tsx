@@ -101,6 +101,11 @@ export function ExamPlan({ d }: { d: Data }) {
             <b>{u.m.code}</b> <span>{u.m.name}</span>
           </a>
           <span className={'exam' + (u.days <= 3 ? ' soon' : '')}>Koe {when(u.days)}</span>
+          {!!u.m.koealue?.length && (
+            <a className="ka-mini small" href={href(`moduuli/${u.m.id}`)}>
+              Koealue: {u.m.koealue.filter((k) => k.done).length} / {u.m.koealue.length} kerrattu
+            </a>
+          )}
         </div>
         <Meter v={r.value} label={`Muistat koepäivänä arviolta ${Math.round(r.recall * 100)} %, kortteja ${Math.round(r.coverage * 100)} % sivuista`} />
         <div className="pacts">

@@ -8,12 +8,13 @@ import { Ring, hueStyle, ICON, pct, shortDate } from '../components/ui';
 import { addFolder, addPage, cardsOfModule, deleteFolder, getData, restoreFolder, foldersOf, movePage, natCmp, renameFolder, type Folder, type Page, examDateOf, examNear, jaksoKey, jaksoLabel, KESTOT, kestoLabel, kestoOf, ownExam, pagesOf, reorderPages, setKesto, type Kesto, subjectOf, updateModule, useData, type Data } from '../lib/db';
 import { DatePick, longDay } from '../components/DatePick';
 import { go, href } from '../lib/router';
-import { cardCounts, examLabel, memory, plural } from '../lib/stats';
+import { cardCounts, daysTo, examLabel, memory, plural } from '../lib/stats';
 import { TYPE_LABEL, pageTitle } from '../lib/title';
 import { Meter } from '../components/ExamPlan';
 import { kindFor, newHarjoitus } from '../lib/harjoitus';
 import { readiness, upcoming } from '../lib/exam';
 import { noteText } from '../lib/note';
+import { Koealue } from '../components/Koealue';
 
 export function Missing() {
   return (
@@ -196,6 +197,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
           </div>
         );
       })()}
+      {(m.koealue?.length || (daysTo(exam) ?? -1) >= 0) && <Koealue m={m} pages={pages} />}
       {edit && (
         <div className="card stack" style={{ marginBottom: 20 }}>
           <div className="grid g2">

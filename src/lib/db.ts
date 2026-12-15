@@ -30,7 +30,15 @@ export interface Module {
   jatkuu?: boolean;
   /** viimeisin harjoituskoe: kysymykset sivuineen, ettei tekoälyn työ katoa */
   practice?: { at: number; qs: (QuizQ & { pageId: string })[] };
+  /** opettajan ilmoittama koealue kohtina; done = milloin rastittu kerratuksi */
+  koealue?: KoeKohta[];
   created: number;
+}
+
+export interface KoeKohta {
+  id: string;
+  text: string;
+  done?: number;
 }
 
 export type PageType = 'muistiinpano' | 'materiaali' | 'ajatuskartta' | 'laskuvihko' | 'harjoitus';

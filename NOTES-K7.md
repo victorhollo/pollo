@@ -23,7 +23,7 @@ Ei tumma tila (99 kovakoodattua väriä, Mathbook-upotus jäisi vaaleaksi: liian
 - [x] 12 Sanamäärä, merkit ilman välilyöntejä ja lukuaika muistiinpanossa (myös maalatusta)
 
 ## D. Moduuli
-- [ ] 13 Koealue: opettajan ilmoittamat kohdat rastilistana (liitä monta riviä kerralla), näkyy koeviikolla
+- [x] 13 Koealue: opettajan ilmoittamat kohdat rastilistana (liitä monta riviä kerralla), näkyy koeviikolla; kohta voi osua sivun nimeen (linkki)
 - [ ] 14 Arvosanat: moduulin arvosana (4–10 tai S), aineen ja kaikkien aineiden keskiarvo
 
 ## E. Suunnittelu
