@@ -2,10 +2,11 @@
 import { useEffect, useRef } from 'react';
 import { ExamPlan } from '../components/ExamPlan';
 import { Ring, ICON, memClass, pct } from '../components/ui';
-import { cardsOfModule, examDateOf, inJakso, jaksoEnd, jaksoKey, kestoLabel, nextJakso, pagesOf, parseJakso, useData, type Data, type Module } from '../lib/db';
+import { cardsOfModule, examDateOf, inJakso, jaksoEnd, jaksoKey, kestoLabel, nextJakso, pagesOf, parseJakso, subjectOf, useData, type Data, type Module } from '../lib/db';
 import { go, href } from '../lib/router';
 import { daysTo, memory, plural, todayQueue } from '../lib/stats';
-import { newNote } from './Module';
+import { create, kindsFor, NEW_KINDS } from './Module';
+import { Drop } from '../components/Drop';
 import { pageTitle } from '../lib/title';
 import { yoDays } from '../lib/yo';
 
@@ -165,6 +166,7 @@ export function Home() {
               const ex = examDateOf(d, m);
               const n = daysTo(ex);
               const last = pagesOf(d, m.id).sort((a, b) => b.updated - a.updated)[0];
+              const code = subjectOf(d, m)?.code;
               return (
                 <li key={m.id} className="mrow">
                   <span className="no">{String(i + 1).padStart(2, '0')}</span>
@@ -184,9 +186,19 @@ export function Home() {
                     <span className="last">Ei vielä sivuja</span>
                   )}
                   {mem.get(m.id) != null ? <Ring v={mem.get(m.id)!} /> : <span aria-hidden="true" />}
-                  <button className="add-c" onClick={() => newNote(m.id)} aria-label={`Uusi muistiinpano ${m.code}`} title="Uusi muistiinpano">
-                    <i>+</i>
-                  </button>
+                  <Drop btnClass="add-c" caret={false} label={<i>+</i>} title="Uusi sivu" ariaLabel={`Uusi sivu: ${m.code}`} menuClass="kinds">
+                    {(close) =>
+                      kindsFor(code).map((k) => (
+                        <button key={k} role="menuitem" className="mi kind" onClick={() => (close(), create(k, m.id, code))}>
+                          <span className="ki" aria-hidden="true">{NEW_KINDS[k].icon}</span>
+                          <span>
+                            <b>{NEW_KINDS[k].label}</b>
+                            <span className="small muted">{NEW_KINDS[k].hint}</span>
+                          </span>
+                        </button>
+                      ))
+                    }
+                  </Drop>
                 </li>
               );
             })}

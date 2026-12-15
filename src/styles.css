@@ -209,6 +209,11 @@ code { background: var(--card2); padding: 0px 4px; border-radius: 6px; font-size
 .ed-drop .mi:focus-visible { outline-offset: -2px; }
 .ed-drop .mi:disabled { opacity: .45; cursor: default; background: transparent; }
 .ed-drop .mi[aria-checked="true"]::after { content: ''; position: absolute; right: 12px; top: 50%; width: 14px; height: 14px; margin-top: -7px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='m3 7.5 2.5 2.5L11 4.5' fill='none' stroke='%23FF7733' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat; }
+.ed-drop .mi.kind { flex-direction: row; justify-content: flex-start; align-items: center; gap: 12px; padding-right: 14px; }
+.ed-drop .mi.kind > span:last-child { display: flex; flex-direction: column; gap: 1px; }
+.ed-drop .mi.kind .ki { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; background: var(--card2); font-size: 16px; }
+.ed-drop.kinds { min-width: 260px; }
+.add-c.open i { background: var(--text); color: #fff; }
 .ed-drop .mh { padding: 8px 12px 2px; font-weight: 700; }
 .ed-styles .st-h2 b { font-size: 19px; }
 .ed-styles .st-h3 b { font-size: 16px; }
