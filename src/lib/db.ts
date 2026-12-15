@@ -55,6 +55,7 @@ export interface Page {
   title: string;
   body: string; // muistiinpano: editorin HTML (vanhat Markdownia), materiaali: tunnistettu teksti
   sourceId?: string; // lähde: materiaali, josta muistiinpano on tehty
+  folderId?: string; // kansio moduulin sisällä (ei kansiota = suoraan moduulissa)
   order: number;
   created: number;
   updated: number;
@@ -107,6 +108,15 @@ export interface Version {
   why: 'muokkaus' | 'tekoäly' | 'palautus' | 'synkka' | 'poisto';
 }
 
+/** Moduulin sisäinen kansio, esim. "Tehtävät". Kansion sivut ovat nimen mukaan numerojärjestyksessä (3.2 ennen 3.10). */
+export interface Folder {
+  id: string;
+  moduleId: string;
+  name: string;
+  order: number;
+  created: number;
+}
+
 export interface Jakso {
   key: string; // "2026-2"
   examDays: Record<number, string>; // palkki → yyyy-mm-dd
@@ -125,17 +135,18 @@ export interface Data {
   cards: Card[];
   log: LogEntry[];
   quizzes: QuizResult[];
+  folders: Folder[];
   jaksot: Jakso[];
   versions: Version[];
   settings: Settings;
 }
 
-export const LISTS = ['subjects', 'modules', 'pages', 'cards', 'log', 'quizzes', 'jaksot', 'versions'] as const;
+export const LISTS = ['subjects', 'modules', 'pages', 'cards', 'log', 'quizzes', 'folders', 'jaksot', 'versions'] as const;
 export type Key = (typeof LISTS)[number] | 'settings';
 export const KEYS: Key[] = [...LISTS, 'settings'];
 const VERSION = 2;
 
-const empty = (): Data => ({ subjects: [], modules: [], pages: [], cards: [], log: [], quizzes: [], jaksot: [], versions: [], settings: {} });
+const empty = (): Data => ({ subjects: [], modules: [], pages: [], cards: [], log: [], quizzes: [], folders: [], jaksot: [], versions: [], settings: {} });
 let data: Data = empty();
 let ready = false;
 const subs = new Set<() => void>();
@@ -410,10 +421,11 @@ export function lopsFor(code: string) {
 
 /* ---------- sivut ---------- */
 
-export function addPage(p: Pick<Page, 'moduleId' | 'type' | 'title'> & Partial<Pick<Page, 'body' | 'sourceId'>>): Page {
+export function addPage(p: Pick<Page, 'moduleId' | 'type' | 'title'> & Partial<Pick<Page, 'body' | 'sourceId' | 'folderId' | 'created' | 'updated'>>): Page {
   const now = Date.now();
   const order = Math.max(0, ...data.pages.filter((x) => x.moduleId === p.moduleId).map((x) => x.order + 1));
-  const x: Page = { body: '', ...p, id: uid(), order, created: now, updated: now };
+  if (!p.folderId) delete p.folderId;
+  const x: Page = { body: '', created: now, updated: now, ...p, id: uid(), order };
   data.pages = [...data.pages, x];
   save('pages');
   return x;
@@ -461,10 +473,48 @@ export function restoreVersion(v: Version) {
   updatePage(v.pageId, { title: v.title, body: v.body }, 'palautus');
 }
 
-/** Siirtää sivun toiseen moduuliin kortteineen, loppuun. */
-export function movePage(id: string, moduleId: string) {
-  const order = Math.max(0, ...data.pages.filter((x) => x.moduleId === moduleId).map((x) => x.order + 1));
-  updatePage(id, { moduleId, order });
+/** Siirtää sivun toiseen moduuliin kortteineen (loppuun) tai saman moduulin kansioon. Ei muuta muokkausaikaa. */
+export function movePage(id: string, moduleId: string, folderId?: string) {
+  const p = data.pages.find((x) => x.id === id);
+  if (!p) return;
+  const order = p.moduleId === moduleId ? p.order : Math.max(0, ...data.pages.filter((x) => x.moduleId === moduleId).map((x) => x.order + 1));
+  data.pages = data.pages.map((x) => {
+    if (x.id !== id) return x;
+    const { folderId: _old, ...rest } = x;
+    return folderId ? { ...rest, moduleId, order, folderId } : { ...rest, moduleId, order };
+  });
+  save('pages');
+}
+
+/* ---------- kansiot ---------- */
+
+/** Luonnollinen järjestys: numerot lukuina (3.2 ennen 3.10), isot ja pienet kirjaimet samanarvoisia. */
+export const natCmp = new Intl.Collator('fi', { numeric: true, sensitivity: 'base' }).compare;
+export const foldersOf = (d: Data, moduleId: string) => d.folders.filter((f) => f.moduleId === moduleId).sort((a, b) => a.order - b.order || natCmp(a.name, b.name));
+/** Kansio, jossa sivu on (jos kansio on olemassa). */
+export const folderOf = (d: Data, p?: Page) => (p?.folderId ? d.folders.find((f) => f.id === p.folderId) : undefined);
+
+export function addFolder(moduleId: string, name: string): Folder {
+  const order = Math.max(0, ...data.folders.filter((f) => f.moduleId === moduleId).map((f) => f.order + 1));
+  const f: Folder = { id: uid(), moduleId, name: name.trim() || 'Kansio', order, created: Date.now() };
+  data.folders = [...data.folders, f];
+  save('folders');
+  return f;
+}
+export function renameFolder(id: string, name: string) {
+  if (!name.trim()) return;
+  data.folders = data.folders.map((f) => (f.id === id ? { ...f, name: name.trim() } : f));
+  save('folders');
+}
+/** Kansion poisto: sivut jäävät moduuliin (mitään ei katoa). */
+export function deleteFolder(id: string) {
+  data.folders = data.folders.filter((f) => f.id !== id);
+  data.pages = data.pages.map((p) => {
+    if (p.folderId !== id) return p;
+    const { folderId: _f, ...rest } = p;
+    return rest;
+  });
+  save('folders', 'pages');
 }
 
 /** Uusi järjestys moduulin sivuille (ei muuta muokkausaikaa). */

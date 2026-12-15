@@ -37,6 +37,7 @@ export function Drop({
   const btn = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const byKey = useRef(false);
+  const at = useRef(0);
   const close = (back = false) => {
     setOpen(false);
     setPos(null);
@@ -47,6 +48,7 @@ export function Drop({
     if (!open || !btn.current || !menu.current) return;
     const b = btn.current.getBoundingClientRect();
     const m = menu.current.getBoundingClientRect();
+    at.current = b.top;
     // vasen reuna napin kohdalle; oikeassa laidassa oikea reuna. Alle, jos mahtuu tai tilaa on siellä enemmän; muuten ylös. Liian pitkä valikko vierii.
     const roomB = innerHeight - 8 - (b.bottom + 6);
     const roomA = b.top - 6 - 8;
@@ -67,11 +69,15 @@ export function Drop({
       !btn.current?.contains(e.target as Node) &&
       !menu.current?.contains(e.target as Node) &&
       close();
+    // suljetaan vain, jos nappi oikeasti liikkui (vieritystapahtuma voi tulla myöhässä avaamisen jälkeen)
     const scroll = (e: Event) =>
-      !menu.current?.contains(e.target as Node) && close();
+      !menu.current?.contains(e.target as Node) &&
+      Math.abs((btn.current?.getBoundingClientRect().top ?? 0) - at.current) > 2 &&
+      close();
     addEventListener("pointerdown", out, true);
     addEventListener("scroll", scroll, true);
-    addEventListener("resize", scroll);
+    const resize = () => close();
+    addEventListener("resize", resize);
     // Esc sulkee myös, kun kohdistus on jäänyt tekstiin (valikko avattu hiirellä)
     const esc = (e: KeyboardEvent) =>
       e.key === "Escape" &&
@@ -81,7 +87,7 @@ export function Drop({
     return () => (
       removeEventListener("pointerdown", out, true),
       removeEventListener("scroll", scroll, true),
-      removeEventListener("resize", scroll),
+      removeEventListener("resize", resize),
       removeEventListener("keydown", esc, true)
     );
   }, [open]);

@@ -1,6 +1,7 @@
 // "Mihin?" – moduulin valinta: tämän jakson moduulit numeronäppäimillä, muut haulla.
 import { useEffect, useState } from 'react';
-import { inJakso, useData, type Module } from '../lib/db';
+import { foldersOf, inJakso, useData, type Module } from '../lib/db';
+import { FolderIco } from '../pages/Module';
 import { hueStyle, modHue } from './ui';
 
 export function ModulePicker({ title, onPick, onClose, top, ask, prefer }: { title: string; onPick: (mid: string) => void; onClose: () => void; top?: React.ReactNode; ask?: string; /** moduuli, jossa ollaan nyt: listan ensimmäiseksi */ prefer?: string }) {
@@ -48,6 +49,39 @@ export function ModulePicker({ title, onPick, onClose, top, ask, prefer }: { tit
             Muu moduuli…
           </button>
         )}
+      </div>
+    </div>
+  );
+}
+
+/** Kansion valinta siirrettäessä: "suoraan moduuliin" tai jokin moduulin kansioista. Numeronäppäimet toimivat. */
+export function FolderPicker({ moduleId, current, onPick, onClose }: { moduleId: string; current?: string; onPick: (fid?: string) => void; onClose: () => void }) {
+  const d = useData()!;
+  const m = d.modules.find((x) => x.id === moduleId);
+  const opts = [{ id: '', name: `Suoraan moduuliin ${m?.code ?? ''}`.trim() }, ...foldersOf(d, moduleId)];
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return onClose();
+      const n = Number(e.key);
+      if (n >= 1 && n <= Math.min(9, opts.length)) (e.preventDefault(), onPick(opts[n - 1].id || undefined));
+    };
+    addEventListener('keydown', k);
+    return () => removeEventListener('keydown', k);
+  });
+  return (
+    <div className="modal" onClick={onClose}>
+      <div className="dlg" role="dialog" aria-modal="true" aria-label="Mihin kansioon?" onClick={(e) => e.stopPropagation()}>
+        <h2 style={{ margin: 0 }}>Mihin kansioon?</h2>
+        <div className="pick fpick">
+          {opts.map((f, i) => (
+            <button key={f.id} autoFocus={i === 0} onClick={() => onPick(f.id || undefined)}>
+              {i < 9 && <kbd>{i + 1}</kbd>}
+              {f.id ? <FolderIco /> : null}
+              <b>{f.name}</b>
+              {current === f.id && <small className="here">nyt</small>}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

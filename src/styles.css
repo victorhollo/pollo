@@ -490,7 +490,9 @@ a.pagelink.gone { background: var(--card2); color: var(--muted); text-decoration
 .title-in { width: 100%; border: 0; background: none; outline: none; font-size: var(--xl); font-weight: 700; letter-spacing: -0.025em; padding: 8px 0 4px; margin-top: 8px; }
 .title-in:focus-visible { outline: none; }
 .title-in::placeholder { color: var(--text); opacity: 0.55; }
-div.crumb { display: flex; gap: 8px; }
+div.crumb { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+div.crumb a { white-space: nowrap; }
+@media (max-width: 640px) { div.crumb.has-f .crumb-n { display: none; } }
 div.crumb a { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
 div.crumb a:hover { color: var(--text); }
 
@@ -617,6 +619,32 @@ a.pagerow:hover { box-shadow: 0 0 0 1px var(--line); }
   .jrow .ptitle { flex: 1; }
   .jsel { order: 3; flex-basis: 100%; margin-left: 0; gap: 8px 12px; flex-wrap: wrap; }
 }
+/* kansiot moduulin sisällä */
+.fold-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; min-height: 44px; }
+.fold-tools .eyebrow { margin: 0; }
+.fold-tools .row { margin-left: auto; gap: 4px; flex-wrap: wrap; }
+.fold-tools .btn.ghost { gap: 6px; font-size: var(--s); }
+.fold-tools .btn .caret { margin-left: 2px; }
+.fold-name { min-height: 44px; padding: 8px 14px; border-radius: 12px; border: 1.5px solid var(--text); background: var(--card); font: inherit; font-weight: 700; color: var(--text); width: min(260px, 100%); }
+@media (max-width: 640px) { .fold-tools .fold-name { width: 0; flex: 1; min-width: 120px; } .fold-tools .row:has(.fold-name) { flex-wrap: nowrap; flex: 1; } }
+.fold { background: var(--card2); border-radius: 18px; padding: 4px 6px 6px; margin: 0 0 10px; transition: box-shadow .15s; }
+.fold.target { box-shadow: inset 0 0 0 1.5px var(--line); }
+.fold.over { box-shadow: inset 0 0 0 2px var(--text); }
+.fold-h { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.fold-h .fold-name { flex: 1; margin: 2px 0; }
+.fold-t { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 10px; border: 0; border-radius: 12px; background: none; font: inherit; color: var(--text); cursor: pointer; text-align: left; }
+.fold-t:hover { background: rgba(0,50,73,.05); }
+.fold-t .chev { flex: none; color: var(--muted); transition: transform .15s ease; }
+.fold-t[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.fold-t .fico, .fold-tools .fico { flex: none; }
+.fold-t b { font-size: var(--m); }
+.fold-t .n { flex: none; min-width: 24px; padding: 1px 8px; border-radius: 99px; background: var(--card); color: var(--muted); font-size: 12px; font-weight: 700; text-align: center; }
+.fold-b { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 99px; background: none; color: var(--text); font: inherit; font-size: 20px; line-height: 1; cursor: pointer; }
+.fold-b:hover, .fold-b.open { background: var(--card); }
+.fold .pages { gap: 4px; padding: 2px 0 0; }
+.fold .pagerow { padding: 10px 14px; }
+.fold-empty { margin: 0; padding: 4px 12px 10px 44px; }
+.fold-out { margin: 0 0 10px; padding: 14px 16px; border: 1.5px dashed var(--line); border-radius: 16px; color: var(--muted); font-size: var(--s); text-align: center; }
 .pagerow a { text-decoration: none; }
 .drag { color: #00324955; cursor: grab; letter-spacing: -2px; }
 .ptitle { font-weight: 700; }
@@ -931,3 +959,7 @@ a.cite:hover { background: var(--accent); }
 .mf-bar .tb { min-width: 36px; min-height: 36px; padding: 0 7px; font-weight: 600; font-size: 14px; }
 @media (pointer: coarse) { .mf-bar .tb { min-width: 40px; min-height: 40px; } }
 .ed-doc .ProseMirror-selectednode.tiptap-mathematics-render.editing { background: none; }
+div.crumb a.crumb-f { gap: 6px; }
+.crumb-f .fico { flex: none; }
+.pick .fico { flex: none; color: var(--muted); }
+.fpick b { width: auto; flex: 1; }

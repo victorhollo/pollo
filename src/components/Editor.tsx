@@ -707,7 +707,8 @@ export default function Editor({ page }: { page: Page }) {
     extensions,
     content: noteHtml(page.body),
     editable: !page.deleted,
-    autofocus: !page.body.trim() && !page.deleted ? 'start' : false,
+    // uusi sivu kansioon: kohdistus ensin otsikkoon (sivu avattiin ?nimi=1)
+    autofocus: !page.body.trim() && !page.deleted && !(!page.title && /[?&]nimi=1/.test(location.hash)) ? 'start' : false,
     shouldRerenderOnTransaction: true,
     editorProps: {
       attributes: { class: 'ed-doc', 'aria-label': 'Muistiinpano', role: 'textbox', 'aria-multiline': 'true' },

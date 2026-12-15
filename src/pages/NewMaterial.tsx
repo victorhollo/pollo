@@ -9,7 +9,7 @@ import { go, href } from '../lib/router';
 
 type Src = 'text' | 'pdf' | 'photo';
 
-export function NewMaterial({ moduleId }: { moduleId?: string }) {
+export function NewMaterial({ moduleId, folderId }: { moduleId?: string; folderId?: string }) {
   const d = useData()!;
   const now = d.modules.filter((m) => inJakso(m, d.settings.current));
   const rest = d.modules.filter((m) => !now.includes(m)).sort((a, b) => (b.jakso ?? '').localeCompare(a.jakso ?? '') || a.code.localeCompare(b.code, 'fi'));
@@ -94,7 +94,7 @@ export function NewMaterial({ moduleId }: { moduleId?: string }) {
 
   const save = (thenAi: boolean) => {
     if (!mod) return setErr('Valitse moduuli.');
-    const m = addPage({ moduleId: mod, type: 'materiaali', title: title.trim(), body: text.trim() });
+    const m = addPage({ moduleId: mod, folderId: mod === moduleId ? folderId : undefined, type: 'materiaali', title: title.trim(), body: text.trim() });
     if (thenAi) {
       void startJob(m.id, 'notes');
       void startJob(m.id, 'cards');

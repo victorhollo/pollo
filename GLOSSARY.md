@@ -50,6 +50,10 @@ YO-kokeeseen valmistautuessa jokainen jo käyty moduuli kerrataan kerran viikkos
 **Sivu**:
 Moduulin yksittäinen sisältö: muistiinpano, materiaali, ajatuskartta tai laskuvihko.
 
+**Kansio**:
+Moduulin sisäinen ryhmä sivuille (esim. MAA9:n "Tehtävät"). Kansion sivun nimeksi riittää tehtävänumero, koska moduuli ja kansio kertovat loput. Kansion poistaminen ei poista sen sivuja.
+_Avoid_: Alamoduuli, kategoria
+
 ## Sivutyypit
 
 **Muistiinpano**:

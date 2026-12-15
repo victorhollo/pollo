@@ -13,9 +13,11 @@ export function Search({ onClose }: { onClose: () => void }) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const mods = new Map(d.modules.map((m) => [m.id, m]));
   const subj = new Map(d.subjects.map((s) => [s.id, s]));
+  const folders = new Map(d.folders.map((f) => [f.id, f]));
   const where = (p: Page) => {
     const m = mods.get(p.moduleId);
-    return `${m ? subj.get(m.subjectId)?.name ?? '' : ''} › ${m?.code ?? ''}`;
+    const f = p.folderId ? folders.get(p.folderId) : undefined;
+    return `${m ? subj.get(m.subjectId)?.name ?? '' : ''} › ${m?.code ?? ''}${f ? ` › ${f.name}` : ''}`;
   };
   const hits = words.length
     ? livePages(d)

@@ -3,21 +3,23 @@ import { MathText } from '../components/MathText';
 import { toast } from '../App';
 import { hasKey } from '../lib/ai';
 import {
-  addCards, addPage, addQuizResult, deleteCard, moduleOfPage, movePage, restorePage, subjectOf, trashPage, updateCard, updatePage, useData,
+  addCards, addPage, addQuizResult, deleteCard, folderOf, foldersOf, moduleOfPage, movePage, restorePage, subjectOf, trashPage, updateCard, updatePage, useData,
   type Card, type Page,
 } from '../lib/db';
 import { cancelJob, clearJob, linkedMap, linkedNote, running, startJob, useJob, type JobKind } from '../lib/jobs';
 import { go, href, useRoute } from '../lib/router';
 import { findKohta } from '../lib/kysy';
 import { cardStatus, plural } from '../lib/stats';
-import { Missing } from './Module';
-import { ModulePicker } from '../components/ModulePicker';
+import { create, FolderIco, Missing, type NewKind } from './Module';
+import { nextName } from '../lib/mbImport';
+import { FolderPicker, ModulePicker } from '../components/ModulePicker';
 import { History } from '../components/History';
 import { Export } from '../components/Export';
 import { pageDoc } from '../lib/export';
 import { Vihko } from '../components/Vihko';
 import { isVihko } from '../lib/vihko';
 import { Harjoitus } from '../components/Harjoitus';
+import { newHarjoitus, readH } from '../lib/harjoitus';
 import { QuizRun } from '../components/QuizRun';
 import { CardImg, pastedImage, saveImage } from '../components/CardImg';
 import { autoTitle, pageTitle } from '../lib/title';
@@ -70,9 +72,13 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
   const d = useData()!;
   const p = d.pages.find((x) => x.id === id);
   const [moving, setMoving] = useState(false);
+  const [toMod, setToMod] = useState<string | null>(null);
   const [hist, setHist] = useState(false);
+  const { query } = useRoute();
   useKohta(p?.id);
   if (!p) return <Missing />;
+  const fold = folderOf(d, p);
+  const next = fold ? nextName(pageTitle(p)) : '';
   const nv = d.versions.filter((v) => v.pageId === id).length;
   const mod = moduleOfPage(d, id);
   const subj = subjectOf(d, mod);
@@ -82,10 +88,26 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
   const src = p.sourceId ? d.pages.find((x) => x.id === p.sourceId) : undefined;
   return (
     <>
-      <div className="crumb">
+      <div className={'crumb' + (fold ? ' has-f' : '')}>
         <a href={href(subj ? `oppiaine/${subj.id}` : '')}>{subj?.name ?? 'Etusivu'}</a>
         <span>›</span>
-        <a href={href(`moduuli/${p.moduleId}`)}>{mod ? `${mod.code} ${mod.name}`.trim() : 'Moduuli'}</a>
+        <a href={href(`moduuli/${p.moduleId}`)}>{mod ? (
+            <>
+              {mod.code}
+              {mod.name && <span className="crumb-n">&nbsp;{mod.name}</span>}
+            </>
+          ) : (
+            'Moduuli'
+          )}
+        </a>
+        {fold && (
+          <>
+            <span>›</span>
+            <a className="crumb-f" href={href(`moduuli/${p.moduleId}?kansio=${fold.id}`)}>
+              <FolderIco /> {fold.name}
+            </a>
+          </>
+        )}
       </div>
       {p.deleted && (
         <div className="err spread gap24">
@@ -99,10 +121,11 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
         aria-label="Sivun otsikko"
         key={p.id + p.title}
         defaultValue={p.title}
+        autoFocus={query.get('nimi') === '1' && !p.title}
         placeholder={autoTitle(p)}
         title="Otsikko tulee itsestään ensimmäisestä rivistä. Voit kirjoittaa oman."
         onBlur={(e) => e.target.value.trim() !== p.title && updatePage(id, { title: e.target.value.trim() })}
-        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+        onKeyDown={(e) => e.key === 'Enter' && ((e.target as HTMLInputElement).blur(), document.querySelector<HTMLElement>('.ProseMirror')?.focus())}
       />
       {src && (
         <p className="small muted" style={{ margin: '0 0 8px' }}>
@@ -120,6 +143,15 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
           ))}
         </nav>
         <div className="acts">
+          {fold && (
+            <button
+              className="btn ghost next"
+              title={`Uusi ${p.type === 'laskuvihko' ? 'laskuvihko' : 'sivu'} kansioon ${fold.name}${next ? ` nimellä ${next}` : ''}`}
+              onClick={() => newNext(p, next)}
+            >
+              + {next || 'Uusi'}
+            </button>
+          )}
           <button className="btn ghost" onClick={() => setHist(true)}>Historia{nv ? ` ${nv}` : ''}</button>
           <button className="btn ghost" onClick={() => setMoving(true)}>Siirrä…</button>
           <Export doc={() => pageDoc(d, p)} />
@@ -141,12 +173,26 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
       {moving && (
         <ModulePicker
           title="Siirrä sivu kortteineen"
+          prefer={p.moduleId}
           onPick={(mid) => {
-            movePage(id, mid);
             setMoving(false);
+            if (foldersOf(d, mid).length) return setToMod(mid);
+            movePage(id, mid);
             toast('Siirretty.');
           }}
           onClose={() => setMoving(false)}
+        />
+      )}
+      {toMod && (
+        <FolderPicker
+          moduleId={toMod}
+          current={toMod === p.moduleId ? fold?.id ?? '' : undefined}
+          onPick={(fid) => {
+            setToMod(null);
+            movePage(id, toMod, fid);
+            toast('Siirretty.');
+          }}
+          onClose={() => setToMod(null)}
         />
       )}
       {t === 'kortit' ? <Cards m={p} /> : t === 'visa' ? <Quiz m={p} /> : t === 'teksti' ? <Source m={p} /> : t === 'tehtavat' ? <Vihko key={'vihko-' + p.id} page={p} /> : t === 'harjoitus' ? <Harjoitus key={'hj-' + p.id} page={p} /> : t === 'kartta' ? (
@@ -616,3 +662,11 @@ function Source({ m }: { m: Page }) {
   );
 }
 
+
+/** Seuraava sivu samaan kansioon: sama tyyppi, nimi seuraavalla numerolla (3.14 → 3.15). */
+function newNext(p: Page, next: string) {
+  if (!next || p.type === 'materiaali') return create(p.type as NewKind, p.moduleId, undefined, p.folderId);
+  const h = p.type === 'harjoitus' ? readH(p.body) : null;
+  const body = h ? JSON.stringify(newHarjoitus(h.kind)) : '';
+  go(`sivu/${addPage({ moduleId: p.moduleId, folderId: p.folderId, type: p.type, title: next, body }).id}`);
+}
