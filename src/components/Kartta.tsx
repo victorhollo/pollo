@@ -376,7 +376,11 @@ export default function Kartta({ page }: { page: Page }) {
       <div className="kcanvas">
         {init ? (
           <Excalidraw
-            excalidrawAPI={(x) => (api.current = x)}
+            excalidrawAPI={(x) => {
+              // avattaessa koko kartta näkyviin (ei suurenneta, eikä loitonneta lukukelvottomaksi)
+              if (!api.current && x) setTimeout(() => x.getSceneElements().length && x.scrollToContent(undefined, { fitToViewport: true, viewportZoomFactor: 0.9, maxZoom: 1, minZoom: 0.5, animate: false }), 60);
+              api.current = x;
+            }}
             initialData={{
               elements: init.elements,
               files: init.files as Any,

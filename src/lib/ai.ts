@@ -463,3 +463,38 @@ Jokainen steps-rivi on pelkkää LaTeXia ilman $-merkkejä, yksi välivaihe per 
   if (typeof r.q !== 'string' || !r.q.trim() || !steps.length) throw new AiError('Tekoäly ei tehnyt tehtävää. Yritä uudelleen.');
   return { q: r.q.trim(), steps, ans: String(r.ans ?? '').trim() };
 }
+
+export interface MapNode { title: string; children?: MapNode[] }
+
+/** Ajatuskartan jäsennys tekstistä: keskussolmu, 3–7 päähaaraa, enintään kolme tasoa, lyhyet tekstit. */
+export async function makeMap(title: string, text: string, signal?: AbortSignal): Promise<MapNode> {
+  const size = PROVIDERS[loadAi().provider].chunk;
+  const src = text.length > size ? text.slice(0, size) : text;
+  const j = parseJson<MapNode>(
+    await ask({
+      signal,
+      json: true,
+      maxTokens: 4000,
+      system: `Teet opiskelijalle ajatuskartan oppikirjan tekstistä tai muistiinpanoista.
+${LANG} ${ONLY}
+
+Hyvä ajatuskartta:
+- keskellä on aiheen nimi (1–5 sanaa)
+- siitä lähtee 3–7 päähaaraa: aiheen tärkeimmät osa-alueet
+- päähaaroilla on 2–5 alahaaraa ja niillä tarvittaessa vielä 1–4 alahaaraa (enintään kolme tasoa keskuksen alla)
+- jokainen teksti on lyhyt: avainsana tai 2–6 sanan ilmaus, ei kokonaisia virkkeitä
+- samaa asiaa ei toisteta eri haaroissa
+Vastaa vain JSON-muodossa: {"title":"aihe","children":[{"title":"päähaara","children":[{"title":"alahaara"}]}]}`,
+      user: `Aihe: ${title}\n\n${src}`,
+    }),
+  );
+  const clean = (n: MapNode, depth: number): MapNode | null => {
+    const t = typeof n?.title === 'string' ? n.title.replace(/\s+/g, ' ').trim() : '';
+    if (!t) return null;
+    const kids = depth < 3 && Array.isArray(n.children) ? n.children.map((c) => clean(c, depth + 1)).filter((c): c is MapNode => !!c) : [];
+    return kids.length ? { title: t, children: kids } : { title: t };
+  };
+  const root = clean(j, 0);
+  if (!root?.children?.length) throw new AiError('Ajatuskarttaa ei saatu tehtyä. Yritä uudelleen.');
+  return root;
+}

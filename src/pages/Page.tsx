@@ -6,7 +6,7 @@ import {
   addCards, addPage, addQuizResult, deleteCard, moduleOfPage, movePage, restorePage, subjectOf, trashPage, updateCard, updatePage, useData,
   type Card, type Page,
 } from '../lib/db';
-import { cancelJob, clearJob, linkedNote, running, startJob, useJob, type JobKind } from '../lib/jobs';
+import { cancelJob, clearJob, linkedMap, linkedNote, running, startJob, useJob, type JobKind } from '../lib/jobs';
 import { go, href } from '../lib/router';
 import { cardStatus, plural } from '../lib/stats';
 import { Missing } from './Module';
@@ -20,6 +20,7 @@ import { Harjoitus } from '../components/Harjoitus';
 import { QuizRun } from '../components/QuizRun';
 import { CardImg, pastedImage, saveImage } from '../components/CardImg';
 import { autoTitle, pageTitle } from '../lib/title';
+import { noteMd } from '../lib/note';
 import { clozeCards, exampleSentences, hasGap, isLangCode } from '../lib/cards';
 
 const Editor = lazy(() => import('../components/Editor'));
@@ -72,7 +73,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
       />
       {src && (
         <p className="small muted" style={{ margin: '0 0 8px' }}>
-          Tehty materiaalista <a href={href(`sivu/${src.id}`)}>{pageTitle(src)}</a>
+          Tehty {src.type === 'materiaali' ? 'materiaalista' : 'sivusta'} <a href={href(`sivu/${src.id}`)}>{pageTitle(src)}</a>
           {src.deleted ? ' (roskakorissa – palauta avaamalla)' : ''}
         </p>
       )}
@@ -170,6 +171,25 @@ function JobBox({ id, kind, label, children }: { id: string; kind: JobKind; labe
   return <>{children}</>;
 }
 
+/** Ajatuskartta sivusta: avaa valmiin tai tekee uuden tekoälyllä. */
+function MapButton({ m }: { m: Page }) {
+  const job = useJob(m.id, 'map');
+  useData();
+  const map = linkedMap(m.id);
+  if (map)
+    return (
+      <a className="btn" href={href(`sivu/${map.id}`)}>
+        Avaa ajatuskartta
+      </a>
+    );
+  const empty = !(m.type === 'materiaali' ? m.body : noteMd(m.body)).trim();
+  return (
+    <button className="btn" disabled={!hasKey() || running(job) || empty} title={empty ? 'Sivulla ei ole vielä tekstiä.' : hasKey() ? 'Tekoäly tekee sivusta ajatuskartan.' : 'Tähän tarvitaan tekoälyavain.'} onClick={() => void startJob(m.id, 'map')}>
+      Tee ajatuskartta
+    </button>
+  );
+}
+
 function NoKey() {
   return (
     <p className="small muted">
@@ -186,6 +206,7 @@ function Notes({ m }: { m: Page }) {
   return (
     <div className="stack">
       <JobBox id={m.id} kind="notes" label="Kirjoitetaan muistiinpanoja uudelleen" />
+      <JobBox id={m.id} kind="map" label="Tehdään ajatuskarttaa" />
       <Suspense fallback={<div className="ed-load muted">Avataan editoria…</div>}>
         <Editor key={m.id} page={m} />
       </Suspense>
@@ -196,6 +217,7 @@ function Notes({ m }: { m: Page }) {
         <a className="btn" href={href(`sivu/${m.id}/visa`)}>
           Testaa itsesi visalla
         </a>
+        <MapButton m={m} />
         {m.sourceId && (
           <button className="btn ghost" disabled={!ai || running(job)} onClick={() => confirm('Kirjoitetaanko muistiinpanot uudelleen lähteestä? Nykyiset jäävät versiohistoriaan.') && void startJob(m.id, 'notes')}>
             Tee uudelleen
@@ -521,9 +543,11 @@ function Source({ m }: { m: Page }) {
                 Avaa muistiinpano
               </a>
             )}
+            <MapButton m={m} />
           </div>
         </div>
       </JobBox>
+      <JobBox id={m.id} kind="map" label="Tehdään ajatuskarttaa" />
       {!ai && !note && <NoKey />}
       <div className="card stack">
         <label className="field">
