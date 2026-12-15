@@ -28,5 +28,5 @@ Ei pushia eikä julkaisua ilman lupaa (kysytään lopuksi). Joka kohdan jälkeen
 - [x] D4 Sarakkeet vierekkäin; viimeistelty ulkoasu (näyttää valmiilta muistiinpanolta)
 
 ## E. Lopuksi
-- [ ] E1 Kaikki sivut läpi 1000x650 + puhelin, kaikki testit, build (4377), muisti
+- [x] E1 Kaikki sivut läpi 1000x650 + puhelin, kaikki testit, build (4377), muisti
 - [ ] E2 Kysy käyttäjältä lupa julkaisuun (Pöllö + Mathbookin upotustila) ja Drive-synkan kokeilu oikealla tilillä

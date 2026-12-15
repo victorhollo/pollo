@@ -67,14 +67,14 @@ export function Settings() {
                 <br />
                 2. Paina <b>Create API Key</b>, kopioi avain ja liitä se alle.
                 <br />
-                Vain varalle: mallit ovat heikompia kuin Geminissä, ilmainen raja on pieni, ja jos käytät samaa avainta Ratsussa, raja on yhteinen.
+                Vain varalle: mallit ovat heikompia kuin Geminissä, ilmainen raja on pieni, ja jos käytät samaa avainta muissa sovelluksissa, raja on yhteinen.
               </>
             ) : s.provider === 'gemini' ? (
               <>
                 1. Avaa <a href={p.keyUrl} target="_blank" rel="noreferrer">aistudio.google.com/apikey</a> ja kirjaudu Google-tilillä.
                 <br />
                 2. Paina <b>Create API key</b> ja valitse <b>Create project</b>, niin Pöllö saa oman projektin. Silloin ilmainen käyttöraja ei ole
-                yhteinen Ratsun kanssa.
+                yhteinen muiden sovellustesi kanssa.
                 <br />
                 3. Kopioi avain ja liitä se alle.
                 <br />
