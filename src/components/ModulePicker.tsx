@@ -1,12 +1,12 @@
 // "Mihin?" – moduulin valinta: tämän jakson moduulit numeronäppäimillä, muut haulla.
 import { useEffect, useState } from 'react';
-import { useData, type Module } from '../lib/db';
+import { inJakso, useData, type Module } from '../lib/db';
 import { hueStyle, modHue } from './ui';
 
 export function ModulePicker({ title, onPick, onClose, top, ask, prefer }: { title: string; onPick: (mid: string) => void; onClose: () => void; top?: React.ReactNode; ask?: string; /** moduuli, jossa ollaan nyt: listan ensimmäiseksi */ prefer?: string }) {
   const d = useData()!;
   const here = d.modules.find((m) => m.id === prefer);
-  const now = [...(here ? [here] : []), ...d.modules.filter((m) => m.jakso && m.jakso === d.settings.current && m.id !== here?.id)];
+  const now = [...(here ? [here] : []), ...d.modules.filter((m) => inJakso(m, d.settings.current) && m.id !== here?.id)];
   const [all, setAll] = useState(now.length === 0);
   const [q, setQ] = useState('');
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);

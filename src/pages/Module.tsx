@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Export } from '../components/Export';
 import { moduleDoc } from '../lib/export';
 import { Ring, hueStyle, ICON, pct, shortDate } from '../components/ui';
-import { addPage, cardsOfModule, examDateOf, HALF_LABEL, jaksoKey, jaksoLabel, jaksoNear, pagesOf, reorderPages, setHalf, subjectOf, updateModule, useData, type Data } from '../lib/db';
+import { addPage, cardsOfModule, examDateOf, examNear, jaksoKey, jaksoLabel, KESTOT, kestoLabel, kestoOf, ownExam, pagesOf, reorderPages, setKesto, type Kesto, subjectOf, updateModule, useData, type Data } from '../lib/db';
 import { DatePick, longDay } from '../components/DatePick';
 import { go, href } from '../lib/router';
 import { cardCounts, examLabel, memory, plural } from '../lib/stats';
@@ -112,7 +112,7 @@ export function ModulePage({ id }: { id: string }) {
             {s?.name}
             {m.jakso ? ` · ${jaksoLabel(d, m.jakso)}` : ''}
             {m.palkki ? ` · palkki ${m.palkki}` : ''}
-            {m.half ? ` · ${HALF_LABEL[m.half]}` : ''}
+            {kestoLabel(m) ? ` · ${kestoLabel(m)}` : ''}
           </div>
           <h1 className="h1">
             {m.code} <span className="g">{m.name}</span>
@@ -175,18 +175,21 @@ export function ModulePage({ id }: { id: string }) {
             </label>
             <label className="field">
               <span>Kesto</span>
-              <select value={m.half ?? ''} onChange={(e) => setHalf(m, (Number(e.target.value) || undefined) as 1 | 2 | undefined)}>
-                <option value="">Koko jakso</option>
-                <option value="1">{HALF_LABEL[1]} (koe jakson puolivälissä)</option>
-                <option value="2">{HALF_LABEL[2]}</option>
+              <select value={kestoOf(m)} onChange={(e) => setKesto(m, e.target.value as Kesto)}>
+                {KESTOT.map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                    {v === '1' ? ' (koe jakson puolivälissä)' : v === 'j' ? ' (koe seuraavan jakson puolivälissä)' : v === '2j' ? ' (koe seuraavan jakson lopussa)' : ''}
+                  </option>
+                ))}
               </select>
             </label>
             <div className="field">
-              <span>{m.half === 1 ? 'Koepäivä' : 'Oma koepäivä (jos eri kuin palkin)'}</span>
+              <span>{ownExam(m) ? 'Koepäivä' : 'Oma koepäivä (jos eri kuin palkin)'}</span>
               <DatePick
                 label="Moduulin koepäivä"
                 value={m.examDate}
-                near={exam ?? (m.jakso ? jaksoNear(d, m.jakso, m.half) : undefined)}
+                near={exam ?? examNear(d, m)}
                 placeholder={!m.examDate && exam ? `Palkin mukaan ${longDay(exam)}` : 'Valitse päivä'}
                 onChange={(v) => updateModule(id, { examDate: v })}
               />

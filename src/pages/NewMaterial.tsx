@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { canSee, hasKey, loadAi, PROVIDERS, readImage } from '../lib/ai';
-import { addPage, jaksoLabel, useData } from '../lib/db';
+import { addPage, inJakso, jaksoLabel, useData } from '../lib/db';
 import { imageText, pdfImages, pdfText, tidy } from '../lib/extract';
 import { shrink } from '../lib/files';
 import { OFFICE, officeText } from '../lib/office';
@@ -11,7 +11,7 @@ type Src = 'text' | 'pdf' | 'photo';
 
 export function NewMaterial({ moduleId }: { moduleId?: string }) {
   const d = useData()!;
-  const now = d.modules.filter((m) => m.jakso && m.jakso === d.settings.current);
+  const now = d.modules.filter((m) => inJakso(m, d.settings.current));
   const rest = d.modules.filter((m) => !now.includes(m)).sort((a, b) => (b.jakso ?? '').localeCompare(a.jakso ?? '') || a.code.localeCompare(b.code, 'fi'));
   const [mod, setMod] = useState(moduleId ?? now[0]?.id ?? rest[0]?.id ?? '');
   const [title, setTitle] = useState('');

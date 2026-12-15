@@ -142,7 +142,7 @@ export function DatePick({ value, onChange, near, marks = {}, placeholder = 'Val
                   type="button"
                   data-d={iso}
                   tabIndex={iso === focus ? 0 : -1}
-                  className={'dp-day' + (iso === value ? ' on' : '') + (iso === today ? ' today' : '') + (marks[iso] ? ' mark' : '') + (i % 7 >= 5 ? ' we' : '')}
+                  className={'dp-day' + (iso === value ? ' on' : '') + (iso === today ? ' dp-today' : '') + (marks[iso] ? ' mark' : '') + (i % 7 >= 5 ? ' we' : '')}
                   aria-pressed={iso === value}
                   aria-label={longDay(iso) + (iso === today ? ', tänään' : '') + (marks[iso] ? `, ${marks[iso]}` : '')}
                   title={marks[iso]}

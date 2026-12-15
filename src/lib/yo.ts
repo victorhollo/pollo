@@ -1,6 +1,6 @@
 // Ylioppilaskokeet: viralliset (alustavat) koepäivät, aineen koe, YO-päivään ajastettu kertaus ja viikkosuunnitelma.
 // Päivät: Ylioppilastutkintolautakunta, tarkistettu 15.12.2026. YTL:n mukaan ajankohdat ovat alustavia.
-import { cardsOfModule, liveCards, pagesOf, parseJakso, type Card, type Data, type Module, type Subject } from './db';
+import { cardsOfModule, jaksoEnd, liveCards, pagesOf, parseJakso, type Card, type Data, type Module, type Subject } from './db';
 import { examMorning, itemKey, parseKey, sidesOf, srsOf, TARGET } from './exam';
 import { retrievability } from './srs';
 import { daysTo, memory } from './stats';
@@ -118,7 +118,7 @@ const jIndex = (k?: string) => {
 export function yoModules(d: Data, s: Subject): Module[] {
   const now = jIndex(d.settings.current);
   return d.modules
-    .filter((m) => m.subjectId === s.id && (!m.jakso || jIndex(m.jakso) < now))
+    .filter((m) => m.subjectId === s.id && (!m.jakso || jIndex(jaksoEnd(m)) < now))
     .filter((m) => cardsOfModule(d, m.id).length || pagesOf(d, m.id).some((p) => p.body.trim()))
     .sort((a, b) => jIndex(a.jakso) - jIndex(b.jakso) || a.code.localeCompare(b.code, 'fi'));
 }

@@ -2,7 +2,7 @@
 import { useEffect, useRef } from 'react';
 import { ExamPlan } from '../components/ExamPlan';
 import { Ring, ICON, memClass, pct } from '../components/ui';
-import { cardsOfModule, examDateOf, HALF_LABEL, jaksoKey, nextJakso, pagesOf, parseJakso, useData, type Data, type Module } from '../lib/db';
+import { cardsOfModule, examDateOf, inJakso, jaksoEnd, jaksoKey, kestoLabel, nextJakso, pagesOf, parseJakso, useData, type Data, type Module } from '../lib/db';
 import { go, href } from '../lib/router';
 import { daysTo, memory, plural, todayQueue } from '../lib/stats';
 import { newNote } from './Module';
@@ -66,7 +66,7 @@ export function Home() {
   const vuosi = year - d.settings.startYear + 1;
   const now = index(d, cur);
   const mem = new Map(d.modules.map((m) => [m.id, memory(cardsOfModule(d, m.id))]));
-  const nowMods = d.modules.filter((m) => m.jakso === cur).sort((a, b) => (a.palkki ?? 9) - (b.palkki ?? 9));
+  const nowMods = d.modules.filter((m) => inJakso(m, cur)).sort((a, b) => (a.palkki ?? 9) - (b.palkki ?? 9));
   const due = todayQueue(d).length;
   const exams = nowMods
     .map((m) => ({ m, n: daysTo(examDateOf(d, m)), date: examDateOf(d, m)! }))
@@ -77,7 +77,7 @@ export function Home() {
   const over = days.length > 0 && (daysTo(days[days.length - 1]) ?? 0) < 0;
   const yo = yoDays(d)[0];
   const weakest = d.modules
-    .filter((m) => mem.get(m.id) != null && index(d, m.jakso) < now && mem.get(m.id)! < 0.75)
+    .filter((m) => mem.get(m.id) != null && index(d, jaksoEnd(m)) < now && mem.get(m.id)! < 0.75)
     .sort((a, b) => mem.get(a.id)! - mem.get(b.id)!)
     .slice(0, 3);
 
@@ -173,7 +173,7 @@ export function Home() {
                     <span>{m.name}</span>
                   </a>
                   <span className={'exam' + (n !== null && n >= 0 && n <= 3 ? ' soon' : '')}>
-                    {ex && n !== null && n >= 0 ? `Koe ${isoDay(ex)}` : ex ? 'Koe pidetty' : m.half ? HALF_LABEL[m.half] : m.palkki ? `Palkki ${m.palkki}` : ''}
+                    {ex && n !== null && n >= 0 ? `Koe ${isoDay(ex)}` : ex ? 'Koe pidetty' : kestoLabel(m) ? kestoLabel(m) : m.palkki ? `Palkki ${m.palkki}` : ''}
                   </span>
                   {last ? (
                     <a className="last" href={href(`sivu/${last.id}`)}>
@@ -230,7 +230,7 @@ function Timeline({ d, now, mem }: { d: Data; now: number; mem: Map<string, numb
   const placed = d.modules.filter((m) => index(d, m.jakso) >= 0 && index(d, m.jakso) < cols);
   const loose = d.modules.filter((m) => !placed.includes(m));
   const subjects = d.subjects.filter((s) => placed.some((m) => m.subjectId === s.id)).sort((a, b) => a.name.localeCompare(b.name, 'fi'));
-  const click = (m: Module) => go(mem.get(m.id) != null && index(d, m.jakso) < now ? `kertaa?moduuli=${m.id}` : `moduuli/${m.id}`);
+  const click = (m: Module) => go(mem.get(m.id) != null && index(d, jaksoEnd(m)) < now ? `kertaa?moduuli=${m.id}` : `moduuli/${m.id}`);
   const cls = (j: number) => (j === now ? ' now' : '') + (j % 5 === 0 ? ' ys' : '');
   return (
     <>
@@ -261,7 +261,7 @@ function Timeline({ d, now, mem }: { d: Data; now: number; mem: Map<string, numb
                       <button
                         key={m.id}
                         className={'tl-b ' + memClass(mem.get(m.id))}
-                        title={`${m.code} ${m.name}${m.half ? ` · ${HALF_LABEL[m.half]}` : ''} · muisti ${pct(mem.get(m.id) ?? null)}${index(d, m.jakso) < now && mem.get(m.id) != null ? ' · klikkaa: kertaa' : ''}`}
+                        title={`${m.code} ${m.name}${kestoLabel(m) ? ` · ${kestoLabel(m)}` : ''} · muisti ${pct(mem.get(m.id) ?? null)}${index(d, jaksoEnd(m)) < now && mem.get(m.id) != null ? ' · klikkaa: kertaa' : ''}`}
                         onClick={() => click(m)}
                       >
                         {m.code}

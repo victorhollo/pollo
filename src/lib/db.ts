@@ -26,6 +26,8 @@ export interface Module {
   examDate?: string; // yyyy-mm-dd, ohittaa palkin mukaisen koepäivän
   /** puolijakson moduuli: 1 = jakson alkupuolisko (koe jakson puolivälissä), 2 = loppupuolisko */
   half?: 1 | 2;
+  /** puolentoista jakson moduuli: jatkuu seuraavaan jaksoon, koe siellä omana päivänä */
+  jatkuu?: boolean;
   /** viimeisin harjoituskoe: kysymykset sivuineen, ettei tekoälyn työ katoa */
   practice?: { at: number; qs: (QuizQ & { pageId: string })[] };
   created: number;
@@ -273,10 +275,13 @@ export const moduleOfPage = (d: Data, pageId: string) => {
 };
 export const subjectOf = (d: Data, m?: Module) => (m ? d.subjects.find((s) => s.id === m.subjectId) : undefined);
 
-/** Koepäivä: moduulin oma tai jakson koeviikon palkin mukainen. Alkupuoliskon moduulilla on aina oma koepäivä. */
+/** Moduulilla on aina oma koepäivä (ei palkin mukaan): alkupuolisko ja seuraavaan jaksoon jatkuva. */
+export const ownExam = (m: Module) => m.half === 1 || !!m.jatkuu;
+
+/** Koepäivä: moduulin oma tai jakson koeviikon palkin mukainen. */
 export function examDateOf(d: Data, m: Module): string | undefined {
   if (m.examDate) return m.examDate;
-  if (!m.jakso || !m.palkki || m.half === 1) return undefined;
+  if (!m.jakso || !m.palkki || ownExam(m)) return undefined;
   return d.jaksot.find((j) => j.key === m.jakso)?.examDays[m.palkki];
 }
 
@@ -299,7 +304,27 @@ export function jaksoNear(d: Data, k: string, half?: 1 | 2): string {
   const m = (half === 1 ? [9, 10, 1, 3, 5] : [9, 11, 2, 4, 5])[n - 1] ?? 1;
   return `${m < 8 ? year + 1 : year}-${String(m).padStart(2, '0')}-15`;
 }
-export const HALF_LABEL = { 1: '1. puolisko', 2: '2. puolisko' } as const;
+/** Kesto: koko jakso, puolisko tai puolitoista jaksoa (alkaa jakson alussa tai puolivälissä). */
+export const KESTOT = [
+  ['', 'Koko jakso'],
+  ['1', '1. puolisko'],
+  ['2', '2. puolisko'],
+  ['j', '1,5 jaksoa'],
+  ['2j', '1,5 jaksoa, alkaa puolivälissä'],
+] as const;
+export type Kesto = (typeof KESTOT)[number][0];
+export const kestoOf = (m: Module): Kesto => (m.jatkuu ? (m.half === 2 ? '2j' : 'j') : m.half === 1 ? '1' : m.half === 2 ? '2' : '');
+/** Keston nimi, tyhjä jos koko jakso. */
+export const kestoLabel = (m: Module) => (kestoOf(m) ? KESTOT.find((k) => k[0] === kestoOf(m))![1] : '');
+/** Jakso, jossa moduuli päättyy. */
+export const jaksoEnd = (m: Module) => (m.jatkuu && m.jakso ? nextJakso(m.jakso) : m.jakso);
+/** Kuuluuko moduuli jaksoon (alkaa siinä tai jatkuu siihen edellisestä). */
+export const inJakso = (m: Module, k?: string) => !!k && (m.jakso === k || jaksoEnd(m) === k);
+/** Kuukausi, jonka moduulin koepäivän kalenteri näyttää ensin. */
+export function examNear(d: Data, m: Module): string | undefined {
+  if (!m.jakso) return undefined;
+  return m.jatkuu ? jaksoNear(d, nextJakso(m.jakso), m.half === 2 ? undefined : 1) : jaksoNear(d, m.jakso, m.half);
+}
 
 export function jaksoLabel(d: Data, k: string) {
   const { year, n } = parseJakso(k);
@@ -351,13 +376,15 @@ export function updateModule(id: string, patch: Partial<Module>) {
   save('modules');
 }
 
-/** Puolijakso päälle/pois. Alkupuoliskoon siirtyvä saa omaksi koepäiväkseen palkin päivän, ettei asetettu päivä katoa. */
-export function setHalf(m: Module, half: 1 | 2 | undefined) {
-  const keep = half === 1 && !m.examDate ? examDateOf(data, m) : undefined;
-  updateModule(m.id, { half, ...(keep ? { examDate: keep } : {}) });
+/** Keston vaihto. Omaan koepäivään siirtyvä saa palkin päivän, ettei asetettu päivä katoa. */
+export function setKesto(m: Module, k: Kesto) {
+  const half = k === '1' ? 1 : k.startsWith('2') ? 2 : undefined;
+  const jatkuu = k.endsWith('j') || undefined;
+  const keep = (half === 1 || jatkuu) && !ownExam(m) && !m.examDate ? examDateOf(data, m) : undefined;
+  updateModule(m.id, { half, jatkuu, ...(keep ? { examDate: keep } : {}) });
   // jos palkin päivä oli vain tämän moduulin, se siirtyy kokonaan moduulille (muuten se ohjautuisi loppupuoliskolle)
   const j = data.jaksot.find((x) => x.key === m.jakso);
-  if (keep && j && m.palkki && !data.modules.some((x) => x.id !== m.id && x.jakso === m.jakso && x.palkki === m.palkki && x.half !== 1)) {
+  if (keep && j && m.palkki && !data.modules.some((x) => x.id !== m.id && x.jakso === m.jakso && x.palkki === m.palkki && !ownExam(x))) {
     const examDays = { ...j.examDays };
     delete examDays[m.palkki];
     saveJakso({ ...j, examDays });

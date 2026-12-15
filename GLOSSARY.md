@@ -26,6 +26,10 @@ Lukujärjestyksen tuntiryhmä, johon moduuli kuuluu jakson ajan. Palkki ratkaise
 Moduuli, joka kestää vain puolet jaksosta (alku- tai loppupuolisko). Alkupuoliskon moduulin koe on jakson puolivälissä, joten sillä on oma koepäivä. Samassa palkissa voi olla kaksi puolijakson moduulia peräkkäin.
 _Avoid_: puolikurssi
 
+**Puolentoista jakson moduuli**:
+Moduuli, joka jatkuu seuraavaan jaksoon: se alkaa jakson alussa ja päättyy seuraavan jakson puolivälissä, tai alkaa jakson puolivälissä ja päättyy seuraavan jakson lopussa. Se kuuluu molempiin jaksoihin, ja sillä on oma koepäivä.
+_Avoid_: 1,5-kurssi
+
 **Vastausharjoitus**:
 YO-tyylinen tehtävä, johon opiskelija kirjoittaa vastauksen ja saa pisteet ja palautteen YO-kriteereillä.
 _Avoid_: essee, kirjoitelma (ovat vain yksi tehtävälaji)
