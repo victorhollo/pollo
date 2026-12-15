@@ -90,10 +90,7 @@ export function App() {
             <a href={href('kertaa')} className={page === 'kertaa' ? 'on' : ''}>
               Kertaus{due > 0 && <span className="badge">{due}</span>}
             </a>
-            <a href={href('roskakori')} className={'hide-s' + (page === 'roskakori' ? ' on' : '')}>
-              Roskakori
-            </a>
-            <a href={href('asetukset')} className={page === 'asetukset' ? 'on' : ''}>
+            <a href={href('asetukset')} className={page === 'asetukset' || page === 'roskakori' ? 'on' : ''}>
               <svg className="ico-s" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h8M14 5h2M2 13h2M8 13h8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /><circle cx="12" cy="5" r="2" fill="none" stroke="currentColor" strokeWidth="1.8" /><circle cx="6" cy="13" r="2" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>
               <span className="lbl">Asetukset</span>
             </a>

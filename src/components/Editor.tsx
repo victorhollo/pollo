@@ -239,9 +239,9 @@ const cardFrom = (t: string) => {
   return m ? { front: m[1].trim(), back: m[2].trim() } : { front: '', back: t };
 };
 type CardDraft = { front: string; back: string; quote: string; x: number; y: number; top: number } | null;
-const cardPos = (c: { x: number; y: number; top: number }, h = 330) => {
+const cardPos = (c: { x: number; y: number; top: number }, h = 350) => {
   const w = Math.min(360, innerWidth - 16);
-  return { width: w, left: Math.max(8, Math.min(c.x, innerWidth - w - 8)), top: c.y + 12 + h <= innerHeight ? c.y + 12 : Math.max(8, c.top - 12 - h) };
+  return { width: w, left: Math.max(8, Math.min(c.x, innerWidth - w - 8)), top: c.y + 12 + h + 8 <= innerHeight ? c.y + 12 : Math.max(8, c.top - 12 - h) };
 };
 
 /** Kortin kohta muistiinpanossa (?kohta=kortin tunniste): valitaan ja vieritetään näkyviin. */

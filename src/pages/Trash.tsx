@@ -10,7 +10,10 @@ export function Trash() {
   const del = d.pages.filter((p) => p.deleted).sort((a, b) => b.deleted! - a.deleted!);
   return (
     <div className="narrow">
-      <h1 className="h1 gap24">Roskakori</h1>
+      <div className="crumb">
+        <a href={href('asetukset')}>Asetukset</a>
+      </div>
+      <h1 className="h1">Roskakori</h1>
       <p className="lead">Poistetut sivut odottavat täällä kortteineen ja kertaushistorioineen. Mitään ei poisteta, ellet itse tyhjennä.</p>
       {del.length === 0 && <div className="empty">Roskakori on tyhjä.</div>}
       <div className="pages">

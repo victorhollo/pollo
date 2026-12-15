@@ -439,6 +439,7 @@ div.crumb a:hover { color: var(--text); }
 .tiles.compact .tile .ti { grid-row: auto; width: 32px; height: 32px; font-size: 15px; }
 .tiles.compact .tile .th { display: none; }
 .center { text-align: center; }
+.pagerow.soft { background: var(--card2); margin: 4px 0; }
 .crumb-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .crumb-row .crumb { margin: 0; }
 .crumb-row .acts { margin-right: -12px; }
@@ -513,6 +514,9 @@ input.search { border: 0; border-bottom: 1px solid var(--line); border-radius: 0
   .tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
   .tile { padding: 12px; column-gap: 10px; }
   .tile .ti { width: 32px; height: 32px; font-size: 15px; }
+  .tiles.compact .tile { grid-template-columns: 1fr; padding: 10px 14px; min-height: 48px; }
+  .tiles.compact .tile .ti { display: none; }
+  .tiles.compact .tile b { font-size: 14px; overflow-wrap: anywhere; }
   .fc .q { font-size: var(--l); }
   .k kbd, .nav .hide-s { display: none; }
   .k .lbl, .nav .lbl, .logo span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

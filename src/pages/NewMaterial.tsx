@@ -205,7 +205,7 @@ export function NewMaterial({ moduleId }: { moduleId?: string }) {
             )}
           </label>
           <label className="field">
-            <span>Otsikko</span>
+            <span>Otsikko (vapaaehtoinen)</span>
             <input type="text" value={title} placeholder="esim. Luku 4: Solun rakenne" onChange={(e) => setTitle(e.target.value)} />
           </label>
           <div className="stack gap24">

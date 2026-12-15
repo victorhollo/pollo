@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { toast } from '../App';
+import { href } from '../lib/router';
+import { plural } from '../lib/stats';
 import { cleanKey, loadAi, PROVIDERS, saveAi, testConnection, type AiSettings, type Provider } from '../lib/ai';
 import { exportData, importData, useData, wipeData } from '../lib/db';
 import { GOOGLE_CLIENT_ID, startSync, stopSync, syncNow, useSync } from '../lib/sync';
@@ -136,6 +138,11 @@ export function Settings() {
               : 'Tiedot ovat vain tämän selaimen muistissa. Ota varmuuskopio, jos vaihdat laitetta tai tyhjennät selaimen.'}{' '}
             Avaimet eivät tule varmuuskopioon.
           </p>
+          <a className="pagerow soft" href={href('roskakori')}>
+            <span className="ico" aria-hidden="true">🗑&#xFE0E;</span>
+            <span className="ptitle">Roskakori</span>
+            <span className="date">{(() => { const n = d.pages.filter((p) => p.deleted).length; return n ? plural(n, 'sivu', 'sivua') : 'tyhjä'; })()} ›</span>
+          </a>
           {GOOGLE_CLIENT_ID && <SyncBox />}
           <div className="btn-pair">
             <button className="btn main" onClick={backup}>
@@ -162,6 +169,8 @@ export function Settings() {
           </div>
           <h2 className="gap24">Pikanäppäimet</h2>
           <div className="small muted">
+            Missä tahansa: <b>N</b> uusi sivu, <b>Ctrl K</b> tai <b>/</b> haku.
+            <br />
             Kertauksessa: <b>välilyönti</b> näyttää vastauksen, <b>1–4</b> arvioi (Uudelleen, Vaikea, Osasin, Helppo).
             <br />
             Visassa: <b>1–4</b> valitsee vastauksen, <b>Enter</b> jatkaa.

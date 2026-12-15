@@ -55,7 +55,7 @@ function NewTiles({ moduleId, code, compact }: { moduleId: string; code?: string
       {kindsFor(code).map((k, i) => (
         <button key={k} className={'tile' + (i === 0 ? ' main' : '')} onClick={() => create(k, moduleId, code)}>
           <span className="ti" aria-hidden="true">{NEW_KINDS[k].icon}</span>
-          <b>{compact ? '+ ' : ''}{NEW_KINDS[k].label}</b>
+          <b>{compact ? '+\u00A0' : ''}{NEW_KINDS[k].label}</b>
           <span className="th">{NEW_KINDS[k].hint}</span>
         </button>
       ))}
@@ -119,10 +119,12 @@ export function ModulePage({ id }: { id: string }) {
             {ex ? ` · ${ex.toLowerCase()}` : exam ? ` · koe oli ${new Date(exam).toLocaleDateString('fi-FI')}` : ''}
           </div>
         </div>
-        <div className="row">
-          {cc.total > 0 && <Ring v={mem} hue={s?.hue} />}
-          {cc.total > 0 && <a className="btn" href={href(`kertaa?moduuli=${id}`)}>Kertaa moduuli</a>}
-        </div>
+        {cc.total > 0 && (
+          <div className="row">
+            <Ring v={mem} hue={s?.hue} />
+            <a className="btn" href={href(`kertaa?moduuli=${id}`)}>Kertaa moduuli</a>
+          </div>
+        )}
       </div>
 
       {(() => {
@@ -207,7 +209,7 @@ export function ModulePage({ id }: { id: string }) {
             <span className="drag" title="Vedä järjestääksesi">⋮⋮</span>
             <span className="ico">{ICON[p.type]}</span>
             <span className="ptitle ell">{pageTitle(p)}</span>
-            <span className="pill">{TYPE_LABEL[p.type]}</span>
+            {p.type !== 'muistiinpano' && <span className="pill">{TYPE_LABEL[p.type]}</span>}
             <span className="date">{shortDate(p.updated)}</span>
           </a>
         ))}
