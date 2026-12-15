@@ -1,7 +1,8 @@
 // Muistiinpanoeditori (TipTap). Tallentuu itsestään, / avaa lisäysvalikon, maalattu teksti saa pikavalikon.
-import { Extension, InputRule, mergeAttributes, Node, type Editor as TEditor, type Range } from '@tiptap/core';
+import { Extension, InputRule, Mark as TMark, mergeAttributes, Node, type Editor as TEditor, type Range } from '@tiptap/core';
 import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details';
 import Highlight from '@tiptap/extension-highlight';
+import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { BlockMath, InlineMath } from '@tiptap/extension-mathematics';
 import { TableKit } from '@tiptap/extension-table';
 import { Placeholder } from '@tiptap/extensions';
@@ -23,6 +24,7 @@ import { noteHtml } from '../lib/note';
 import { livePages } from '../lib/db';
 import { pageTitle, TYPE_LABEL } from '../lib/title';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Drop } from './Drop';
 import { BlockGrip, Column, Columns, delBlock, dupBlock, inColumns, moveBlock, onGrip, PageEmbed, PageLink, TEMPLATES, twoColumns, unwrapColumns, type Grip } from './editorBlocks';
 
 /* ---------- omat palat ---------- */
@@ -44,33 +46,61 @@ const Callout = Node.create({
   }),
 });
 
-// Kuva: sivulle tallentuu vain viittaus, itse kuva on oma tiedostonsa.
+// Kuva: sivulle tallentuu vain viittaus, itse kuva on oma tiedostonsa. Koko ja kuvateksti valitaan kuvan alta.
+export const IMG_SIZES: [string | null, string][] = [['s', 'Pieni'], ['m', 'Keski'], [null, 'Leveä']];
+const imgOf = (el: HTMLElement) => (el.tagName === 'FIGURE' ? el.querySelector('img') : el);
 const Img = Node.create({
   name: 'image',
   group: 'block',
   atom: true,
   draggable: true,
   addAttributes: () => ({
-    file: { default: null, parseHTML: (el) => el.getAttribute('data-file'), renderHTML: (a) => ({ 'data-file': a.file }) },
-    alt: { default: '', parseHTML: (el) => el.getAttribute('alt') ?? '', renderHTML: (a) => (a.alt ? { alt: a.alt } : {}) },
+    file: { default: null, parseHTML: (el) => imgOf(el)?.getAttribute('data-file') ?? null },
+    alt: { default: '', parseHTML: (el) => imgOf(el)?.getAttribute('alt') ?? '' },
+    size: { default: null, parseHTML: (el) => (['s', 'm'].includes(el.getAttribute('data-size') ?? '') ? el.getAttribute('data-size') : null) },
+    caption: { default: '', parseHTML: (el) => el.querySelector?.('figcaption')?.textContent?.trim() ?? '' },
   }),
-  parseHTML: () => [{ tag: 'img[data-file]' }],
-  renderHTML: ({ HTMLAttributes }) => ['img', HTMLAttributes],
+  parseHTML: () => [{ tag: 'figure[data-type="image"]' }, { tag: 'img[data-file]' }],
+  renderHTML: ({ node: { attrs: a } }) => {
+    // data-file ensimmäisenä: kuvien näyttö ja synkka etsivät sen
+    const img = ['img', { 'data-file': a.file, alt: a.caption || a.alt || '' }];
+    if (!a.size && !a.caption) return img as never;
+    return ['figure', { 'data-type': 'image', ...(a.size ? { 'data-size': a.size } : {}) }, img, ...(a.caption ? [['figcaption', {}, a.caption]] : [])] as never;
+  },
   addNodeView: () => ({ node }) => {
     const dom = document.createElement('div');
     dom.className = 'ed-fig';
     const img = document.createElement('img');
-    img.alt = node.attrs.alt || 'Kuva';
-    dom.append(img);
+    const cap = document.createElement('div');
+    cap.className = 'ed-cap';
+    dom.append(img, cap);
+    let cur = node;
     const paint = () => {
-      const u = fileUrl(node.attrs.file);
+      const u = fileUrl(cur.attrs.file);
       if (u && img.src !== u) img.src = u;
       dom.classList.toggle('miss', !u);
     };
+    const attrs = () => {
+      img.alt = cur.attrs.caption || cur.attrs.alt || 'Kuva';
+      if (cur.attrs.size) dom.dataset.size = cur.attrs.size;
+      else delete dom.dataset.size;
+      cap.textContent = cur.attrs.caption;
+      cap.hidden = !cur.attrs.caption;
+    };
     paint();
+    attrs();
     void loadFiles([node.attrs.file]);
     const off = onFiles(paint);
-    return { dom, destroy: off, update: (n) => n.type.name === 'image' && n.attrs.file === node.attrs.file };
+    return {
+      dom,
+      destroy: off,
+      update: (n) => {
+        if (n.type.name !== 'image' || n.attrs.file !== cur.attrs.file) return false;
+        cur = n;
+        attrs();
+        return true;
+      },
+    };
   },
 });
 
@@ -103,7 +133,8 @@ function pickImage(view: EditorView) {
   i.click();
 }
 
-export const COLORS: [string, string][] = [['keltainen', 'Keltainen'], ['syaani', 'Syaani'], ['punainen', 'Punainen']];
+/** Korostusvärit. Vanhat (keltainen, syaani, punainen) pysyvät ennallaan. */
+export const COLORS: [string, string][] = [['keltainen', 'Keltainen'], ['vihrea', 'Vihreä'], ['syaani', 'Turkoosi'], ['sininen', 'Sininen'], ['violetti', 'Violetti'], ['punainen', 'Punainen']];
 const Mark = Highlight.extend({
   addAttributes() {
     return {
@@ -115,6 +146,29 @@ const Mark = Highlight.extend({
     };
   },
 }).configure({ multicolor: true });
+/** Tekstin värit: tallentuu nimenä, ei värikoodina, jotta värit pysyvät sovelluksen sävyissä. */
+export const TCOLORS: [string, string][] = [['punainen', 'Punainen'], ['oranssi', 'Oranssi'], ['vihrea', 'Vihreä'], ['sininen', 'Sininen'], ['violetti', 'Violetti'], ['harmaa', 'Harmaa']];
+const TColor = TMark.create({
+  name: 'tcolor',
+  addAttributes: () => ({ c: { default: 'punainen', parseHTML: (el) => el.getAttribute('data-tc'), renderHTML: (a) => ({ 'data-tc': a.c }) } }),
+  parseHTML: () => [{ tag: 'span[data-tc]', getAttrs: (el) => (TCOLORS.some(([k]) => k === el.getAttribute('data-tc')) ? null : false) }],
+  renderHTML: ({ HTMLAttributes }) => ['span', HTMLAttributes, 0],
+});
+// ylä- ja alaindeksi (H₂O, m²) tekstin sekaan; Ctrl+. ja Ctrl+,
+const script = (name: string, tag: string, key: string) =>
+  TMark.create({
+    name,
+    excludes: 'subscript superscript',
+    // x² ja sen jälkeen tavallista tekstiä: indeksi ei jatku itsestään
+    inclusive: false,
+    parseHTML: () => [{ tag }],
+    renderHTML: () => [tag, 0],
+    addKeyboardShortcuts() {
+      return { [key]: () => this.editor.commands.toggleMark(name) };
+    },
+  });
+const Sub = script('subscript', 'sub', 'Mod-,');
+const Sup = script('superscript', 'sup', 'Mod-.');
 
 /* ---------- kaavat ---------- */
 // $x^2$ kirjoittamalla tekstin sekaan, $$…$$ yksin rivillä omaksi kaavarivikseen. Kaavaa klikkaamalla sitä muokataan.
@@ -438,6 +492,7 @@ const ITEMS: Item[] = [
   { key: 'teksti', label: 'Teksti', hint: 'Tavallinen kappale', run: (e, r) => e.chain().focus().deleteRange(r).setParagraph().run() },
   { key: 'lista', label: 'Lista', hint: '- alussa tekee saman', run: (e, r) => e.chain().focus().deleteRange(r).toggleBulletList().run() },
   { key: 'numeroitu', label: 'Numeroitu lista', hint: '1. alussa tekee saman', run: (e, r) => e.chain().focus().deleteRange(r).toggleOrderedList().run() },
+  { key: 'tehtavat', label: 'Tehtävälista', hint: 'Ruksattavat kohdat, myös [] alussa', run: (e, r) => e.chain().focus().deleteRange(r).toggleTaskList().run() },
   { key: 'muista', label: 'Muista!-laatikko', hint: 'Tärkein asia näkyviin', run: (e, r) => e.chain().focus().deleteRange(r).toggleWrap('callout').run() },
   { key: 'avattava', label: 'Avattava osio', hint: 'Piilota yksityiskohdat', run: (e, r) => e.chain().focus().deleteRange(r).setDetails().run() },
   { key: 'taulukko', label: 'Taulukko', hint: '3 × 3', run: (e, r) => e.chain().focus().deleteRange(r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
@@ -453,7 +508,10 @@ const ITEMS: Item[] = [
   { key: 'linkki', label: 'Linkki sivuun', hint: 'Myös @ kirjoittamalla', run: (e, r) => e.chain().focus().deleteRange(r).insertContent('@').run() },
   { key: 'upota', label: 'Upota sivu', hint: 'Ajatuskartta tai vihko näkyviin', run: (e, r) => ((embedMode = true), e.chain().focus().deleteRange(r).insertContent('@').run()) },
   { key: 'viiva', label: 'Viiva', hint: 'Erottaa osat', run: (e, r) => e.chain().focus().deleteRange(r).setHorizontalRule().run() },
+  { key: 'lainaus', label: 'Lainaus', hint: 'Sitaatti tai lähteen teksti, myös > alussa', run: (e, r) => e.chain().focus().deleteRange(r).toggleBlockquote().run() },
+  { key: 'nettilinkki', label: 'Linkki verkkosivuun', hint: 'Myös liittämällä osoitteen', run: (e, r) => (e.chain().focus().deleteRange(r).run(), openLinkOut()) },
 ];
+let openLinkOut: () => void = () => {};
 
 /* ---------- @: linkki tai upotus toiseen sivuun ---------- */
 let curPage = '';
@@ -539,6 +597,11 @@ const At = suggestMenu('at', '@', pageItems, () => void (embedMode = false));
 const extensions = [
   StarterKit.configure({ heading: { levels: [2, 3] }, link: { openOnClick: false } }),
   Mark,
+  TColor,
+  Sub,
+  Sup,
+  TaskList,
+  TaskItem.configure({ nested: true, a11y: { checkboxLabel: (n, on) => (on ? 'Tehty: ' : 'Tekemättä: ') + (n.textContent || 'tyhjä kohta') } }),
   Callout,
   Details.configure({ persist: true }),
   DetailsSummary,
@@ -601,6 +664,23 @@ function showSpot(editor: TEditor, cardId: string) {
 
 const bubbleShow = ({ editor, from, to }: { editor: TEditor; from: number; to: number }) => from !== to && editor.isEditable && !editor.isActive('table') && !(editor.state.selection instanceof NodeSelection);
 
+/* ---------- työkalurivi ---------- */
+const STYLES: [string, string, string][] = [['p', 'Leipäteksti', 'Tavallinen teksti'], ['h2', 'Otsikko', 'Uusi osio'], ['h3', 'Väliotsikko', 'Pienempi otsikko'], ['q', 'Lainaus', 'Sitaatti tai lähteen teksti']];
+const LISTS: [string, string, string][] = [['ul', 'Luettelo', '- alussa tekee saman'], ['ol', 'Numeroitu lista', '1. alussa tekee saman'], ['task', 'Tehtävälista', 'Ruksattavat kohdat, [] alussa']];
+const MORE = ['taulukko', 'muista', 'avattava', 'sarakkeet', 'kaavarivi', 'nettilinkki', 'linkki', 'upota', 'viiva'];
+const MARKS: [string, string, string, string][] = [['strike', 'Yliviivaus', '<s>abc</s>', 'Ctrl+Shift+S'], ['superscript', 'Yläindeksi', 'x<sup>2</sup>', 'Ctrl+.'], ['subscript', 'Alaindeksi', 'x<sub>2</sub>', 'Ctrl+,'], ['code', 'Koodi', '&lt;/&gt;', 'Ctrl+E']];
+const keep = (e: React.MouseEvent) => e.preventDefault();
+/** Viimeksi käytetty korostusväri: maalausvalikon yksi napautus käyttää sitä. */
+let lastHl = (() => {
+  try {
+    const v = localStorage.getItem('pollo.korostus');
+    return COLORS.some(([k]) => k === v) ? v! : 'keltainen';
+  } catch {
+    return 'keltainen';
+  }
+})();
+type LinkDraft = { url: string; x: number; y: number; top: number; old: boolean; bad?: boolean } | null;
+
 /* ---------- editori ---------- */
 
 export default function Editor({ page }: { page: Page }) {
@@ -613,6 +693,15 @@ export default function Editor({ page }: { page: Page }) {
   onGrip(setGrip);
   curPage = page.id;
   const [draft, setDraft] = useState<CardDraft>(null);
+  const [link, setLink] = useState<LinkDraft>(null);
+  const [pal, setPal] = useState(false);
+  const palOn = useRef(false);
+  palOn.current = pal;
+  const showBubble = useRef((p: Parameters<typeof bubbleShow>[0]) => {
+    const v = bubbleShow(p);
+    if (!v && palOn.current) queueMicrotask(() => setPal(false));
+    return v;
+  }).current;
 
   const editor = useEditor({
     extensions,
@@ -707,6 +796,51 @@ export default function Editor({ page }: { page: Page }) {
   const on = (name: string, attrs?: Record<string, unknown>) => (editor.isActive(name, attrs) ? ' on' : '');
   const c = () => editor.chain().focus();
   const inTable = editor.isActive('table');
+  const sel = editor.state.selection;
+  const img = sel instanceof NodeSelection && sel.node.type.name === 'image' ? sel.node : null;
+  const href = editor.isActive('link') ? String(editor.getAttributes('link').href ?? '') : '';
+  const style = editor.isActive('heading', { level: 2 }) ? 'Otsikko' : editor.isActive('heading', { level: 3 }) ? 'Väliotsikko' : editor.isActive('blockquote') ? 'Lainaus' : 'Leipäteksti';
+  const setStyle = (k: string) => {
+    if (k === 'h2' || k === 'h3') c().setHeading({ level: k === 'h2' ? 2 : 3 }).run();
+    else if (k === 'q') c().toggleBlockquote().run();
+    else if (editor.isActive('heading')) c().setParagraph().run();
+    else if (editor.isActive('blockquote')) c().toggleBlockquote().run();
+  };
+  const list = editor.isActive('taskList') ? 'task' : editor.isActive('orderedList') ? 'ol' : editor.isActive('bulletList') ? 'ul' : '';
+  const toggleList = (k: string) => (k === 'task' ? c().toggleTaskList().run() : k === 'ol' ? c().toggleOrderedList().run() : c().toggleBulletList().run());
+  const hl = COLORS.find(([k]) => editor.isActive('highlight', { color: k }))?.[0] ?? null;
+  const tc = TCOLORS.find(([k]) => editor.isActive('tcolor', { c: k }))?.[0];
+  const paint = (k: string) => {
+    if (editor.isActive('highlight', { color: k })) c().unsetHighlight().run();
+    else c().setHighlight({ color: k }).run();
+    lastHl = k;
+    try {
+      localStorage.setItem('pollo.korostus', k);
+    } catch {
+      /* ei tallenneta */
+    }
+  };
+  const openLink = () => {
+    const old = editor.isActive('link');
+    if (old) editor.chain().extendMarkRange('link').run();
+    const { from, to } = editor.state.selection;
+    const a = editor.view.coordsAtPos(from), b = editor.view.coordsAtPos(to);
+    const txt = editor.state.doc.textBetween(from, to).trim();
+    setLink({ url: old ? String(editor.getAttributes('link').href ?? '') : /^(https?:\/\/|www\.)\S+$/.test(txt) ? txt : '', x: a.left, y: b.bottom, top: a.top, old });
+  };
+  openLinkOut = openLink;
+  const closeLink = () => (setLink(null), editor.commands.focus());
+  const saveLink = () => {
+    if (!link) return;
+    let u = link.url.trim();
+    if (!/^https?:\/\//i.test(u)) u = 'https://' + u.replace(/^\/+/, '');
+    if (!/^https?:\/\/[^\s/.:]+(\.[^\s/.:]+)+(:\d+)?(\/\S*)?$/i.test(u)) return setLink({ ...link, bad: true });
+    if (editor.state.selection.empty) {
+      const text = u.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
+      c().insertContent({ type: 'text', text, marks: [{ type: 'link', attrs: { href: u } }] }).unsetMark('link').run();
+    } else c().setLink({ href: u }).run();
+    setLink(null);
+  };
   const openCard = () => {
     const { from, to } = editor.state.selection;
     const quote = editor.state.doc.textBetween(from, to, '\n', leafText).trim().slice(0, 1000);
@@ -742,23 +876,126 @@ export default function Editor({ page }: { page: Page }) {
       {!page.deleted && (
         <div className="ed-bar" role="toolbar" aria-label="Muotoilu">
           <div className="ed-row">
-          <button className={'tb' + on('heading', { level: 2 })} onClick={() => c().toggleHeading({ level: 2 }).run()}>Otsikko</button>
-          <button className={'tb' + on('heading', { level: 3 })} onClick={() => c().toggleHeading({ level: 3 }).run()}>Väliotsikko</button>
-          <i className="sep" />
-          <button className={'tb b' + on('bold')} onClick={() => c().toggleBold().run()} aria-label="Lihavoi" title="Lihavoi (Ctrl+B)">B</button>
-          <button className={'tb hl' + on('highlight')} onClick={() => c().toggleHighlight({ color: 'keltainen' }).run()} title="Korosta (maalaa teksti ensin)">
-            <mark data-color="keltainen">Korosta</mark>
-          </button>
-          <i className="sep" />
-          <button className={'tb' + on('bulletList')} onClick={() => c().toggleBulletList().run()}>Lista</button>
-          <button className={'tb' + on('callout')} onClick={() => c().toggleWrap('callout').run()}>Muista!</button>
-          <button className={'tb' + on('details')} onClick={() => (editor.isActive('details') ? c().unsetDetails().run() : c().setDetails().run())}>Avattava</button>
-          <button className={'tb' + on('table')} onClick={() => !inTable && c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} disabled={inTable}>Taulukko</button>
-          <button className="tb" onClick={() => newMath(editor, false)} title="Lisää kaava (myös $-merkillä)">Kaava</button>
-          <button className="tb" onClick={() => pickImage(editor.view)} title="Lisää kuva (voit myös liittää tai raahata)">Kuva</button>
-          <span className="ed-state small muted" aria-live="polite">{state === 'saving' ? 'Tallennetaan…' : state === 'saved' ? 'Tallennettu' : 'Tallentuu itsestään'}</span>
+            <Drop label={<span className="drop-l">{style}</span>} title="Tekstin tyyli" className="style" menuClass="ed-styles">
+              {(close) => (
+                <>
+                  {STYLES.map(([k, label, hint]) => (
+                    <button key={k} role="menuitemradio" aria-checked={style === label} className={'mi st-' + k} onClick={() => (setStyle(k), close())}>
+                      <b>{label}</b>
+                      <span className="small muted">{hint}</span>
+                    </button>
+                  ))}
+                </>
+              )}
+            </Drop>
+            <i className="sep" />
+            <button className={'tb b' + on('bold')} onMouseDown={keep} onClick={() => c().toggleBold().run()} aria-label="Lihavoi" title="Lihavoi (Ctrl+B)">B</button>
+            <button className={'tb i' + on('italic')} onMouseDown={keep} onClick={() => c().toggleItalic().run()} aria-label="Kursiivi" title="Kursiivi (Ctrl+I)">I</button>
+            <button className={'tb u' + on('underline')} onMouseDown={keep} onClick={() => c().toggleUnderline().run()} aria-label="Alleviivaa" title="Alleviivaa (Ctrl+U)">U</button>
+            <Drop label={<mark className="hl-l" data-color={hl ?? lastHl}>Korosta</mark>} title="Korostusväri" className={'hl' + (hl ? ' on' : '')} menuClass="ed-colors">
+              {(close) => (
+                <>
+                  {COLORS.map(([k, label]) => (
+                    <button key={k} role="menuitemradio" aria-checked={hl === k} className="mi col" onClick={() => (paint(k), close())}>
+                      <mark data-color={k}>Aa</mark>
+                      {label}
+                    </button>
+                  ))}
+                  <button role="menuitem" className="mi col none" disabled={!hl} onClick={() => (c().unsetHighlight().run(), close())}>
+                    <span className="nil" aria-hidden="true" />
+                    Ei korostusta
+                  </button>
+                </>
+              )}
+            </Drop>
+            <Drop label={<span className="tc-l" data-tc={tc}>A</span>} title="Tekstin väri" className={'tc' + (tc ? ' on' : '')} menuClass="ed-colors">
+              {(close) => (
+                <>
+                  {TCOLORS.map(([k, label]) => (
+                    <button key={k} role="menuitemradio" aria-checked={tc === k} className="mi col" onClick={() => (c().setMark('tcolor', { c: k }).run(), close())}>
+                      <span className="tc-a" data-tc={k}>A</span>
+                      {label}
+                    </button>
+                  ))}
+                  <button role="menuitemradio" aria-checked={!tc} className="mi col" onClick={() => (c().unsetMark('tcolor').run(), close())}>
+                    <span className="tc-a">A</span>
+                    Tavallinen
+                  </button>
+                </>
+              )}
+            </Drop>
+            <i className="sep" />
+            <Drop label={<span className="drop-l">Lista</span>} title="Lista" className={list ? 'on' : ''}>
+              {(close) => (
+                <>
+                  {LISTS.map(([k, label, hint]) => (
+                    <button key={k} role="menuitemradio" aria-checked={list === k} className={'mi li-' + k} onClick={() => (toggleList(k), close())}>
+                      <b>{label}</b>
+                      <span className="small muted">{hint}</span>
+                    </button>
+                  ))}
+                </>
+              )}
+            </Drop>
+            <button className="tb" onMouseDown={keep} onClick={() => newMath(editor, false)} title="Lisää kaava (myös $-merkillä)">Kaava</button>
+            <button className="tb" onMouseDown={keep} onClick={() => pickImage(editor.view)} title="Lisää kuva (voit myös liittää tai raahata)">Kuva</button>
+            <Drop label={<span className="drop-l">Lisää</span>} title="Lisää ja muotoile" menuClass="ed-more">
+              {(close) => (
+                <>
+                  <span className="mh small muted">Lisää</span>
+                  {MORE.map((k) => {
+                    const it = ITEMS.find((x) => x.key === k)!;
+                    return (
+                      <button key={k} role="menuitem" className="mi" disabled={k === 'taulukko' && inTable} onClick={() => (close(), it.run(editor, { from: editor.state.selection.from, to: editor.state.selection.from }))}>
+                        <b>{it.label}</b>
+                        <span className="small muted">{it.hint}</span>
+                      </button>
+                    );
+                  })}
+                  <span className="mh small muted">Tekstiin</span>
+                  <div className="mi-row">
+                    {MARKS.map(([k, label, sample, keys]) => (
+                      <button key={k} role="menuitemcheckbox" aria-checked={editor.isActive(k)} className={'tb' + on(k)} title={label + (keys ? ` (${keys})` : '')} aria-label={label} onClick={() => (c().toggleMark(k).run(), close())}>
+                        <span dangerouslySetInnerHTML={{ __html: sample }} />
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </Drop>
+            <i className="sep ur" />
+            <button className="tb ic ur" onMouseDown={keep} onClick={() => c().undo().run()} disabled={!editor.can().undo()} aria-label="Kumoa" title="Kumoa (Ctrl+Z)">
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5 3.5 9l4 4M4 9h7.5a4.5 4.5 0 0 1 0 9H9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>
+            <button className="tb ic ur" onMouseDown={keep} onClick={() => c().redo().run()} disabled={!editor.can().redo()} aria-label="Tee uudelleen" title="Tee uudelleen (Ctrl+Y)">
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="m12.5 5 4 4-4 4M16 9H8.5a4.5 4.5 0 0 0 0 9H11" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>
+            <span className={'ed-state small muted' + (state === 'saving' ? ' busy' : '')} aria-live="polite" title={state === 'saving' ? 'Tallennetaan…' : 'Tallentuu itsestään'}>
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="m3 7.5 2.5 2.5L11 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              <span className="st-t">{state === 'saving' ? 'Tallennetaan…' : 'Tallennettu'}</span>
+            </span>
           </div>
-          {inTable && (
+          {img ? (
+            <div className="ed-sub">
+              <span className="small muted">Kuvan koko:</span>
+              {IMG_SIZES.map(([k, label]) => (
+                <button key={label} className={'tb' + (img.attrs.size === k ? ' on' : '')} onClick={() => editor.chain().updateAttributes('image', { size: k }).run()}>
+                  {label}
+                </button>
+              ))}
+              <input
+                className="ed-capin"
+                type="text"
+                value={img.attrs.caption}
+                placeholder="Kuvateksti (ei pakollinen)"
+                aria-label="Kuvateksti"
+                maxLength={300}
+                onChange={(e) => editor.chain().updateAttributes('image', { caption: e.target.value }).run()}
+                onKeyDown={(e) => (e.key === 'Enter' || e.key === 'Escape') && (e.preventDefault(), editor.commands.focus())}
+              />
+              <button className="tb" onClick={() => c().deleteSelection().run()}>Poista kuva</button>
+            </div>
+          ) : inTable ? (
             <div className="ed-sub">
               <span className="small muted">Taulukko:</span>
               <button className="tb" onClick={() => c().addRowAfter().run()}>+ rivi</button>
@@ -767,20 +1004,70 @@ export default function Editor({ page }: { page: Page }) {
               <button className="tb" onClick={() => c().deleteColumn().run()}>− sarake</button>
               <button className="tb" onClick={() => c().deleteTable().run()}>Poista taulukko</button>
             </div>
-          )}
+          ) : href ? (
+            <div className="ed-sub">
+              <span className="small muted">Linkki:</span>
+              <a className="ed-href" href={href} target="_blank" rel="noopener noreferrer" title={href}>
+                {href.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')} ↗
+              </a>
+              <button className="tb" onClick={openLink}>Muokkaa</button>
+              <button className="tb" onClick={() => c().extendMarkRange('link').unsetLink().run()}>Poista linkki</button>
+            </div>
+          ) : null}
         </div>
       )}
-      <BubbleMenu editor={editor} className={"ed-bubble" + (draft ? " off" : "")} shouldShow={bubbleShow}>
-        <button className={'tb b' + on('bold')} onClick={() => c().toggleBold().run()} aria-label="Lihavoi">B</button>
-        <button className={'tb i' + on('italic')} onClick={() => c().toggleItalic().run()} aria-label="Kursiivi">I</button>
-        {COLORS.map(([k, label]) => (
-          <button key={k} className={'tb sw' + on('highlight', { color: k })} onClick={() => c().toggleHighlight({ color: k }).run()} aria-label={`Korosta: ${label.toLowerCase()}`}>
-            <mark data-color={k} />
-          </button>
-        ))}
-        <i className="sep" />
-        <button className="tb card-btn" onClick={openCard}>Tee kortti</button>
+      <BubbleMenu editor={editor} className={'ed-bubble' + (draft || link ? ' off' : '')} shouldShow={showBubble}>
+        {pal ? (
+          <>
+            <button className="tb ic" onMouseDown={keep} onClick={() => setPal(false)} aria-label="Takaisin" title="Takaisin">
+              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 4 6 9l5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>
+            {COLORS.map(([k, label]) => (
+              <button key={k} className={'tb sw' + on('highlight', { color: k })} onMouseDown={keep} onClick={() => (paint(k), setPal(false))} aria-label={`Korosta: ${label.toLowerCase()}`} title={label}>
+                <mark data-color={k} />
+              </button>
+            ))}
+            <button className="tb sw" onMouseDown={keep} onClick={() => (c().unsetHighlight().run(), setPal(false))} disabled={!hl} aria-label="Ei korostusta" title="Ei korostusta">
+              <span className="nil" />
+            </button>
+          </>
+        ) : (
+          <>
+            <button className={'tb b' + on('bold')} onMouseDown={keep} onClick={() => c().toggleBold().run()} aria-label="Lihavoi">B</button>
+            <button className={'tb i' + on('italic')} onMouseDown={keep} onClick={() => c().toggleItalic().run()} aria-label="Kursiivi">I</button>
+            <button className={'tb sw' + (hl ? ' on' : '')} onMouseDown={keep} onClick={() => paint(hl ?? lastHl)} aria-label={`Korosta: ${(COLORS.find(([k]) => k === (hl ?? lastHl))?.[1] ?? '').toLowerCase()}`} title="Korosta">
+              <mark data-color={hl ?? lastHl} />
+            </button>
+            <button className="tb more" onMouseDown={keep} onClick={() => setPal(true)} aria-label="Muut korostusvärit" title="Muut värit">
+              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>
+            <i className="sep" />
+            <button className="tb card-btn" onMouseDown={keep} onClick={openCard}>Tee kortti</button>
+          </>
+        )}
       </BubbleMenu>
+      {link && (
+        <div
+          className="ed-card ed-link"
+          role="dialog"
+          aria-label="Linkki verkkosivuun"
+          style={cardPos(link, 170)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') e.preventDefault(), closeLink();
+            if (e.key === 'Enter') e.preventDefault(), saveLink();
+          }}
+        >
+          <label>
+            <span className="small muted">Verkko-osoite</span>
+            <input type="text" inputMode="url" autoFocus value={link.url} placeholder="esim. opetus.tv" onChange={(e) => setLink({ ...link, url: e.target.value, bad: false })} />
+          </label>
+          {link.bad && <p className="bad small">Osoite ei näytä verkkosivulta.</p>}
+          <div className="row">
+            <button className="btn main" disabled={!link.url.trim()} onClick={saveLink}>{link.old ? 'Tallenna' : 'Lisää linkki'}</button>
+            <button className="btn ghost" onClick={closeLink}>Peruuta</button>
+          </div>
+        </div>
+      )}
       {heads.length >= 3 && (
         <details className="ed-toc">
           <summary>Sisällys · {heads.length} otsikkoa</summary>

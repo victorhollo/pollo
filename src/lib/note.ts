@@ -100,6 +100,10 @@ export function htmlToMd(html: string): string {
       case 'STRONG': case 'B': return kids.trim() ? `**${kids}**` : kids;
       case 'EM': case 'I': return kids.trim() ? `*${kids}*` : kids;
       case 'MARK': return kids.trim() ? `==${kids}==` : kids;
+      case 'S': return kids.trim() ? `~~${kids}~~` : kids;
+      case 'SUB': return kids.trim() ? `<sub>${kids}</sub>` : kids;
+      case 'SUP': return kids.trim() ? `<sup>${kids}</sup>` : kids;
+      case 'A': { const h = n.getAttribute('href') ?? ''; return /^https?:/.test(h) && kids.trim() ? `[${kids}](${h})` : kids; }
       case 'CODE': return '`' + kids + '`';
       case 'BR': return '\n';
       case 'IMG': return '';
@@ -132,6 +136,7 @@ export function htmlToMd(html: string): string {
       } else if (t === 'HR') out.push('---', '');
       else if (t === 'PRE') out.push('```', c.textContent ?? '', '```', '');
       else if (t === 'DIV' || t === 'SECTION') out.push(...block(c, pre));
+      else if (t === 'FIGURE') { const cap = c.querySelector('figcaption')?.textContent?.trim(); if (cap) out.push(`*Kuva: ${cap}*`, ''); }
       else if (t === 'IMG' || c.querySelector('img')) continue;
       else { const s = inline(c).trim(); if (s) out.push(s, ''); }
     }
@@ -142,10 +147,13 @@ export function htmlToMd(html: string): string {
     let k = 1;
     for (const li of ul.children) {
       if (li.tagName !== 'LI') continue;
-      const mark = ul.tagName === 'OL' ? `${k++}.` : '-';
-      const text = [...li.childNodes].filter((x) => !(x instanceof Element && (x.tagName === 'UL' || x.tagName === 'OL'))).map((x) => (x instanceof Element && x.tagName === 'P' ? inline(x).trim() : inline(x))).filter((x) => x.trim()).join(' ');
+      const task = li.getAttribute('data-type') === 'taskItem';
+      const mark = ul.tagName === 'OL' ? `${k++}.` : task ? (li.getAttribute('data-checked') === 'true' ? '- [x]' : '- [ ]') : '-';
+      // tehtävän sisältö on omassa laatikossaan
+      const box = task ? (li.querySelector(':scope > div') ?? li) : li;
+      const text = [...box.childNodes].filter((x) => !(x instanceof Element && (x.tagName === 'UL' || x.tagName === 'OL' || x.tagName === 'LABEL'))).map((x) => (x instanceof Element && x.tagName === 'P' ? inline(x).trim() : inline(x))).filter((x) => x.trim()).join(' ');
       out.push('  '.repeat(depth) + mark + ' ' + text.trim());
-      for (const sub of li.children) if (sub.tagName === 'UL' || sub.tagName === 'OL') out.push(...list(sub, depth + 1));
+      for (const sub of box.children) if (sub.tagName === 'UL' || sub.tagName === 'OL') out.push(...list(sub, depth + 1));
     }
     return out;
   };
@@ -173,9 +181,10 @@ export function noteText(body: string): string {
 // Sivun HTML voi tulla varmuuskopiosta tai Drivesta, joten näytettäessä vain tunnetut tagit ja attribuutit jäävät.
 
 const ALLOW: Record<string, string[]> = {
-  H1: [], H2: [], H3: [], H4: [], P: [], BR: [], HR: [], UL: [], OL: ['start'], LI: [], STRONG: [], B: [], EM: [], I: [], U: [], S: [],
+  H1: [], H2: [], H3: [], H4: [], P: [], BR: [], HR: [], UL: ['data-type'], OL: ['start'], LI: ['data-type', 'data-checked'], STRONG: [], B: [], EM: [], I: [], U: [], S: [], SUB: [], SUP: [],
+  FIGURE: ['data-type', 'data-size'], FIGCAPTION: [],
   CODE: [], PRE: [], BLOCKQUOTE: [], MARK: ['data-color'], TABLE: [], THEAD: [], TBODY: [], TR: [], TH: ['colspan', 'rowspan'], TD: ['colspan', 'rowspan'],
-  DETAILS: ['open'], SUMMARY: [], DIV: ['data-type', 'data-latex', 'data-page', 'data-layout'], A: ['data-page', 'href'], IMG: ['data-file', 'src', 'alt', 'width'], SPAN: ['data-latex', 'data-type'],
+  DETAILS: ['open'], SUMMARY: [], DIV: ['data-type', 'data-latex', 'data-page', 'data-layout'], A: ['data-page', 'href'], IMG: ['data-file', 'src', 'alt', 'width'], SPAN: ['data-latex', 'data-type', 'data-tc'],
 };
 const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'TEMPLATE', 'svg', 'math', 'NOSCRIPT', 'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT']);
 
@@ -188,8 +197,19 @@ export function cleanHtml(html: string): string {
       else if (n instanceof Element) {
         if (DROP.has(n.tagName)) continue;
         const ok = ALLOW[n.tagName];
-        // linkki vain toiseen omaan sivuun
-        if (!ok || (n.tagName === 'A' && !(/^[\w-]+$/.test(n.getAttribute('data-page') ?? '') && n.getAttribute('href') === `#/sivu/${n.getAttribute('data-page')}`))) { copy(n, to); continue; }
+        // linkki toiseen omaan sivuun tai verkkosivulle (vain http/https, aukeaa uuteen välilehteen)
+        const page = n.tagName === 'A' && /^[\w-]+$/.test(n.getAttribute('data-page') ?? '') && n.getAttribute('href') === `#/sivu/${n.getAttribute('data-page')}`;
+        const web = n.tagName === 'A' && !page && /^https?:\/\/[^\s"'<>]+$/i.test(n.getAttribute('href') ?? '');
+        if (web) {
+          const a = doc.createElement('a');
+          a.href = n.getAttribute('href')!;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer nofollow';
+          to.appendChild(a);
+          copy(n, a);
+          continue;
+        }
+        if (!ok || (n.tagName === 'A' && !page)) { copy(n, to); continue; }
         const el = doc.createElement(n.tagName.toLowerCase());
         for (const a of ok) {
           const v = n.getAttribute(a);
