@@ -316,7 +316,9 @@ const mathView =
         const r = m.getBoundingClientRect();
         const w = el.offsetWidth;
         const below = r.bottom + 6 + el.offsetHeight < innerHeight - 8;
-        el.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8))}px`;
+        // rivin kaavassa vasen reuna kentän kohdalle, oman rivin kaavassa keskelle
+        const x = block ? r.left + r.width / 2 - w / 2 : r.left;
+        el.style.left = `${Math.max(8, Math.min(x, innerWidth - w - 8))}px`;
         el.style.top = `${below ? r.bottom + 6 : r.top - el.offsetHeight - 6}px`;
       };
       const ro = new ResizeObserver(place);
