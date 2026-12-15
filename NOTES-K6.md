@@ -6,7 +6,7 @@ Ei pushia eikä julkaisua ilman lupaa (kysytään lopuksi). Joka kohdan jälkeen
 ## A. Ajatuskartat (suunnitelman kierros 5)
 - [x] A1 Sivutyyppi 'kartta': Excalidraw (lazy), runko JSON {"kartta":1,elements,appState-osat}; kuvat files-varastoon (ei data-URL:eja runkoon)
 - [x] A2 Karttanäppäimet: Tab = haara, Enter = sisar, automaattinen asettelu, värit (oma pieni työkalurivi)
-- [ ] A3 Kaavat laatikoihin (KaTeX → SVG-kuva)
+- [x] A3 Kaavat laatikoihin (KaTeX → SVG-kuva)
 - [ ] A4 Tekoäly tekee kartan muistiinpanosta/materiaalista (napista)
 - [ ] A5 Vienti kuvana (PNG/SVG), kartta haussa (tekstit), PDF-viennissä kuvana, versiohistoria, synkka
 - [x] A6 Laatta "Ajatuskartta" moduulisivulle ja N-ikkunaan; GLOSSARY

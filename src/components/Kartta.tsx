@@ -9,7 +9,8 @@ import { useEffect, useRef, useState } from 'react';
 import { getData, updatePage, type Page } from '../lib/db';
 import { fileUrl, isImageUrl, loadFiles, putFile } from '../lib/files';
 import { readKartta, writeKartta, type KFile } from '../lib/kartta';
-import { addChild, branchIndex, isNode, layout, layoutIfUntouched, makeNode, recolor, removalIds, size, styleFor, treeOf } from './mindmap';
+import KaavaCard from './KaavaCard';
+import { addChild, branchIndex, isNode, layout, layoutIfUntouched, makeImage, makeNode, recolor, removalIds, size, styleFor, treeOf, uid } from './mindmap';
 
 type El = ExcalidrawElement;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -40,6 +41,7 @@ async function binaries(files: Record<string, KFile>): Promise<BinaryFileData[]>
 }
 
 const isTreeNode = (e: El | undefined) => isNode(e) && e!.type !== 'image';
+const isKaava = (e: El | undefined) => !!e && !e.isDeleted && e.type === 'image' && typeof e.customData?.latex === 'string';
 
 export default function Kartta({ page }: { page: Page }) {
   const wrap = useRef<HTMLDivElement>(null);
@@ -54,6 +56,8 @@ export default function Kartta({ page }: { page: Page }) {
   const fresh = useRef<{ id: string; started: boolean } | null>(null);
   const [init, setInit] = useState<{ elements: El[]; files: BinaryFileData[]; bg: string } | null>(null);
   const [sel, setSel] = useState<string | null>(null); // valittu karttasolmu (työkaluriviä varten)
+  const [selKaava, setSelKaava] = useState<string | null>(null); // valittu kaava
+  const [kaava, setKaava] = useState<{ latex: string; id?: string } | null>(null);
 
   const body = () => getData().pages.find((x) => x.id === page.id)?.body ?? '';
   const flush = () => {
@@ -104,6 +108,8 @@ export default function Kartta({ page }: { page: Page }) {
     const one = ids.length === 1 ? els.find((e) => e.id === ids[0]) : undefined;
     const node = (st.editingTextElement as Any)?.containerId ?? (isTreeNode(one) ? one!.id : null);
     if (node !== sel) setSel(node);
+    const k = isKaava(one) ? one!.id : null;
+    if (k !== selKaava) setSelKaava(k);
     // uudet kuvat Pöllön kuvavarastoon
     for (const [id, f] of Object.entries(files)) {
       if (fmap.current[id] || inflight.current.has(id)) continue;
@@ -212,6 +218,48 @@ export default function Kartta({ page }: { page: Page }) {
     a.scrollToContent(a.getSceneElements(), { fitToViewport: true, viewportZoomFactor: 0.9, maxZoom: z, animate: false });
   };
 
+  /** Kaava kuvana: valitun solmun uudeksi haaraksi, valitun kaavan tilalle tai keskelle näkymää. */
+  const openKaava = () => {
+    const e = selKaava ? scene().find((x) => x.id === selKaava) : undefined;
+    setKaava(isKaava(e) ? { latex: String(e!.customData!.latex), id: e!.id } : { latex: '' });
+  };
+  const putKaava = async (latex: string) => {
+    const a = api.current;
+    if (!a) return;
+    let r: { dataURL: string; w: number; h: number };
+    try {
+      r = await (await import('../lib/texsvg')).texToPng(latex);
+    } catch (e) {
+      return toastHere((e as Error).message);
+    }
+    const fileId = uid();
+    a.addFiles([{ id: fileId, dataURL: r.dataURL, mimeType: 'image/png', created: Date.now() } as BinaryFileData]);
+    const els = scene();
+    const old = kaava?.id ? els.find((e) => e.id === kaava.id && !e.isDeleted) : undefined;
+    if (old) {
+      // sama kohta: reuna vanhemman puolella ja keskikohta pysyvät, jottei haara irtoa
+      const left = (treeOf(els).side.get(old.id) ?? 1) > 0;
+      const x = left ? old.x : old.x + old.width - r.w, y = old.y + (old.height - r.h) / 2;
+      const cd = old.customData ?? {};
+      const kept = cd.lx !== undefined && Math.abs(old.x - (cd.lx as number)) < 1 && Math.abs(old.y - (cd.ly as number)) < 1;
+      const customData = { ...cd, latex, ...(kept ? { lx: Math.round(x), ly: Math.round(y) } : {}) };
+      commit(els.map((e) => (e.id === old.id ? (newElementWith(e, { fileId, width: r.w, height: r.h, x, y, customData } as Any) as El) : e)), old.id);
+      setTimeout(() => relayout(old.id), 0);
+    } else if (sel && els.some((e) => e.id === sel && !e.isDeleted)) {
+      const res = addChild(els, sel, undefined, () => makeImage(fileId, r.w, r.h, { latex }));
+      commit(res.els, res.id);
+      ensureVisible(res.id);
+    } else {
+      const st = a.getAppState();
+      const img = newElementWith(makeImage(fileId, r.w, r.h, { latex }), {
+        x: -st.scrollX + st.width / 2 / st.zoom.value - r.w / 2,
+        y: -st.scrollY + st.height / 2 / st.zoom.value - r.h / 2,
+      } as Any) as El;
+      commit([...els, img], img.id);
+    }
+    setKaava(null);
+  };
+
   const [note, setNote] = useState('');
   const toastHere = (m: string) => {
     setNote(m);
@@ -254,7 +302,7 @@ export default function Kartta({ page }: { page: Page }) {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const a = api.current;
-      if (!e.isTrusted || !a || !wrap.current?.contains(e.target as Node)) return;
+      if (!e.isTrusted || !a || !wrap.current?.contains(e.target as Node) || !(e.target as Element).closest?.('.excalidraw')) return;
       const st = a.getAppState();
       const els = a.getSceneElements();
       const editing = st.editingTextElement;
@@ -263,6 +311,13 @@ export default function Kartta({ page }: { page: Page }) {
       const t = treeOf(els);
       const inTree = (id: string | null | undefined) => !!id && (t.level.has(id) || !!els.find((x) => x.id === id)?.customData?.mm);
       const target = editing ? (editing as Any).containerId as string | null : ids.length === 1 ? ids[0] : null;
+      // Enter valitussa kaavassa avaa kaavan muokkauksen (Excalidraw aloittaisi kuvan rajauksen)
+      const one = ids.length === 1 ? els.find((x) => x.id === ids[0]) : undefined;
+      if (e.key === 'Enter' && plain && !editing && isKaava(one)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return setKaava({ latex: String(one!.customData!.latex), id: one!.id });
+      }
       const isEnter = e.key === 'Enter' && plain && !e.shiftKey && !!editing;
       if ((e.key === 'Tab' && plain && !e.shiftKey) || isEnter) {
         if (!inTree(target) || !isTreeNode(els.find((x) => x.id === target))) return;
@@ -277,8 +332,24 @@ export default function Kartta({ page }: { page: Page }) {
         remove(ids);
       }
     };
+    // kaksoisnapautus kaavaan avaa kaavan muokkauksen (Excalidraw avaisi kuvan rajauksen)
+    const dbl = (e: MouseEvent) => {
+      const a = api.current;
+      if (!a || !(e.target as Element).closest?.('.excalidraw canvas')) return;
+      const st = a.getAppState();
+      const ids = Object.keys(st.selectedElementIds).filter((k) => st.selectedElementIds[k]);
+      const k = ids.length === 1 ? a.getSceneElements().find((x) => x.id === ids[0]) : undefined;
+      if (!isKaava(k)) return;
+      const p = { x: (e.clientX - st.offsetLeft) / st.zoom.value - st.scrollX, y: (e.clientY - st.offsetTop) / st.zoom.value - st.scrollY };
+      if (p.x < k!.x || p.y < k!.y || p.x > k!.x + k!.width || p.y > k!.y + k!.height) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setKaava({ latex: String(k!.customData!.latex), id: k!.id });
+    };
     addEventListener('keydown', key, true);
-    return () => removeEventListener('keydown', key, true);
+    wrap.current?.addEventListener('dblclick', dbl, true);
+    const w = wrap.current;
+    return () => (removeEventListener('keydown', key, true), w?.removeEventListener('dblclick', dbl, true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -292,11 +363,16 @@ export default function Kartta({ page }: { page: Page }) {
           + Viereen <kbd>Enter</kbd>
         </button>
         <span className="sep" aria-hidden="true" />
+        <button className="btn" onClick={openKaava} title={selKaava ? 'Muokkaa valittua kaavaa (myös kaksoisnapautus)' : sel ? 'Kaava uudeksi haaraksi valittuun solmuun' : 'Lisää kaava karttaan'}>
+          ∑ {selKaava ? 'Muokkaa kaavaa' : 'Kaava'}
+        </button>
+        <span className="sep" aria-hidden="true" />
         <button className="btn ghost" onClick={arrange} title="Asettelee haarat siististi keskussolmun ympärille">Järjestä</button>
         <button className="btn ghost" onClick={colors} title="Jokainen päähaara saa oman värinsä">Värit</button>
         <button className="btn ghost" onClick={fit} title="Koko kartta näkyviin">Näytä kaikki</button>
         {note && <span className="small kb-note" role="status">{note}</span>}
       </div>
+      {kaava && <KaavaCard key={kaava.id ?? 'uusi'} start={kaava.latex} editing={!!kaava.id} onDone={putKaava} onClose={() => setKaava(null)} />}
       <div className="kcanvas">
         {init ? (
           <Excalidraw

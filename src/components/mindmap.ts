@@ -29,7 +29,7 @@ const GAPY = 14;
 
 export const size = (level: number) => SIZE[Math.min(level, 2)];
 export const isNode = (e: El | undefined) => !!e && !e.isDeleted && (e.type === 'rectangle' || e.type === 'ellipse' || e.type === 'diamond' || e.type === 'image');
-const uid = () => Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-4);
+export const uid = () => Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-4);
 
 export interface Tree { parent: Map<string, string>; kids: Map<string, string[]>; level: Map<string, number>; root: Map<string, string>; side: Map<string, 1 | -1> }
 
@@ -113,6 +113,12 @@ export function makeNode(x: number, y: number, level: number, branch: number, te
   );
 }
 
+/** Kuvasolmu (esim. kaava). */
+export function makeImage(fileId: string, w: number, h: number, customData: Record<string, unknown>): El {
+  const [e] = convertToExcalidrawElements([{ type: 'image', id: uid(), fileId, x: 0, y: 0, width: w, height: h, customData } as Any], { regenerateIds: false });
+  return newElementWith(e as Any, { status: 'saved' } as Any) as El;
+}
+
 /** Kaaren pisteet vanhemman reunasta lapsen reunaan (pehmeä S-käyrä). */
 function arrowGeom(p: El, c: El, side: 1 | -1) {
   const sx = side > 0 ? p.x + p.width : p.x;
@@ -139,8 +145,9 @@ export function makeArrow(p: El, c: El, side: 1 | -1, color: string, level: numb
 const addBound = (e: El, id: string, type: 'arrow' | 'text') =>
   newElementWith(e, { boundElements: [...(e.boundElements ?? []).filter((b) => b.id !== id), { id, type }] } as Any);
 
-/** Lisää lapsen (tai sisaren) solmulle. Palauttaa uuden piirroksen ja uuden solmun tunnisteen. */
-export function addChild(els: readonly El[], parentId: string, after?: string): { els: El[]; id: string } {
+/** Lisää lapsen (tai sisaren) solmulle. Palauttaa uuden piirroksen ja uuden solmun tunnisteen.
+ *  make: oma solmu (esim. kaavakuva) laatikon sijaan; se sijoitetaan kuten laatikko. */
+export function addChild(els: readonly El[], parentId: string, after?: string, make?: (level: number) => El): { els: El[]; id: string } {
   const t = treeOf(els);
   const byId = new Map(els.map((e) => [e.id, e]));
   const p = byId.get(parentId)!;
@@ -162,12 +169,13 @@ export function addChild(els: readonly El[], parentId: string, after?: string): 
       side = sibs.length >= 3 && r > sibs.length - r ? -1 : 1;
     }
   }
-  const s = size(level);
+  const custom = make?.(level);
+  const s = custom ? { w: custom.width, h: custom.height } : size(level);
   const same = sibs.filter((x) => level > 1 || t.side.get(x.id) === side);
   const ref = (after && byId.get(after)) || same.sort((a, b) => a.y - b.y)[same.length - 1];
   const x = ref ? (side > 0 ? ref.x : ref.x + ref.width - s.w) : side > 0 ? p.x + p.width + GAPX : p.x - GAPX - s.w;
   const y = ref ? ref.y + ref.height + GAPY : p.y + p.height / 2 - s.h / 2;
-  const [node] = makeNode(x, y, level, branch);
+  const node = custom ? (newElementWith(custom, { x, y, customData: { ...(custom.customData ?? {}), mm: 1, lx: Math.round(x), ly: Math.round(y) } } as Any) as El) : makeNode(x, y, level, branch)[0];
   const arrow = makeArrow(p, node, side, styleFor(level, branch).strokeColor, level);
   const out = els.map((e) => (e.id === parentId ? addBound(e, arrow.id, 'arrow') : e));
   out.push(addBound(node, arrow.id, 'arrow'), arrow);
