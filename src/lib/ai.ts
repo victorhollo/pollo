@@ -74,6 +74,8 @@ class WaitError extends AiError {
 interface Req {
   system: string;
   user: string;
+  /** Kuvat data-URL-muodossa (vain palvelut, jotka näkevät kuvia, ks. canSee). */
+  images?: string[];
   json?: boolean;
   maxTokens?: number;
   signal?: AbortSignal;
@@ -127,7 +129,25 @@ async function call(provider: Provider, model: string, key: string, req: Req): P
           'anthropic-version': '2023-06-01',
           'anthropic-dangerous-direct-browser-access': 'true',
         },
-        body: JSON.stringify({ model, max_tokens: max, system: req.system, messages: [{ role: 'user', content: req.user }] }),
+        body: JSON.stringify({
+          model,
+          max_tokens: max,
+          system: req.system,
+          messages: [
+            {
+              role: 'user',
+              content: req.images?.length
+                ? [
+                    ...req.images.map((u) => {
+                      const [, media_type, data] = /^data:([^;]+);base64,(.*)$/.exec(u) ?? [];
+                      return { type: 'image', source: { type: 'base64', media_type, data } };
+                    }),
+                    { type: 'text', text: req.user },
+                  ]
+                : req.user,
+            },
+          ],
+        }),
       });
     } else {
       const url =
@@ -149,7 +169,10 @@ async function call(provider: Provider, model: string, key: string, req: Req): P
           ...(req.json ? { response_format: { type: 'json_object' } } : {}),
           messages: [
             { role: 'system', content: req.system },
-            { role: 'user', content: req.user },
+            {
+              role: 'user',
+              content: req.images?.length ? [{ type: 'text', text: req.user }, ...req.images.map((url) => ({ type: 'image_url', image_url: { url } }))] : req.user,
+            },
           ],
         }),
       });
@@ -387,6 +410,29 @@ export function explainCard(front: string, back: string, context: string, signal
 Vastaa lyhyesti (enintään 90 sanaa): selitä asia toisin sanoin ja anna yksi muistisääntö tai esimerkki. Ei otsikoita.`,
     user: `Kortti: ${front}\nVastaus: ${back}${context ? `\n\nOte materiaalista:\n${context.slice(0, 3000)}` : ''}`,
   });
+}
+
+/** Näkeekö valittu palvelu kuvia (Groqin mallit eivät). */
+export const canSee = (s = loadAi()) => hasKey(s) && s.provider !== 'groq';
+
+/** Kirjan sivun tai kalvon kuva tekstiksi (Markdown). */
+export async function readImage(url: string, signal?: AbortSignal): Promise<string> {
+  const out = await ask({
+    signal,
+    images: [url],
+    maxTokens: 8000,
+    system: `Luet kuvan oppikirjan sivusta, monisteesta tai luentokalvosta ja kirjoitat sen tekstin sellaisenaan.
+- Kirjoita teksti alkuperäisellä kielellä sana sanalta. Älä tiivistä, selitä tai lisää mitään omaa.
+- Muotoile Markdownina: otsikot #-merkeillä, luettelot - -merkeillä, taulukot Markdown-taulukkoina, lihavoinnit **näin**.
+- Kaavat LaTeXina: $…$ tekstin seassa, $$…$$ omalla rivillään.
+- Jos sivulla on palstoja, lue palsta kerrallaan ylhäältä alas. Jätä pois sivunumerot, ylä- ja alatunnisteet.
+- Kuvista, kaavioista ja kartoista kirjoita lyhyt kuvaus muodossa [Kuva: …], ja niiden tekstit mukaan.
+- Jos kuvassa ei ole luettavaa tekstiä, vastaa pelkästään: (ei tekstiä)
+Vastaa vain sivun tekstillä.`,
+    user: 'Kirjoita tämän sivun teksti.',
+  });
+  const t = out.replace(/^```(?:markdown|md)?\s*\n?|\n?```\s*$/g, '').trim();
+  return /^\(ei tekstiä\)$/i.test(t) ? '' : t;
 }
 
 export async function testConnection(s: AiSettings): Promise<string> {
