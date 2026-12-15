@@ -7,6 +7,7 @@ import { go, href } from '../lib/router';
 import { daysTo, memory, plural, todayQueue } from '../lib/stats';
 import { newNote } from './Module';
 import { pageTitle } from '../lib/title';
+import { yoDays } from '../lib/yo';
 
 const index = (d: Data, k?: string) => {
   if (!k || !d.settings.startYear) return -1;
@@ -74,6 +75,7 @@ export function Home() {
   const first = exams.filter((x) => x.n === exams[0]?.n);
   const days = [...Object.values(d.jaksot.find((j) => j.key === cur)?.examDays ?? {}), ...nowMods.map((m) => m.examDate)].filter((x): x is string => !!x).sort();
   const over = days.length > 0 && (daysTo(days[days.length - 1]) ?? 0) < 0;
+  const yo = yoDays(d)[0];
   const weakest = d.modules
     .filter((m) => mem.get(m.id) != null && index(d, m.jakso) < now && mem.get(m.id)! < 0.75)
     .sort((a, b) => mem.get(a.id)! - mem.get(b.id)!)
@@ -133,6 +135,21 @@ export function Home() {
                 {!days.length && <small><a href={href('jakso')}>Aseta koepäivät</a></small>}
               </p>
             </div>
+          )}
+          {yo ? (
+            <a className="yo-line" href={href('yo')}>
+              <b>YO</b>
+              <span>
+                {yo.days === 0 ? 'tänään' : `${yo.days} pv`} · {yo.s.name} {isoDay(yo.date)}
+              </span>
+            </a>
+          ) : (
+            vuosi >= 2 && (
+              <a className="yo-line" href={href('yo')}>
+                <b>YO</b>
+                <span>Merkitse YO-kokeet →</span>
+              </a>
+            )
           )}
         </aside>
 

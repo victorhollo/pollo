@@ -67,7 +67,7 @@ export function Harjoitus({ page }: { page: Page }) {
   const k = KINDS[h.kind];
   const ai = hasKey();
   const kivet = kivetOf(d, page);
-  const { chars, words } = countChars(h.answer);
+  const { chars, bare, words } = countChars(h.answer);
   const last = h.results.at(-1);
 
   const run = async <T,>(what: 'task' | 'grade', f: (s: AbortSignal) => Promise<T>) => {
@@ -188,12 +188,19 @@ export function Harjoitus({ page }: { page: Page }) {
         className="hj-answer"
         aria-label="Vastaus"
         rows={14}
-        placeholder={h.kind === 'en' ? 'Write your answer here.' : 'Kirjoita vastauksesi tähän.'}
+        placeholder={k.lang ? 'Write your answer here.' : 'Kirjoita vastauksesi tähän.'}
         value={h.answer}
         onChange={(e) => set({ answer: e.target.value, ...(h.timeLimit && !h.started ? { started: Date.now() } : {}) })}
       />
       <div className="spread small muted">
-        <span>{chars} merkkiä · {words} sanaa</span>
+        {k.len ? (
+          <span className={bare > k.len[1] ? 'hj-over' : undefined}>
+            {bare} merkkiä ilman välilyöntejä · sallittu {k.len[0]}–{k.len[1]}
+            {bare > k.len[1] ? ` · liian pitkä, YO-kokeessa −${k.over} p` : ''}
+          </span>
+        ) : (
+          <span>{chars} merkkiä · {words} sanaa</span>
+        )}
         <span>Tallentuu automaattisesti</span>
       </div>
 

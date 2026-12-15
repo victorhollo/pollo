@@ -1,6 +1,7 @@
 import { liveCards, type Card, type Data } from './db';
 import { examExtras, itemKey, parseKey, sidesOf, srsOf, upcoming, type Upcoming } from './exam';
 import { endOfDay, NEW_PER_DAY, retrievability } from './srs';
+import { yoSubjects } from './yo';
 
 const dayKey = (t: number) => {
   const d = new Date(t);
@@ -45,7 +46,11 @@ export function todayQueue(d: Data, filter: (c: Card) => boolean = () => true): 
     out.push({ key, card, rev, exam });
   };
   const sides = cards.flatMap((c) => sidesOf(c).map((rev) => ({ c, rev, s: srsOf(c, rev) })));
-  const due = sides.filter((x) => x.s.state !== 0 && x.s.due <= until).sort((a, b) => a.s.due - b.s.due);
+  // YO-aineiden kortit ensin (sekä erääntyneet että uudet), jos kertaus jää kesken
+  const yo = yoSubjects(d);
+  const subOf = new Map(d.modules.map((m) => [m.id, m.subjectId]));
+  const isYo = (c: Card) => (yo.has(subOf.get(modOf.get(c.pageId) ?? '') ?? '') ? 0 : 1);
+  const due = sides.filter((x) => x.s.state !== 0 && x.s.due <= until).sort((a, b) => isYo(a.c) - isYo(b.c) || a.s.due - b.s.due);
   const ups = upcoming(d);
   for (const u of ups) {
     due.filter((x) => modOf.get(x.c.pageId) === u.m.id).forEach((x) => push(itemKey(x.c, x.rev), u));
@@ -57,7 +62,7 @@ export function todayQueue(d: Data, filter: (c: Card) => boolean = () => true): 
   const room = Math.max(0, NEW_PER_DAY - newStartedToday(d));
   sides
     .filter((x) => x.s.state === 0 && !examMods.has(modOf.get(x.c.pageId) ?? ''))
-    .sort((a, b) => a.c.created - b.c.created)
+    .sort((a, b) => isYo(a.c) - isYo(b.c) || a.c.created - b.c.created)
     .slice(0, room)
     .forEach((x) => push(itemKey(x.c, x.rev)));
   return out;

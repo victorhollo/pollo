@@ -137,9 +137,9 @@ export function ModulePage({ id }: { id: string }) {
         return (
           <div className="card inset spread" style={{ marginBottom: 20 }}>
             <div>
-              <b>Koeviikko</b>
+              <b>{u.yo ? 'YO-koeviikko' : 'Koeviikko'}</b>
               <div className="small muted">
-                Muistat koepäivänä arviolta {Math.round(r.recall * 100)} % · kortit {Math.round(r.coverage * 100)} %:lla sivuista. Kortit ajastetaan koepäivään.
+                {u.yo && <>YO-koe {longDay(u.date)}. </>}Muistat koepäivänä arviolta {Math.round(r.recall * 100)} % · kortit {Math.round(r.coverage * 100)} %:lla sivuista. Kortit ajastetaan {u.yo ? 'YO-päivään' : 'koepäivään'}.
               </div>
             </div>
             <Meter v={r.value} />

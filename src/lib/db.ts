@@ -12,6 +12,8 @@ export interface Subject {
   name: string;
   hue: number;
   created: number;
+  /** YO-koe: kirjoituskerta (TERMS-avain tai 'oma'), koepäivät (äidinkielessä kaksi) ja kertauskierroksen alku */
+  yo?: { term: string; dates: string[]; from?: number };
 }
 
 export interface Module {

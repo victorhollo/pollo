@@ -648,6 +648,7 @@ input.search { border: 0; border-bottom: 1px solid var(--line); border-radius: 0
 .hj-make input { flex: 1 1 240px; }
 .hj-mat summary { cursor: pointer; font-weight: 700; padding: 8px 0; }
 .hj-answer { font-size: 1.05rem; line-height: 1.6; min-height: 320px; }
+.hj-over { color: var(--bad); font-weight: 600; }
 .hj-time { font-weight: 700; font-variant-numeric: tabular-nums; padding: 8px 16px; border-radius: 99px; background: var(--card); }
 .hj-time.soon { background: #FF773333; }
 .hj-time.over { background: #F8ECED; color: var(--bad); }
@@ -693,4 +694,52 @@ input.search { border: 0; border-bottom: 1px solid var(--line); border-radius: 0
   .kbar .btn kbd, .kbar .sep, .khelp { display: none; }
   .kbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px; }
   .kbar .btn { padding: 8px 12px; flex: none; }
+}
+
+/* YO-tila */
+.today .yo-line { display: flex; gap: 12px; align-items: baseline; padding-top: 12px; border-top: 1px solid #FFFFFF22; margin-top: -8px; font-size: var(--s); text-decoration: none; color: #FFFFFFE6; }
+.today .yo-line b { background: var(--accent); color: var(--text); border-radius: 99px; padding: 1px 8px; font-size: 11px; letter-spacing: .04em; }
+.today .yo-line:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.yo .sheet { margin-top: 24px; }
+.yo-pick { list-style: none; margin: 0 0 12px; padding: 0; }
+.yo-pick li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.yo-pick .nm { flex: 1 1 180px; display: flex; flex-direction: column; }
+.yo-pick .dates { display: flex; flex-wrap: wrap; gap: 8px; }
+.yo-weeks { list-style: none; margin: 0 0 12px; padding: 0; }
+.yo-weeks li { display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); }
+.yo-weeks li.now .wk { color: var(--accent); }
+.yo-weeks .wk { font-weight: 700; font-size: var(--s); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.yo-weeks .its { display: flex; flex-wrap: wrap; gap: 8px; }
+.yo-chip { display: inline-flex; align-items: baseline; gap: 6px; min-height: 36px; align-items: center; padding: 0 14px; border-radius: 99px; font-size: var(--s); font-weight: 700; text-decoration: none; background: var(--card2); color: var(--text); }
+.yo-chip small { font-weight: 400; opacity: .8; }
+.yo-chip.lo { background: #F4E1E3; color: var(--bad); }
+.yo-chip.mid { background: #E3EDED; }
+.yo-chip.hi { background: #DCE8E8; color: var(--good); }
+.yo-chip.done { background: var(--good); color: #fff; }
+.yo-chip.plan { background: none; border: 1.5px dashed var(--muted); color: var(--muted); }
+.yo-chip:hover { filter: brightness(.96); }
+.yo-miles { list-style: none; margin: 12px 0 0; padding: 0; font-size: var(--s); }
+.yo-miles li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 6px 0; }
+.yo-miles span { color: var(--muted); }
+.yo-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
+.yo-h h2 { font-size: var(--xl); margin: 0; letter-spacing: -0.025em; }
+.yo-h p { margin: 4px 0 0; }
+.yo-mem { display: flex; flex-direction: column; align-items: center; gap: 4px; white-space: nowrap; }
+.yo-mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin-bottom: 16px; }
+.yo-m { display: flex; flex-direction: column; padding: 10px 12px; border-radius: var(--r2); text-decoration: none; color: var(--text); background: var(--card2); border: 1.5px solid transparent; }
+.yo-m b { font-size: var(--m); }
+.yo-m span { font-size: var(--s); color: var(--muted); }
+.yo-m.hi { background: var(--good); color: #fff; }
+.yo-m.hi span { color: #FFFFFFCC; }
+.yo-m.mid { background: var(--mid); }
+.yo-m.lo { background: var(--bad); color: #fff; }
+.yo-m.lo span { color: #FFFFFFCC; }
+.yo-m.plan { background: none; border: 1.5px dashed var(--line); }
+.yo-m:hover { filter: brightness(.96); }
+.yo-sub .weak { margin-bottom: 12px; }
+.yo-maps { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+.yo-maps .pill { text-decoration: none; color: var(--text); }
+@media (max-width: 640px) {
+  .yo-weeks li { grid-template-columns: 1fr; gap: 6px; }
+  .yo-pick .dates { justify-content: flex-start; }
 }

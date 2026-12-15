@@ -2,7 +2,9 @@ import { Ring, hueStyle } from '../components/ui';
 import { cardsOfModule, jaksoLabel, pagesOf, updateSubject, useData } from '../lib/db';
 import { href } from '../lib/router';
 import { readH } from '../lib/harjoitus';
-import { memory, plural } from '../lib/stats';
+import { daysTo, memory, plural } from '../lib/stats';
+import { examsOf, nextYo } from '../lib/yo';
+import { longDay } from '../components/DatePick';
 import { Missing } from './Module';
 import { pageTitle } from '../lib/title';
 
@@ -21,6 +23,13 @@ export function SubjectPage({ id }: { id: string }) {
           <input className="title-in" aria-label="Oppiaineen nimi" key={s.name} defaultValue={s.name} onBlur={(e) => e.target.value.trim() && updateSubject(id, { name: e.target.value.trim() })} />
         </div>
       </div>
+      {examsOf(s.code).length > 0 && (
+        <p className="small">
+          <a href={href('yo')}>
+            {nextYo(s) ? `YO-koe ${longDay(nextYo(s)!)} · ${plural(daysTo(nextYo(s))!, 'päivä', 'päivää')}` : s.yo ? 'YO-koe on pidetty' : 'Kirjoitatko tämän aineen YO-kokeessa? Merkitse se →'}
+          </a>
+        </p>
+      )}
       <div className="pages">
         {mods.map((m) => (
           <a key={m.id} className="pagerow subrow" href={href(`moduuli/${m.id}`)}>

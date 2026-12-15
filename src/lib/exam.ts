@@ -3,9 +3,10 @@
 // - kortti, jonka muistaminen koepäivän aamuna olisi alle 90 %, kerrataan ennen koetta (tasaisesti päiville jaettuna)
 // - jokainen kortti kerrataan vähintään kerran viimeisen 3 päivän aikana
 // Kokeen jälkeen mitään erityistä ei tarvita: kortit jatkavat tavallisessa pitkän ajan kertauksessa.
-import { cardsOfModule, examDateOf, pagesOf, subjectOf, type Card, type Data, type Module } from './db';
+import { cardsOfModule, examDateOf, pagesOf, subjectOf, type Card, type Data, type Module, type Subject } from './db';
 import { retrievability, type Srs } from './srs';
 import { daysTo } from './stats';
+import { nextYo, yoModules } from './yo';
 
 /** Montako päivää ennen koetta koeviikkotila alkaa. */
 export const EXAM_WINDOW = 14;
@@ -28,9 +29,10 @@ export interface Upcoming {
   m: Module;
   date: string;
   days: number; // 0 = koe tänään
+  yo?: Subject; // YO-koe: koko aineen moduulit ajastetaan siihen
 }
 
-/** Moduulit, joiden koe on tänään tai seuraavan kahden viikon aikana, lähin ensin. */
+/** Moduulit, joiden koe (tai aineen YO-koe) on tänään tai seuraavan kahden viikon aikana, lähin ensin. */
 export function upcoming(d: Data): Upcoming[] {
   return d.modules
     .map((m) => {
@@ -39,7 +41,16 @@ export function upcoming(d: Data): Upcoming[] {
       return date && days !== null && days >= 0 && days <= EXAM_WINDOW ? { m, date, days } : null;
     })
     .filter((x): x is Upcoming => !!x)
-    .sort((a, b) => a.days - b.days);
+    .concat(
+      d.subjects.flatMap((s) => {
+        const date = nextYo(s);
+        const days = daysTo(date);
+        if (!date || days === null || days > EXAM_WINDOW) return [];
+        return yoModules(d, s).map((m) => ({ m, date, days, yo: s }));
+      }),
+    )
+    .sort((a, b) => a.days - b.days)
+    .filter((u, i, all) => all.findIndex((x) => x.m.id === u.m.id) === i); // moduuli kerran, lähin koe
 }
 
 const startOfDay = (t = Date.now()) => {

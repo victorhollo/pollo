@@ -36,6 +36,13 @@ Palautteesta noussut toistuva virhe, joka kerrataan ennen seuraavaa vastausharjo
 **Koepäivä**:
 Päivä, jona moduulin koe on: palkin koepäivä tai moduulin oma. Kertaus ajastetaan sen mukaan.
 
+**YO-koe**:
+Ylioppilastutkinnon koe yhdessä aineessa (äidinkielessä kaksi: lukutaito ja kirjoitustaito). Opiskelija valitsee kirjoituskerran, ja koko aineen kortit ajastetaan YO-päivään.
+_Avoid_: kirjoitukset (arkikieltä koko tutkinnolle)
+
+**Kertauskierros**:
+YO-kokeeseen valmistautuessa jokainen jo käyty moduuli kerrataan kerran viikkosuunnitelman mukaan. Moduuli on kerrattu, kun puolet sen korteista on käyty.
+
 **Sivu**:
 Moduulin yksittäinen sisältö: muistiinpano, materiaali, ajatuskartta tai laskuvihko.
 

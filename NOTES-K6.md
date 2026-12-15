@@ -12,10 +12,10 @@ Ei pushia eikä julkaisua ilman lupaa (kysytään lopuksi). Joka kohdan jälkeen
 - [x] A6 Laatta "Ajatuskartta" moduulisivulle ja N-ikkunaan; GLOSSARY
 
 ## B. YO-tila (kierros 6)
-- [ ] B1 YO-aineet ja -päivät (viralliset päivät valmiina, muokattavissa), lähtölaskenta etusivulle
-- [ ] B2 YO-näkymä: aineen kaikki moduulit, muisti, heikoimmat
-- [ ] B3 Kertaussuunnitelma YO-päivään (viikoittain), kortit ajastetaan YO-päivään, YO-aineet painottuvat kertauksessa
-- [ ] B4 Vastausharjoitusten EN/reaali-pisteet oikeiksi (tarkista lähteestä)
+- [x] B1 YO-aineet ja -päivät (viralliset päivät valmiina, muokattavissa), lähtölaskenta etusivulle
+- [x] B2 YO-näkymä: aineen kaikki moduulit, muisti, heikoimmat
+- [x] B3 Kertaussuunnitelma YO-päivään (viikoittain), kortit ajastetaan YO-päivään, YO-aineet painottuvat kertauksessa
+- [x] B4 Vastausharjoitusten EN/reaali-pisteet oikeiksi (tarkista lähteestä)
 
 ## C. Kysy materiaalista (kierros 7)
 - [ ] C1 Haku omista sivuista (paikallinen, paloittain) + tekoälyvastaus lähteineen (linkki sivulle ja kohtaan)

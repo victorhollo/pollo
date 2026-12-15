@@ -6,7 +6,7 @@ import { readiness, upcoming, type Upcoming } from '../lib/exam';
 import { startJob } from '../lib/jobs';
 import { href } from '../lib/router';
 import { minutesFor, plural, todayQueue } from '../lib/stats';
-import { type Data, updateSettings } from '../lib/db';
+import { type Data, type Subject, updateSettings } from '../lib/db';
 import { pageTitle } from '../lib/title';
 
 const when = (n: number) => (n === 0 ? 'tänään' : n === 1 ? 'huomenna' : `${n} pv päästä`);
@@ -44,6 +44,51 @@ export function ExamPlan({ d }: { d: Data }) {
   const budget = d.settings.budget ?? 30;
   const total = minutesFor(q.length);
   const ai = hasKey();
+
+  // YO-koe näkyy yhtenä rivinä aineelle: valmius on moduulien keskiarvo korttimäärillä painotettuna
+  const yoRow = (s: Subject, us: Upcoming[]) => {
+    const u = us[0];
+    const rs = us.map((x) => readiness(d, x.m, x.date));
+    const w = rs.reduce((a, r) => a + r.cards, 0);
+    const value = w ? rs.reduce((a, r) => a + r.value * r.cards, 0) / w : 0;
+    const recall = w ? rs.reduce((a, r) => a + r.recall * r.cards, 0) / w : 0;
+    const bare = rs.flatMap((r) => r.bare);
+    const n = q.filter((x) => x.exam?.yo?.id === s.id).length;
+    return (
+      <li key={'yo' + s.id} className="prow">
+        <div className="pmain">
+          <a className="mname" href={href('yo')}>
+            <b>YO</b> <span>{s.name}</span>
+          </a>
+          <span className={'exam' + (u.days <= 3 ? ' soon' : '')}>YO-koe {when(u.days)}</span>
+        </div>
+        <Meter v={value} label={`Muistat koepäivänä arviolta ${Math.round(recall * 100)} % (${plural(us.length, 'moduuli', 'moduulia')})`} />
+        <div className="pacts">
+          {n > 0 ? (
+            <a className="btn go" href={href(`kertaa?aine=${s.id}`)}>Kertaa {n} · {minutesFor(n)} min</a>
+          ) : (
+            <span className="small muted">{w ? 'Tämän päivän kertaus tehty.' : 'Ei vielä kortteja.'}</span>
+          )}
+          {bare.length > 0 &&
+            (ai ? (
+              <button
+                className="btn"
+                disabled={making !== null}
+                title={bare.map((p) => pageTitle(p)).join(', ')}
+                onClick={() => {
+                  setMaking('yo' + s.id);
+                  void cardsForPages(bare.map((p) => p.id), () => (setMaking(null), toast('Kortit tehty. Ne tulevat kertaukseen.')));
+                }}
+              >
+                {making === 'yo' + s.id ? 'Tehdään kortteja…' : `Tee kortit tekoälyllä (${plural(bare.length, 'sivu', 'sivua')} ilman kortteja)`}
+              </button>
+            ) : (
+              <span className="small muted">{plural(bare.length, 'sivu', 'sivua')} ilman kortteja</span>
+            ))}
+        </div>
+      </li>
+    );
+  };
 
   const row = (u: Upcoming) => {
     const r = readiness(d, u.m, u.date);
@@ -101,7 +146,13 @@ export function ExamPlan({ d }: { d: Data }) {
           </label>
         </p>
       </div>
-      <ol className="mlist">{ups.map(row)}</ol>
+      <ol className="mlist">
+        {ups.map((u) => {
+          if (!u.yo) return row(u);
+          const us = ups.filter((x) => x.yo?.id === u.yo!.id);
+          return us[0] === u ? yoRow(u.yo, us) : null;
+        })}
+      </ol>
     </section>
   );
 }

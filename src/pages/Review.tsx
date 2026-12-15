@@ -11,17 +11,30 @@ import { itemKey, parseKey, sidesOf, srsOf } from '../lib/exam';
 import { fmtInterval, grade, GRADES, preview } from '../lib/srs';
 import { plural, todayQueue } from '../lib/stats';
 import { pageTitle } from '../lib/title';
+import { nextYo, yoQueue } from '../lib/yo';
 
 export function Review({ query }: { query: URLSearchParams }) {
   const d = useData()!;
   const modId = query.get('moduuli');
   const pageId = query.get('sivu');
   const cram = query.get('kaikki') === '1';
-  const inMod = (c: Card) => getData().pages.find((p) => p.id === c.pageId)?.moduleId === modId;
-  const scope = (c: Card) => (!modId || inMod(c)) && (!pageId || c.pageId === pageId);
+  const subId = query.get('aine');
+  const yoMode = query.get('yo') === '1';
+  const modOfCard = (c: Card) => getData().pages.find((p) => p.id === c.pageId)?.moduleId;
+  const inSub = (c: Card) => getData().modules.find((m) => m.id === modOfCard(c))?.subjectId === subId;
+  const scope = (c: Card) => (!modId || modOfCard(c) === modId) && (!pageId || c.pageId === pageId) && (!subId || inSub(c));
+  // YO-kertaus: kortit, jotka olisivat YO-aamuna alle 90 %:ssa (ks. yo.ts)
+  const yoDate = () => {
+    const data = getData();
+    const sid = subId ?? data.modules.find((m) => m.id === modId)?.subjectId;
+    const s = data.subjects.find((x) => x.id === sid);
+    return s && nextYo(s);
+  };
   // the queue is fixed when the session starts; cards come back only when the user forgets them
   const build = () => {
     const data = getData();
+    const yd = yoMode && !cram ? yoDate() : undefined;
+    if (yd) return yoQueue(data, yd, scope);
     if (!cram) return todayQueue(data, scope).map((x) => x.key);
     return liveCards(data).filter(scope).flatMap((c) => sidesOf(c).map((rev) => itemKey(c, rev))).sort(() => Math.random() - 0.5);
   };
@@ -42,8 +55,9 @@ export function Review({ query }: { query: URLSearchParams }) {
   const front = card ? (rev ? card.back : card.front) : '';
   const answer = card ? (rev ? card.front : card.back) : '';
   const mod = modId ? d.modules.find((m) => m.id === modId) : undefined;
-  const what = mod ? `${mod.code} ${mod.name}` : pageId ? d.pages.find((p) => p.id === pageId)?.title : null;
-  const back = pageId ? href(`sivu/${pageId}/kortit`) : modId ? href(`moduuli/${modId}`) : href('');
+  const sub = subId ? d.subjects.find((s) => s.id === subId) : undefined;
+  const what = mod ? `${mod.code} ${mod.name}` : pageId ? d.pages.find((p) => p.id === pageId)?.title : sub ? sub.name : null;
+  const back = yoMode ? href('yo') : pageId ? href(`sivu/${pageId}/kortit`) : modId ? href(`moduuli/${modId}`) : subId ? href(`oppiaine/${subId}`) : href('');
 
   const rate = (g: number) => {
     if (!card || !srs) return;
@@ -127,12 +141,14 @@ export function Review({ query }: { query: URLSearchParams }) {
     return (
       <div className="fc-wrap gap48">
         <div className="card dark">
-          <div className="muted small">{what ?? 'Kertaus'}</div>
+          <div className="muted small">{yoMode ? 'YO-kertaus · ' : ''}{what ?? 'Kertaus'}</div>
           <div className="big-num">{nothing ? '0' : done}</div>
           <div className="muted">
             {nothing
               ? liveCards(d).some(scope)
-                ? 'Ei mitään kerrattavaa juuri nyt. Seuraavat kortit tulevat kertaukseen myöhemmin.'
+                ? yoMode
+                  ? 'Kaikki kortit ovat nyt hyvässä muistissa. Hyvä!'
+                  : 'Ei mitään kerrattavaa juuri nyt. Seuraavat kortit tulevat kertaukseen myöhemmin.'
                 : 'Ei vielä kortteja. Tee kortteja sivun Kortit-välilehdellä.'
               : `${plural(done, 'kortti', 'korttia')} käyty${again ? `, ${again} unohtui ja kerrattiin uudelleen` : ''}. ${cram ? '' : 'Pöllö näyttää kortit taas, kun ne ovat unohtumassa.'}`}
           </div>

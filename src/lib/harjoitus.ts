@@ -2,7 +2,7 @@
 // jotta versiohistoria, synkka, roskakori ja vienti toimivat kuten muillakin sivuilla.
 import { ask, parseJson } from './ai';
 
-export type HKind = 'lukutaito' | 'lukutaito2' | 'kirjoitustaito' | 'en' | 'aloitus' | 'analyysi' | 'reaali';
+export type HKind = 'lukutaito' | 'lukutaito2' | 'kirjoitustaito' | 'en' | 'enb' | 'enb1' | 'aloitus' | 'analyysi' | 'reaali' | 'reaali30';
 
 export interface Criterion {
   name: string;
@@ -32,7 +32,8 @@ export interface Harjoitus {
   results: HResult[];
 }
 
-export const KINDS: Record<HKind, { label: string; max: number; time: number; criteria: string[] }> = {
+/** len = sallittu pituus merkkeinä ilman välilyöntejä ja rivinvaihtoja, over = YO-kokeen vähennys ylityksestä. */
+export const KINDS: Record<HKind, { label: string; max: number; time: number; criteria: string[]; lang?: boolean; len?: [number, number]; over?: number }> = {
   // YO-kokeen lukutaidon osassa on kaksi vastausta: 36 p ja 24 p
   lukutaito: {
     label: 'ÄI lukutaito, laajempi (36 p)',
@@ -52,14 +53,25 @@ export const KINDS: Record<HKind, { label: string; max: number; time: number; cr
     time: 120,
     criteria: ['Tehtävänannon mukaisuus ja sisältö', 'Aineiston käyttö ja perustelut', 'Rakenne ja kokonaisuus', 'Kieli ja tyyli'],
   },
-  en: { label: 'Englanti, kirjoitustehtävä', max: 20, time: 45, criteria: ['Viestinnällisyys ja tehtävänanto', 'Sisältö ja rakenne', 'Kielen laajuus', 'Kielen tarkkuus'] },
+  // vieraat kielet (YTL:n koekohtaiset määräykset): pitkässä yksi teksti 99 p, lyhyessä lyhyt 33 p ja pidempi 66 p
+  en: { label: 'Vieras kieli, pitkä: kirjoitustehtävä (99 p)', max: 99, time: 90, lang: true, len: [700, 1300], over: 9, criteria: ['Viestinnällisyys ja tehtävänanto', 'Sisältö ja rakenne', 'Kielen laajuus', 'Kielen tarkkuus'] },
+  enb: { label: 'Vieras kieli, lyhyt: pidempi teksti (66 p)', max: 66, time: 45, lang: true, len: [300, 450], over: 6, criteria: ['Viestinnällisyys ja tehtävänanto', 'Sisältö ja rakenne', 'Kielen laajuus', 'Kielen tarkkuus'] },
+  enb1: { label: 'Vieras kieli, lyhyt: lyhyt viesti (33 p)', max: 33, time: 20, lang: true, len: [160, 240], over: 3, criteria: ['Viestinnällisyys ja tehtävänanto', 'Sisältö ja rakenne', 'Kielen laajuus', 'Kielen tarkkuus'] },
   aloitus: { label: 'Lyhyt: aloituskappale', max: 6, time: 10, criteria: ['Kiinnostavuus ja aiheeseen johdattelu', 'Näkökulma tai pääväite', 'Kieli'] },
   analyysi: { label: 'Lyhyt: analyysikappale', max: 6, time: 15, criteria: ['Väite', 'Esimerkki aineistosta', 'Tulkinta ja analyysikäsitteet'] },
-  reaali: { label: 'Reaaliaineen vastaus', max: 20, time: 60, criteria: ['Asiatiedot', 'Ymmärrys ja päättely', 'Rakenne ja perustelut'] },
+  // reaaliaineissa tehtävä on 15, 20 tai 30 p
+  reaali: { label: 'Reaaliaineen vastaus (20 p)', max: 20, time: 60, criteria: ['Asiatiedot', 'Ymmärrys ja päättely', 'Rakenne ja perustelut'] },
+  reaali30: { label: 'Reaaliaineen laaja vastaus (30 p)', max: 30, time: 80, criteria: ['Asiatiedot', 'Ymmärrys ja päättely', 'Aineiston käyttö', 'Rakenne ja perustelut'] },
 };
 
 /** Arvaa oppiaineen koodista sopivan harjoituslajin. */
-export const kindFor = (code = ''): HKind => (/^(EN|ENA|ENG)/i.test(code) ? 'en' : /^(ÄI|AI|S2|SUO)/i.test(code) ? 'lukutaito' : 'reaali');
+export const kindFor = (code = ''): HKind => {
+  const c = code.trim().toUpperCase();
+  if (/^(ÄI|AI|S2|SUO)/.test(c)) return 'lukutaito';
+  if (/^([A-Z]{2})?B[23]$/.test(c)) return 'enb';
+  if (/^(EN|ENG)$|^[A-Z]{2}A$/.test(c)) return 'en';
+  return 'reaali';
+};
 
 export const isHarjoitus = (body: string) => /^\{\s*"harjoitus"\s*:/.test(body);
 
@@ -82,10 +94,10 @@ export function readH(body: string): Harjoitus | null {
 export function pointsIn(task: string): number | null {
   const m = task.match(/\(\s*(\d{1,2})\s*p\.?\s*\)|(\d{1,2})\s*pist/i);
   const n = m ? Number(m[1] ?? m[2]) : NaN;
-  return n > 0 && n <= 60 ? n : null;
+  return n > 0 && n <= 99 ? n : null;
 }
 
-export const countChars = (s: string) => ({ chars: s.length, words: (s.match(/\S+/g) ?? []).length });
+export const countChars = (s: string) => ({ chars: s.length, bare: s.replace(/\s/g, '').length, words: (s.match(/\S+/g) ?? []).length });
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const paras = (s: string) => s.split(/\n+/).filter((l) => l.trim()).map((l) => `<p>${esc(l)}</p>`).join('');
@@ -111,14 +123,14 @@ export function harjoitusHtml(body: string) {
 
 export async function makeAnswerTask(kind: HKind, topic: string, signal?: AbortSignal): Promise<{ task: string; material: string }> {
   const k = KINDS[kind];
-  const en = kind === 'en';
+  const en = !!k.lang;
   const out = await ask({
     signal,
     json: true,
     maxTokens: 5000,
     system: `Teet lukiolaiselle ylioppilaskokeen tyylisen harjoitustehtävän: ${k.label}.
-${en ? 'Tehtävänanto ja aineisto englanniksi.' : 'Kirjoita hyvää, luontevaa suomea.'}
-- Tehtävänanto on selkeä ja kertoo, mitä vastauksessa pitää tehdä. Loppuun pistemäärä muodossa (${k.max} p)${kind === 'kirjoitustaito' || kind === 'en' ? ' ja suositeltu pituus' : ''}.
+${en ? 'Tehtävänanto ja aineisto englanniksi (tai aiheessa mainitulla kielellä).' : 'Kirjoita hyvää, luontevaa suomea.'}
+- Tehtävänanto on selkeä ja kertoo, mitä vastauksessa pitää tehdä. Loppuun pistemäärä muodossa (${k.max} p)${k.len ? ` ja pituus: ${k.len[0]}–${k.len[1]} merkkiä ilman välilyöntejä` : kind === 'kirjoitustaito' ? ' ja suositeltu pituus' : ''}.
 - ${kind === 'lukutaito' || kind === 'lukutaito2' || kind === 'analyysi' ? 'Kirjoita tehtävälle oma aineisto (noin 250–400 sanaa: esim. kolumni, mielipidekirjoitus tai novellin ote). Aineisto on keksitty; älä esitä sitä oikean kirjoittajan tekstinä.' : kind === 'kirjoitustaito' ? 'Anna lyhyt virikeaineisto (2–4 lyhyttä katkelmaa tai faktaa), johon vastauksessa voi viitata. Keksityt katkelmat eivät saa esittäytyä oikeiden ihmisten sitaatteina.' : 'Aineisto saa olla tyhjä, jos tehtävä ei tarvitse sitä.'}
 Vastaa vain JSONina: {"task": "tehtävänanto", "material": "aineisto tai tyhjä"}`,
     user: topic.trim() ? `Aihe tai teema: ${topic}` : 'Valitse lukiolaiselle sopiva ajankohtainen aihe.',
@@ -141,11 +153,11 @@ export async function gradeAnswer(h: Harjoitus, signal?: AbortSignal): Promise<G
     system: `Olet kokenut ylioppilastutkinnon sensori ja arvioit lukiolaisen harjoitusvastauksen: ${k.label}.
 Arvioi reilusti ja YO-kokeen tasolla: älä anna täysiä pisteitä keskinkertaisesta vastauksesta, mutta huomaa myös onnistumiset.
 Pisteet yhteensä 0–${h.max}. Jaa pisteet näille osa-alueille (osien maksimit yhteensä ${h.max}): ${k.criteria.join('; ')}.
-Palaute suomeksi${h.kind === 'en' ? ' (lainaukset vastauksesta saavat olla englanniksi)' : ''}, puhuttele opiskelijaa sinä-muodossa. Ole konkreettinen: lainaa vastauksesta lyhyesti, mitä tarkoitat.
+${k.len ? `Sallittu pituus on ${k.len[0]}–${k.len[1]} merkkiä ilman välilyöntejä. Jos vastaus on pidempi, vähennä ${k.over} p kuten YO-kokeessa ja kerro se palautteessa. Liian lyhyt vastaus ei voi saada parhaita pisteitä.\n` : ''}Palaute suomeksi${k.lang ? ' (lainaukset vastauksesta saavat olla englanniksi)' : ''}, puhuttele opiskelijaa sinä-muodossa. Ole konkreettinen: lainaa vastauksesta lyhyesti, mitä tarkoitat.
 "good": 1–3 asiaa, jotka onnistuivat. "fix": 1–3 tärkeintä parannusta seuraavaan kertaan.
 "kivet" = kompastuskivet kertauskorteiksi (0–4 kpl): toistuvia tai periaatteellisia virheitä (esim. rakenne, väite ilman perustelua, kielioppivirhe, puuttuva analyysikäsite). Kortin etupuoli on kysymys, jonka opiskelija voi kysyä itseltään ennen seuraavaa vastausta, takapuoli lyhyt oikea tapa esimerkin kanssa. Älä tee kortteja yksittäisistä kirjoitusvirheistä.
 Vastaa vain JSONina: {"points": n, "criteria": [{"name": "osa-alue", "points": n, "max": n, "comment": "lyhyt perustelu"}], "feedback": "2–4 virkkeen yleisarvio", "good": ["…"], "fix": ["…"], "kivet": [{"front": "…", "back": "…"}]}`,
-    user: `Tehtävä:\n${h.task || '(ei tehtävänantoa)'}${h.material ? `\n\nAineisto:\n${h.material.slice(0, 12000)}` : ''}\n\nOpiskelijan vastaus (${countChars(h.answer).chars} merkkiä):\n${h.answer}`,
+    user: `Tehtävä:\n${h.task || '(ei tehtävänantoa)'}${h.material ? `\n\nAineisto:\n${h.material.slice(0, 12000)}` : ''}\n\nOpiskelijan vastaus (${countChars(h.answer).bare} merkkiä ilman välilyöntejä):\n${h.answer}`,
   });
   const j = parseJson<Partial<Graded>>(out);
   const num = (x: unknown, hi: number) => Math.max(0, Math.min(hi, Math.round(Number(x) * 2) / 2 || 0));
