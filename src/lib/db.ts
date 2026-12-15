@@ -60,6 +60,7 @@ export interface Page {
   created: number;
   updated: number;
   deleted?: number; // roskakorissa
+  pinned?: number; // kiinnitetty moduulin alkuun (milloin)
   quiz?: QuizQ[];
 }
 
@@ -533,6 +534,35 @@ export function reorderPages(ids: string[]) {
   const at = new Map(ids.map((id, i) => [id, i]));
   data.pages = data.pages.map((p) => (at.has(p.id) ? { ...p, order: at.get(p.id)! } : p));
   save('pages');
+}
+
+/** Kiinnitys moduulin alkuun. Ei muuta muokkausaikaa. */
+/** Avoimet editorit. Kesken oleva kirjoitus tallennetaan heti, kun jokin toiminto (esim. Kumoa) tarvitsee sivun tuoreen tekstin. */
+export const flushers = new Set<() => void>();
+export const flushEditors = () => flushers.forEach((f) => f());
+
+export function setPinned(id: string, on: boolean) {
+  data.pages = data.pages.map((p) => {
+    if (p.id !== id) return p;
+    const { pinned: _p, ...rest } = p;
+    return on ? { ...rest, pinned: Date.now() } : rest;
+  });
+  save('pages');
+}
+
+/** Kopio sivusta heti alkuperäisen perään samaan kansioon. Kortit, visatulokset ja historia eivät tule mukaan. */
+export function duplicatePage(id: string, title: string): Page | undefined {
+  const p = data.pages.find((x) => x.id === id);
+  if (!p) return;
+  const now = Date.now();
+  const { pinned: _p, deleted: _d, ...rest } = p;
+  const copy: Page = { ...rest, id: uid(), title, created: now, updated: now, order: p.order + 0.5 };
+  const list = [...data.pages, copy];
+  const ids = list.filter((x) => x.moduleId === p.moduleId).sort((a, b) => a.order - b.order).map((x) => x.id);
+  const at = new Map(ids.map((x, i) => [x, i]));
+  data.pages = list.map((x) => (at.has(x.id) && at.get(x.id) !== x.order ? { ...x, order: at.get(x.id)! } : x));
+  save('pages');
+  return data.pages.find((x) => x.id === copy.id);
 }
 
 /** Roskakoriin: sivu, kortit ja kertaushistoria säilyvät. */

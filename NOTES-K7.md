@@ -17,10 +17,10 @@ Ei tumma tila (99 kovakoodattua väriä, Mathbook-upotus jäisi vaaleaksi: liian
 - [x] + Pikakortit (käyttäjän toive: korttien teko nopeammaksi): rivi `kysymys :: vastaus` muistiinpanossa → merkki (uusi / ✓ / muuttunut) + nappi "Tee N korttia" (Kumoa), /kortti, Aukkokortti maalatusta sanasta, "Kortit muistiinpanosta" etsii termit, selitykset, kysymykset ja taulukot ilman tekoälyä ja näyttää ne läpikäytäviksi
 
 ## C. Sivut
-- [ ] 9 Haku moduulin sivuista (otsikko + teksti), kansiot aukeavat
-- [ ] 10 Kiinnitä sivu moduulin alkuun
-- [ ] 11 Monista sivu (kortit eivät monistu)
-- [ ] 12 Sanamäärä ja lukuaika muistiinpanossa
+- [x] 9 Haku moduulin sivuista (otsikko, kansio, teksti): osumalista, jossa kansion nimi ja otos tekstistä
+- [x] 10 Kiinnitä sivu moduulin alkuun
+- [x] 11 Monista sivu (kortit eivät monistu; Kumoa: koskematon kopio pois, muokattu roskakoriin)
+- [x] 12 Sanamäärä, merkit ilman välilyöntejä ja lukuaika muistiinpanossa (myös maalatusta)
 
 ## D. Moduuli
 - [ ] 13 Koealue: opettajan ilmoittamat kohdat rastilistana (liitä monta riviä kerralla), näkyy koeviikolla

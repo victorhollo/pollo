@@ -13,6 +13,7 @@ import { TYPE_LABEL, pageTitle } from '../lib/title';
 import { Meter } from '../components/ExamPlan';
 import { kindFor, newHarjoitus } from '../lib/harjoitus';
 import { readiness, upcoming } from '../lib/exam';
+import { noteText } from '../lib/note';
 
 export function Missing() {
   return (
@@ -82,6 +83,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
   const m = d.modules.find((x) => x.id === id);
   const [edit, setEdit] = useState(false);
   const [drag, setDrag] = useState<string | null>(null);
+  const [q, setQ] = useState('');
   if (!m) return <Missing />;
   const s = subjectOf(d, m);
   const pages = pagesOf(d, id);
@@ -97,6 +99,9 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
   const fids = new Set(folders.map((f) => f.id));
   const loose = pages.filter((p) => !p.folderId || !fids.has(p.folderId));
   const isMath = MATHS.test(s?.code ?? '');
+  const pinned = pages.filter((p) => p.pinned).sort((a, b) => a.pinned! - b.pinned!);
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = words.length ? findPages(pages, folders, words) : [];
 
   // vedetty sivu: irralliseen sivuun = järjestys (ja pois kansiosta), kansion otsikkoon = kansioon
   const drop = (target: string) => {
@@ -130,6 +135,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
       <span className="drag" title={handle ? 'Vedä järjestääksesi tai kansioon' : 'Vedä toiseen kansioon'} aria-hidden="true">⋮⋮</span>
       <span className="ico">{ICON[p.type]}</span>
       <span className="ptitle ell">{pageTitle(p)}</span>
+      {p.pinned && <PinIco title="Kiinnitetty moduulin alkuun" />}
       {p.type !== 'muistiinpano' && <span className="pill">{TYPE_LABEL[p.type]}</span>}
       <span className="date">{shortDate(p.updated)}</span>
     </a>
@@ -243,8 +249,51 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
 
       <NewTiles moduleId={id} code={s?.code} compact={pages.length > 0} />
       {pages.length === 0 && folders.length === 0 && <p className="small muted center">Muistiinpanon voi aloittaa myös mistä tahansa painamalla N.</p>}
-      <FolderTools moduleId={id} isMath={isMath} hasPages={pages.length > 0 || folders.length > 0} />
-      {folders.map((f) => (
+      {pinned.length > 0 && !words.length && (
+        <section className="pinned" aria-label="Kiinnitetyt sivut">
+          <h2 className="eyebrow">Kiinnitetyt</h2>
+          <div className="pages">
+            {pinned.map((p) => (
+              <a key={p.id} className="pagerow" href={href(`sivu/${p.id}`)}>
+                <span className="ico">{ICON[p.type]}</span>
+                <span className="ptitle ell">{pageTitle(p)}</span>
+                {p.folderId && fids.has(p.folderId) && (
+                  <span className="pin-f small muted ell">
+                    <FolderIco /> {folders.find((f) => f.id === p.folderId)!.name}
+                  </span>
+                )}
+                <span className="date">{shortDate(p.updated)}</span>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+      <FolderTools moduleId={id} isMath={isMath} hasPages={pages.length > 0 || folders.length > 0} find={pages.length >= 3 || q ? { q, set: setQ } : undefined} />
+      {words.length > 0 && (
+        <>
+          <p className="small muted find-n" aria-live="polite">
+            {hits.length ? `${plural(hits.length, 'sivu', 'sivua')} löytyi` : 'Ei osumia sivujen nimistä tai tekstistä.'}
+          </p>
+          <div className="pages">
+            {hits.map(({ p, snip }) => (
+              <a key={p.id} className="pagerow found" href={href(`sivu/${p.id}`)}>
+                <span className="ico">{ICON[p.type]}</span>
+                <span className="found-t">
+                  <span className="ptitle"><Hl text={pageTitle(p)} words={words} /></span>
+                  {snip && <span className="found-s small muted"><Hl text={snip} words={words} /></span>}
+                </span>
+                {p.folderId && fids.has(p.folderId) && (
+                  <span className="pin-f small muted ell">
+                    <FolderIco /> {folders.find((f) => f.id === p.folderId)!.name}
+                  </span>
+                )}
+                <span className="date">{shortDate(p.updated)}</span>
+              </a>
+            ))}
+          </div>
+        </>
+      )}
+      {!words.length && folders.map((f) => (
         <FolderBox
           key={f.id}
           f={f}
@@ -257,15 +306,53 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
           focus={openId === f.id}
         />
       ))}
-      {drag && pages.find((p) => p.id === drag)?.folderId && fids.has(pages.find((p) => p.id === drag)!.folderId!) && (
+      {!words.length && drag && pages.find((p) => p.id === drag)?.folderId && fids.has(pages.find((p) => p.id === drag)!.folderId!) && (
         <div className="fold-out" onDragOver={(e) => e.preventDefault()} onDrop={() => toFolder(undefined)}>
           Pudota tähän, niin sivu on suoraan moduulissa
         </div>
       )}
-      <div className="pages">{loose.map((p) => row(p, true))}</div>
+      {!words.length && <div className="pages">{loose.map((p) => row(p, true))}</div>}
     </div>
   );
 }
+
+/** Moduulin sivut, joiden nimessä, kansiossa tai tekstissä on kaikki hakusanat. Nimiosumat ensin. */
+function findPages(pages: Page[], folders: Folder[], words: string[]) {
+  const fname = new Map(folders.map((f) => [f.id, f.name]));
+  return pages
+    .flatMap((p) => {
+      const title = pageTitle(p).toLowerCase();
+      const text = noteText(p.body);
+      const low = text.toLowerCase();
+      const where = `${title} ${(p.folderId && fname.get(p.folderId)) || ''}`.toLowerCase();
+      if (!words.every((w) => where.includes(w) || low.includes(w))) return [];
+      const at = words.map((w) => low.indexOf(w)).filter((i) => i >= 0);
+      return [{ p, score: words.filter((w) => title.includes(w)).length, snip: at.length ? snippet(text, Math.min(...at)) : '' }];
+    })
+    .sort((a, b) => b.score - a.score || b.p.updated - a.p.updated);
+}
+
+/** Pätkä tekstiä osuman ympäriltä, kokonaisin sanoin. */
+function snippet(text: string, i: number) {
+  let a = Math.max(0, i - 50);
+  let b = Math.min(text.length, i + 110);
+  if (a > 0) a = text.indexOf(' ', a) + 1 || a;
+  if (b < text.length) b = text.lastIndexOf(' ', b) > i ? text.lastIndexOf(' ', b) : b;
+  return (a > 0 ? '…' : '') + text.slice(a, b).trim() + (b < text.length ? '…' : '');
+}
+
+/** Hakusanat korostettuina. */
+function Hl({ text, words }: { text: string; words: string[] }) {
+  const re = new RegExp(`(${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi');
+  return <>{text.split(re).map((t, i) => (i % 2 ? <mark key={i}>{t}</mark> : t))}</>;
+}
+
+export const PinIco = ({ title }: { title?: string }) => (
+  <svg className="pin" width="14" height="14" viewBox="0 0 16 16" role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
+    {title && <title>{title}</title>}
+    <path d="M10.2 1.8 14.2 5.8 12.6 6.4 10.4 8.6 10.6 11.6 9.6 12.6 6.7 9.7 3 13.4 2.6 13 6.3 9.3 3.4 6.4 4.4 5.4 7.4 5.6 9.6 3.4Z" fill="currentColor" />
+  </svg>
+);
 
 /** Mathbook-tiedostojen valinta: tiedostoja tai kokonainen kansio (alikansioista tulee kansiot). */
 function useMbPick(moduleId: string, folderId?: string) {
@@ -291,12 +378,23 @@ function useMbPick(moduleId: string, folderId?: string) {
   return { inputs, pickFiles: () => files.current?.click(), pickDir: () => dir.current?.click() };
 }
 
-function FolderTools({ moduleId, isMath, hasPages }: { moduleId: string; isMath: boolean; hasPages: boolean }) {
+function FolderTools({ moduleId, isMath, hasPages, find }: { moduleId: string; isMath: boolean; hasPages: boolean; find?: { q: string; set: (v: string) => void } }) {
   const [naming, setNaming] = useState(false);
   const mb = useMbPick(moduleId);
   return (
     <div className="fold-tools">
       {hasPages && <h2 className="eyebrow">Sivut</h2>}
+      {find && (
+        <input
+          type="search"
+          className="mod-q"
+          aria-label="Hae moduulin sivuista"
+          placeholder="Hae sivuista…"
+          value={find.q}
+          onChange={(e) => find.set(e.target.value)}
+          onKeyDown={(e) => e.key === 'Escape' && find.q && (e.preventDefault(), find.set(''))}
+        />
+      )}
       <div className="row">
         {naming ? (
           <input

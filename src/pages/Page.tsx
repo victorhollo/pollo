@@ -3,7 +3,7 @@ import { MathText } from '../components/MathText';
 import { toast } from '../App';
 import { hasKey } from '../lib/ai';
 import {
-  addCards, addPage, addQuizResult, folderOf, foldersOf, moduleOfPage, movePage, restorePage, subjectOf, trashPage, updateCard, updatePage, useData,
+  addCards, addPage, addQuizResult, duplicatePage, flushEditors, folderOf, foldersOf, getData, moduleOfPage, movePage, purgePage, restorePage, setPinned, subjectOf, trashPage, updateCard, updatePage, useData,
   type Card, type Page,
 } from '../lib/db';
 import { cancelJob, clearJob, linkedMap, linkedNote, running, startJob, useJob, type JobKind } from '../lib/jobs';
@@ -25,6 +25,7 @@ import { CardImg, pasteImage, pickImage } from '../components/CardImg';
 import { CardEdit } from '../components/CardEdit';
 import { CardExport } from '../components/CardExport';
 import { FoundCards } from '../components/FoundCards';
+import { Drop } from '../components/Drop';
 import { autoTitle, pageTitle } from '../lib/title';
 import { noteMd } from '../lib/note';
 import { clozeCards, exampleSentences, hasGap, isLangCode } from '../lib/cards';
@@ -158,6 +159,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
           <button className="btn ghost" onClick={() => setHist(true)}>Historia{nv ? ` ${nv}` : ''}</button>
           <button className="btn ghost" onClick={() => setMoving(true)}>Siirrä…</button>
           <Export doc={() => pageDoc(d, p)} />
+          {!p.deleted && <MoreMenu p={p} />}
           {!p.deleted && (
             <button
               className="btn ghost"
@@ -205,6 +207,42 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
       ) : <Notes m={p} />}
       {t !== 'kortit' && t !== 'visa' && <Backlinks id={p.id} />}
     </>
+  );
+}
+
+/** Sivun muut toiminnot: kiinnitys moduulin alkuun ja monistus. */
+function MoreMenu({ p }: { p: Page }) {
+  const dup = () => {
+    const copy = duplicatePage(p.id, `${pageTitle(p)} (kopio)`);
+    if (!copy) return;
+    go(`sivu/${copy.id}`);
+    toast('Sivu monistettu. Kortit eivät tule kopioon.', {
+      label: 'Kumoa',
+      run: () => {
+        // koskematon kopio pois kokonaan, muokattu roskakoriin (mitään kirjoitettua ei katoa)
+        flushEditors();
+        const now = getData().pages.find((x) => x.id === copy.id);
+        if (now && now.body === copy.body && now.title === copy.title) purgePage(copy.id);
+        else trashPage(copy.id);
+        go(`sivu/${p.id}`);
+      },
+    });
+  };
+  return (
+    <Drop btnClass="btn ghost more" caret={false} title="Muut toiminnot" ariaLabel="Muut toiminnot" label={<span aria-hidden="true">⋯</span>}>
+      {(close) => (
+        <>
+          <button role="menuitem" className="mi" onClick={() => (close(), setPinned(p.id, !p.pinned), toast(p.pinned ? 'Kiinnitys poistettu.' : 'Kiinnitetty moduulin alkuun.'))}>
+            <b>{p.pinned ? 'Poista kiinnitys' : 'Kiinnitä moduulin alkuun'}</b>
+            <span className="small muted">{p.pinned ? 'Sivu jää paikalleen moduuliin' : 'Löytyy moduulin sivulta ensimmäisenä'}</span>
+          </button>
+          <button role="menuitem" className="mi" onClick={() => (close(), dup())}>
+            <b>Monista sivu</b>
+            <span className="small muted">Kopio samaan paikkaan, ilman kortteja</span>
+          </button>
+        </>
+      )}
+    </Drop>
   );
 }
 

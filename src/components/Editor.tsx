@@ -18,7 +18,7 @@ import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from '../App';
-import { addCards, addCardsUndo, getData, moduleOfPage, subjectOf, updateCard, updatePage, type Card, type Page } from '../lib/db';
+import { addCards, addCardsUndo, flushers, getData, moduleOfPage, subjectOf, updateCard, updatePage, type Card, type Page } from '../lib/db';
 import { cardLine, sameFront } from '../lib/quickCards';
 import { isLangCode } from '../lib/cards';
 import { plural } from '../lib/stats';
@@ -489,6 +489,26 @@ const MathBlock = BlockMath.extend({
 }).configure({ katexOptions: { throwOnError: false, displayMode: true } });
 /** Kaava tekstinä korttiin ja kohdan etsintään. */
 const leafText = (n: PMNode) => (n.type.name === 'inlineMath' ? `$${n.attrs.latex}$` : n.type.name === 'blockMath' ? `$$${n.attrs.latex}$$` : ' ');
+// Laskuria varten kaava on yksi sana ja yksi merkki; kuvat ja upotukset eivät laske.
+const countLeaf = (n: PMNode) => (n.type.name === 'inlineMath' || n.type.name === 'blockMath' ? ' ∑ ' : ' ');
+/** Sanat ja merkit ilman välilyöntejä (kuten YO-kokeessa) annetulta väliltä. */
+function countRange(doc: PMNode, from: number, to: number) {
+  const t = doc.textBetween(from, to, ' ', countLeaf);
+  return { words: (t.match(/\S+/g) ?? []).filter((w) => /[\p{L}\p{N}∑]/u.test(w)).length, chars: t.replace(/\s/g, '').length };
+}
+// dokumentti ei muutu paikallaan, joten laskettu tulos voi jäädä talteen sen rinnalle
+const counted = new WeakMap<PMNode, { words: number; chars: number }>();
+function docCount(doc: PMNode) {
+  let c = counted.get(doc);
+  if (!c) counted.set(doc, (c = countRange(doc, 0, doc.content.size)));
+  return c;
+}
+const fiNum = (n: number) => n.toLocaleString('fi-FI');
+const nWords = (n: number) => `${fiNum(n)} ${n === 1 ? 'sana' : 'sanaa'}`;
+function readTime(words: number) {
+  const min = Math.round(words / 150);
+  return min < 1 ? 'lukuaika alle minuutin' : `lukuaika noin ${min} min`;
+}
 
 /* ---------- pikakortit: rivi "kysymys :: vastaus" ---------- */
 // Rivi saa merkin (uusi kortti / ✓ kortti / muuttunut), ja editorin alalaidan napista uudet rivit tulevat korteiksi.
@@ -845,7 +865,8 @@ export default function Editor({ page }: { page: Page }) {
     const vis = () => document.visibilityState === 'hidden' && f();
     addEventListener('pagehide', f);
     document.addEventListener('visibilitychange', vis);
-    return () => (removeEventListener('pagehide', f), document.removeEventListener('visibilitychange', vis), f());
+    flushers.add(f);
+    return () => (flushers.delete(f), removeEventListener('pagehide', f), document.removeEventListener('visibilitychange', vis), f());
   }, []);
 
   // muutos muualta (synkka, palautus, tekoäly) tulee näkyviin, jos tällä ei ole tallentamattomia muutoksia
@@ -931,6 +952,9 @@ export default function Editor({ page }: { page: Page }) {
     setDraft({ ...cardFrom(quote), quote, x: a.left, y: b.bottom, top: a.top });
   };
   const closeCard = () => (setDraft(null), editor.commands.focus());
+  const doc = editor.state.doc;
+  const count = docCount(doc);
+  const selCount = !sel.empty && !(sel instanceof NodeSelection) ? countRange(doc, sel.from, sel.to) : null;
   const heads: { text: string; level: number; pos: number }[] = [];
   editor.state.doc.forEach((n, pos) => void (n.type.name === 'heading' && n.textContent.trim() && heads.push({ text: n.textContent.trim(), level: n.attrs.level, pos })));
   const goHead = (pos: number) => {
@@ -1217,6 +1241,19 @@ export default function Editor({ page }: { page: Page }) {
         </details>
       )}
       <EditorContent editor={editor} />
+      {!editor.isEmpty && count.words > 0 && (
+        <p className="ed-count small muted" aria-live="off">
+          {selCount && selCount.words > 0 ? (
+            <>
+              Maalattu {fiNum(selCount.words)} / {nWords(count.words)} · {fiNum(selCount.chars)} merkkiä ilman välilyöntejä
+            </>
+          ) : (
+            <>
+              {nWords(count.words)} · {fiNum(count.chars)} merkkiä ilman välilyöntejä · {readTime(count.words)}
+            </>
+          )}
+        </p>
+      )}
       {!page.deleted && (qNew.length > 0 || qChanged.length > 0) && (
         <div className="qc-bar">
           <button className="btn main" onMouseDown={(e) => e.preventDefault()} onClick={makeQuick} title="Rivit, joissa on ::, tulevat kortteiksi. Kysymys ennen merkkiä, vastaus sen jälkeen.">
