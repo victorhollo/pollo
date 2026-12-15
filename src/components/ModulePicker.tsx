@@ -4,7 +4,7 @@ import { foldersOf, inJakso, useData, type Module } from '../lib/db';
 import { FolderIco } from '../pages/Module';
 import { hueStyle, modHue } from './ui';
 
-export function ModulePicker({ title, onPick, onClose, top, ask, prefer }: { title: string; onPick: (mid: string) => void; onClose: () => void; top?: React.ReactNode; ask?: string; /** moduuli, jossa ollaan nyt: listan ensimmäiseksi */ prefer?: string }) {
+export function ModulePicker({ title, onPick, onClose, top, ask, prefer, preferTag }: { title: string; onPick: (mid: string) => void; onClose: () => void; top?: React.ReactNode; ask?: string; /** moduuli, jossa ollaan nyt: listan ensimmäiseksi */ prefer?: string; /** merkintä ehdotetulle, oletus "tämä" */ preferTag?: string }) {
   const d = useData()!;
   const here = d.modules.find((m) => m.id === prefer);
   const now = [...(here ? [here] : []), ...d.modules.filter((m) => inJakso(m, d.settings.current) && m.id !== here?.id)];
@@ -39,7 +39,7 @@ export function ModulePicker({ title, onPick, onClose, top, ask, prefer }: { tit
               {!all && <kbd>{i + 1}</kbd>}
               <b>{m.code}</b>
               <span>{m.name}</span>
-              {!all && m.id === here?.id && <small className="here">tämä</small>}
+              {!all && m.id === here?.id && <small className="here">{preferTag ?? 'tämä'}</small>}
             </button>
           ))}
           {all && list.length === 0 && <div className="muted small">Ei moduulia. Lisää moduuleja jakson aloituksessa.</div>}

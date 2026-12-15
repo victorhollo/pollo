@@ -1,7 +1,8 @@
 // Jakson aloitus: moduulit LOPS-listasta, palkit ja koeviikon päivät.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from '../App';
 import { DatePick } from '../components/DatePick';
+import { LukkariEdit } from '../components/Lukkari';
 import { hueStyle, modHue } from '../components/ui';
 import {
   addModule, addSubject, deleteModuleIfEmpty, examNear, jaksoKey, jaksoLabel, jaksoNear, KESTOT, kestoLabel, kestoOf, nextJakso, ownExam, parseJakso, saveJakso, setKesto, type Kesto, updateModule, updateSettings, useData, type Data, type Module,
@@ -28,8 +29,12 @@ function subjectForCustom(d: Data, code: string) {
   return lops ? addSubject(lops.code, lops.name) : addSubject('MUU', 'Muut');
 }
 
-export function JaksoPage({ k }: { k?: string }) {
+export function JaksoPage({ k, osa }: { k?: string; osa?: string }) {
   const d = useData()!;
+  // ?osa=lukujarjestys vierittää suoraan lukujärjestykseen
+  useEffect(() => {
+    if (osa === 'lukujarjestys') document.getElementById('lj-h')?.scrollIntoView({ block: 'start' });
+  }, [osa]);
   const [key, setKey] = useState(k ?? d.settings.current ?? guessJakso());
   const [q, setQ] = useState('');
   const [custom, setCustom] = useState<{ code: string; name: string } | null>(null);
@@ -229,6 +234,10 @@ export function JaksoPage({ k }: { k?: string }) {
           </div>
         </>
       )}
+
+      <h2 className="h2 gap48" id="lj-h">Lukujärjestys</h2>
+      {d.settings.lukkari && <p className="small muted">Sama lukujärjestys koskee joka jaksoa. Ruudussa näkyy palkin moduuli tässä jaksossa.</p>}
+      <LukkariEdit jakso={key} />
 
       <div className="row gap48">
         {key !== d.settings.current ? (

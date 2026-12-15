@@ -1168,3 +1168,51 @@ div.crumb a.crumb-f { gap: 6px; }
 @media (max-width: 640px) {
   .lk-mod { padding: 16px; }
 }
+
+/* Lukujärjestys (jakson sivu) */
+.lj { padding: 20px 24px; }
+.lj-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.lj-grid { display: grid; grid-template-columns: 124px repeat(5, minmax(0, 1fr)) 32px; gap: 6px; align-items: stretch; }
+.lj-h { align-self: end; padding-bottom: 2px; font-size: var(--s); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); text-align: center; }
+.lj-h abbr { text-decoration: none; }
+.lj-ht { text-align: left; }
+.lj-time { display: flex; align-items: center; gap: 4px; }
+.lj-time input[type=text] { width: 58px; min-width: 0; padding: 8px 4px; border-radius: 10px; text-align: center; font-size: var(--s); font-weight: 600; font-variant-numeric: tabular-nums; }
+.lj-c { position: relative; display: grid; place-items: center; min-height: 52px; padding: 4px 2px; border-radius: 12px; background: var(--card2); text-align: center; cursor: pointer; }
+@media (hover: hover) { .lj-c:hover { background: var(--card3); } }
+.lj-c.on { background: var(--text); color: #fff; }
+.lj-c b { display: block; font-size: 17px; line-height: 1.1; }
+.lj-c:not(.on) b { color: var(--muted); font-weight: 400; }
+.lj-c small { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 700; color: #FFFFFFB3; }
+.lj-c > span { max-width: 100%; }
+.lj-c select { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.lj-c:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+.lj-del { align-self: center; width: 32px; height: 32px; border: 0; border-radius: 99px; background: none; color: var(--muted); font: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
+.lj-del:hover { background: var(--card2); color: var(--bad); }
+.lj-acts { margin-top: 16px; align-items: center; }
+.lj-tip { flex: 1; min-width: 160px; }
+.lj-clear { margin-left: auto; }
+@media (max-width: 600px) {
+  .lj { padding: 16px 12px; }
+  .lj-grid { grid-template-columns: 52px repeat(5, minmax(0, 1fr)) 24px; gap: 4px; }
+  .lj-time { flex-direction: column; gap: 2px; }
+  .lj-time input[type=text] { width: 100%; padding: 6px 2px; }
+  .lj-c { min-height: 48px; border-radius: 10px; }
+  .lj-c small { font-size: 9.5px; letter-spacing: -.01em; }
+  .lj-del { width: 24px; height: 24px; font-size: 16px; }
+}
+
+/* Nyt tunnilla (etusivun Tänään-palsta) */
+.tn { display: flex; flex-direction: column; gap: 4px; margin-top: -8px; padding: 16px 18px; border-radius: 20px; background: #FFFFFF14; }
+.tn h2 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.tn.live h2::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 99px; background: var(--accent); }
+.tn-m { color: #fff; font-size: var(--m); line-height: 1.35; text-decoration: none; overflow-wrap: anywhere; }
+.tn-m b { margin-right: 2px; }
+.tn-m:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.tn-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.tn-b { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 0; border-radius: 99px; background: #fff; color: var(--text); font: inherit; font-size: var(--s); font-weight: 700; cursor: pointer; }
+.tn-b:hover { background: #FFFFFFE0; }
+.tn-b.ghost { background: transparent; color: #fff; box-shadow: inset 0 0 0 1.5px #FFFFFF4D; }
+.tn-b.ghost:hover { background: #FFFFFF14; }
+.tn-next { margin: 8px 0 0; font-size: var(--s); color: #FFFFFFB3; }
+.tn-next b { color: #fff; }

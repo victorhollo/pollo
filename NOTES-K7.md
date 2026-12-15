@@ -28,7 +28,7 @@ Ei tumma tila (99 kovakoodattua väriä, Mathbook-upotus jäisi vaaleaksi: liian
 
 ## E. Suunnittelu
 - [x] 15 Läksyt: teksti + päivä (3 seuraavaa koulupäivää, muu päivä, ei päivää) + moduuli; etusivun Tänään-palstassa (5 kerrallaan) ja moduulin sivulla (Tehdyt tallessa); rasti, muokkaus, poisto + Kumoa; moduulin +-valikossa "Läksy". "Ensi tunniksi" tulee lukujärjestyksen (16) mukana
-- [ ] 16 Lukujärjestys palkeittain: etusivulla "Nyt tunnilla" / "Seuraavaksi" + muistiinpano yhdellä napilla; Ctrl+N ehdottaa
+- [x] 16 Lukujärjestys palkeittain (jakson sivulla, sama joka jaksolle; rivi = aika, ruutu = palkki; Kumoa rivin poistoon ja tyhjennykseen; linkki asetuksissa): etusivulla "Nyt tunnilla" / "Seuraavaksi" / "Äsken tunnilla" + Muistiinpano ja Läksy yhdellä napilla; Ctrl+N ehdottaa tuntia ("tunnilla nyt", "äsken tunnilla", "tunti alkaa pian"); läksylle "Ensi tunniksi". Hyppytunti (palkki ilman moduulia) ohitetaan, puoliskoista se jonka koe ei ole mennyt
 
 ## F. Muut
 - [ ] 17 Kumoa-nappi ilmoituksessa (roskakoriin, kortin poisto, kansion poisto, tauko, läksyn poisto)

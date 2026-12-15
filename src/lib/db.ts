@@ -151,6 +151,13 @@ export interface Settings {
   startYear?: number; // lukuvuosi, jona lukio alkoi (2025 = 2025–26)
   current?: string; // nykyinen jakso
   budget?: number; // päivän opiskeluaika minuutteina (oletus 30)
+  lukkari?: Lukkari; // lukujärjestys palkeittain
+}
+
+/** Lukujärjestys: tuntien ajat riveinä, solussa palkki. cells-avain "päivä:rivin id" (1 = ma … 5 = pe). */
+export interface Lukkari {
+  slots: { id: string; start: string; end: string }[]; // "08:15"
+  cells: Record<string, number>;
 }
 
 export interface Data {
@@ -371,7 +378,9 @@ export function jaksoLabel(d: Data, k: string) {
 }
 
 export function updateSettings(patch: Partial<Settings>) {
-  data.settings = { ...data.settings, ...patch };
+  const next = { ...data.settings, ...patch } as Settings & Record<string, unknown>;
+  for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k]; // tyhjät kentät pois
+  data.settings = next;
   save('settings');
 }
 

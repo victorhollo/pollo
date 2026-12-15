@@ -12,6 +12,7 @@ import { pageTitle } from '../lib/title';
 import { yoDays } from '../lib/yo';
 import { nextName } from '../lib/mbImport';
 import { newNext } from './Page';
+import { fmtTime, lessonNow } from '../lib/lukkari';
 
 const index = (d: Data, k?: string) => {
   if (!k || !d.settings.startYear) return -1;
@@ -120,6 +121,7 @@ export function Home() {
           ) : (
             <p className="lab" style={{ margin: 0 }}>{d.cards.length ? 'Kaikki kerrattu tältä päivältä.' : 'Kortteja ei vielä ole. Tee niitä muistiinpanoista, niin kertaus alkaa.'}</p>
           )}
+          <NowLesson laksy={(moduleId) => setLk({ moduleId })} />
           <HomeLaksyt open={setLk} />
           <hr />
           {first.length ? (
@@ -251,6 +253,44 @@ export function Home() {
       </section>
       {lk && <LaksyDialog {...lk} onClose={() => setLk(null)} />}
     </>
+  );
+}
+
+/** Lukujärjestyksestä: tunti nyt, seuraava tai juuri päättynyt (tunnin sisällä). Muistiinpano ja läksy yhdellä napilla. */
+function NowLesson({ laksy }: { laksy: (moduleId: string) => void }) {
+  const d = useData()!;
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((x) => x + 1), 30000);
+    return () => clearInterval(t);
+  }, []);
+  const l = lessonNow(d);
+  const show = l.cur ? { h: l.cur, what: 'Nyt tunnilla' } : l.next ? { h: l.next, what: 'Seuraavaksi' } : l.prev && l.since <= 60 ? { h: l.prev, what: 'Äsken tunnilla' } : null;
+  if (!show) return null;
+  const { m, t } = show.h;
+  const after = l.cur && l.next;
+  return (
+    <section className={'tn' + (l.cur ? ' live' : '')} aria-labelledby="tn-h">
+      <h2 id="tn-h" className="eyebrow">
+        {show.what} · {fmtTime(t.start)}–{fmtTime(t.end)}
+      </h2>
+      <a className="tn-m" href={href(`moduuli/${m.id}`)}>
+        <b>{m.code}</b> <span>{m.name}</span>
+      </a>
+      <div className="tn-acts">
+        <button className="tn-b" aria-label={`Muistiinpano: ${m.code}`} onClick={() => create('muistiinpano', m.id, subjectOf(d, m)?.code)}>
+          <span aria-hidden="true">✎</span> Muistiinpano
+        </button>
+        <button className="tn-b ghost" aria-label={`Läksy: ${m.code}`} onClick={() => laksy(m.id)}>
+          <span aria-hidden="true">＋</span> Läksy
+        </button>
+      </div>
+      {after && (
+        <p className="tn-next">
+          Seuraavaksi {fmtTime(after.t.start)} · <b>{after.m.code}</b> {after.m.name}
+        </p>
+      )}
+    </section>
   );
 }
 

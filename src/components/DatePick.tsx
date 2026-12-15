@@ -113,7 +113,7 @@ export function DatePick({ value, onChange, near, marks = {}, placeholder = 'Val
         className={'dp-btn' + (value ? '' : ' empty')}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`${label}: ${value ? longDay(value) : 'ei valittu'}`}
+        aria-label={`${label}: ${value ? longDay(value) : placeholder}`}
         onClick={() => (open ? setOpen(false) : show())}
       >
         <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">

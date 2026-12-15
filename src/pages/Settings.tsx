@@ -143,6 +143,11 @@ export function Settings() {
             <span className="ptitle">Roskakori</span>
             <span className="date">{(() => { const n = d.pages.filter((p) => p.deleted).length; return n ? plural(n, 'sivu', 'sivua') : 'tyhjä'; })()} ›</span>
           </a>
+          <a className="pagerow soft" href={href('jakso?osa=lukujarjestys')}>
+            <span className="ico" aria-hidden="true">▦</span>
+            <span className="ptitle">Lukujärjestys</span>
+            <span className="date">{d.settings.lukkari ? plural(Object.keys(d.settings.lukkari.cells).length, 'tunti', 'tuntia') + ' viikossa' : 'ei vielä'} ›</span>
+          </a>
           {GOOGLE_CLIENT_ID && <SyncBox />}
           <div className="btn-pair">
             <button className="btn main" onClick={backup}>

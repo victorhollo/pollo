@@ -4,7 +4,8 @@ import { ModulePicker } from './components/ModulePicker';
 import { Search } from './components/Search';
 import { SyncBar } from './components/SyncBar';
 import { setSyncNote } from './lib/sync';
-import { useData } from './lib/db';
+import { useData, type Data } from './lib/db';
+import { lessonGuess } from './lib/lukkari';
 import { href, useRoute } from './lib/router';
 import { todayQueue } from './lib/stats';
 import { Home } from './pages/Home';
@@ -69,7 +70,7 @@ export function App() {
     else if (page === 'sivu' && parts[1]) body = <PageView id={parts[1]} tab={parts[2]} />;
     else if (page === 'uusi') body = <NewMaterial moduleId={query.get('moduuli') ?? undefined} folderId={query.get('kansio') ?? undefined} />;
     else if (page === 'kertaa') body = <Review key={query.toString()} query={query} />;
-    else if (page === 'jakso') body = <JaksoPage key={query.toString()} k={query.get('k') ?? undefined} />;
+    else if (page === 'jakso') body = <JaksoPage key={query.toString()} k={query.get('k') ?? undefined} osa={query.get('osa') ?? undefined} />;
     else if (page === 'harjoituskoe' && query.get('moduuli')) body = <Harjoituskoe key={query.toString()} moduleId={query.get('moduuli')!} />;
     else if (page === 'kortit') body = <CardsPage key={query.toString()} query={query} />;
     else if (page === 'roskakori') body = <Trash />;
@@ -115,7 +116,7 @@ export function App() {
         <ModulePicker
           title="Uusi sivu"
           ask="Mihin moduuliin?"
-          prefer={page === 'moduuli' ? parts[1] : page === 'sivu' ? data.pages.find((x) => x.id === parts[1])?.moduleId : query.get('moduuli') ?? undefined}
+          {...newPrefer(data, page === 'moduuli' ? parts[1] : page === 'sivu' ? data.pages.find((x) => x.id === parts[1])?.moduleId : query.get('moduuli') ?? undefined)}
           top={
             <div className="seg" role="group" aria-label="Sivun tyyppi">
               {kindsFor('MAA').map((k) => (
@@ -149,4 +150,11 @@ export function App() {
       </div>
     </>
   );
+}
+
+/** Ctrl+N: moduuli, jossa ollaan, tai lukujärjestyksen mukaan tunti, joka on nyt (tai juuri päättyi / alkaa pian). */
+function newPrefer(d: Data, here?: string): { prefer?: string; preferTag?: string } {
+  if (here) return { prefer: here };
+  const g = lessonGuess(d);
+  return g ? { prefer: g.m.id, preferTag: g.tag } : {};
 }

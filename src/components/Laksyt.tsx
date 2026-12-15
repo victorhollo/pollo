@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from '../App';
 import { addLaksy, deleteLaksy, getData, inJakso, restoreLaksy, updateLaksy, useData, type Laksy } from '../lib/db';
 import { chipLabel, dueLabel, schoolDays, showNow, sortLaksyt } from '../lib/laksyt';
+import { nextLessonDay } from '../lib/lukkari';
 import { DatePick } from './DatePick';
 
 export type LaksyOpen = { edit?: Laksy; moduleId?: string };
@@ -14,8 +15,11 @@ export function LaksyDialog({ edit, moduleId, onClose }: LaksyOpen & { onClose: 
   const [days] = useState(() => schoolDays(new Date(), 3));
   const [text, setText] = useState(edit?.text ?? '');
   const [mid, setMid] = useState(edit ? (edit.moduleId ?? '') : (moduleId ?? ''));
-  const [due, setDue] = useState<string | undefined>(edit ? edit.due : days[0]);
-  const [other, setOther] = useState(!!edit?.due && !days.includes(edit.due));
+  // ensi tunti lukujärjestyksen mukaan; uusi läksy menee sille päivälle, kunnes päivän valitsee itse
+  const ensiOf = (id: string) => nextLessonDay(d, d.modules.find((m) => m.id === id));
+  const [due, setDue] = useState<string | undefined>(() => (edit ? edit.due : (ensiOf(mid) ?? days[0])));
+  const [other, setOther] = useState(() => !!edit?.due && !days.includes(edit.due) && edit.due !== ensiOf(mid));
+  const touched = useRef(!!edit);
   const box = useRef<HTMLInputElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -34,6 +38,7 @@ export function LaksyDialog({ edit, moduleId, onClose }: LaksyOpen & { onClose: 
   const mods = d.modules.filter((m) => inJakso(m, d.settings.current)).sort((a, b) => (a.palkki ?? 9) - (b.palkki ?? 9));
   const picked = d.modules.find((m) => m.id === mid);
   if (picked && !mods.includes(picked)) mods.unshift(picked);
+  const ensi = nextLessonDay(d, picked);
   const t = clean(text);
 
   const save = () => {
@@ -56,7 +61,11 @@ export function LaksyDialog({ edit, moduleId, onClose }: LaksyOpen & { onClose: 
     toast('Läksy poistettu.', { label: 'Kumoa', run: () => restoreLaksy(was, at) });
     onClose();
   };
-  const when = (v: string | undefined, o = false) => (setDue(v), setOther(o));
+  const when = (v: string | undefined, o = false) => ((touched.current = true), setDue(v), setOther(o));
+  const pickModule = (id: string) => {
+    setMid(id);
+    if (!touched.current) (setDue(ensiOf(id) ?? days[0]), setOther(false));
+  };
 
   return (
     <div className="modal" onClick={onClose}>
@@ -80,11 +89,18 @@ export function LaksyDialog({ edit, moduleId, onClose }: LaksyOpen & { onClose: 
         <div className="field">
           <span id="lk-when">Mihin mennessä?</span>
           <div className="seg lk-when" role="group" aria-labelledby="lk-when">
-            {days.map((x) => (
-              <button key={x} type="button" aria-pressed={!other && due === x} onClick={() => when(x)}>
-                {chipLabel(x)}
+            {ensi && (
+              <button type="button" className="lk-ensi" aria-pressed={!other && due === ensi} onClick={() => when(ensi)}>
+                Ensi tunniksi · {chipLabel(ensi).replace(/^Huomenna$/, 'huomenna')}
               </button>
-            ))}
+            )}
+            {days
+              .filter((x) => x !== ensi)
+              .map((x) => (
+                <button key={x} type="button" aria-pressed={!other && due === x} onClick={() => when(x)}>
+                  {chipLabel(x)}
+                </button>
+              ))}
             <button type="button" aria-pressed={other} onClick={() => when(due, true)}>
               Muu päivä
             </button>
@@ -96,7 +112,7 @@ export function LaksyDialog({ edit, moduleId, onClose }: LaksyOpen & { onClose: 
         </div>
         <label className="field">
           <span>Moduuli</span>
-          <select value={picked?.id ?? ''} onChange={(e) => setMid(e.target.value)}>
+          <select value={picked?.id ?? ''} onChange={(e) => pickModule(e.target.value)}>
             <option value="">Ei moduulia</option>
             {mods.map((m) => (
               <option key={m.id} value={m.id}>
