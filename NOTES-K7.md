@@ -37,5 +37,5 @@ Ei tumma tila (99 kovakoodattua väriä, Mathbook-upotus jäisi vaaleaksi: liian
 - [x] 20 Asennettava sovellus + toimii ilman verkkoa (manifesti, service worker, päivitysilmoitus)
 
 ## Lopuksi
-- [ ] GLOSSARY (Läksy, Lukujärjestys, Koealue, Arvosana, Tauolla, Usein unohtuva), muisti
+- [x] GLOSSARY (Läksy, Lukujärjestys, Koealue, Arvosana, Tauolla, Usein unohtuva), muisti
 - [ ] Ennen/jälkeen-sivu, lupa julkaisuun (myös Jatka d16bd71)

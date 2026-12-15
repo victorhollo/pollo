@@ -22,6 +22,13 @@ Jakson viimeinen viikko, jolloin jakson moduulien kokeet pidetään.
 **Palkki**:
 Lukujärjestyksen tuntiryhmä, johon moduuli kuuluu jakson ajan. Palkki ratkaisee moduulin koepäivän, ellei moduulilla ole omaa koepäivää.
 
+**Lukujärjestys**:
+Viikon tunnit: jokaisella tunnilla on aika ja palkki. Sama lukujärjestys pätee joka jaksossa; palkin moduuli vaihtuu jaksoittain.
+_Avoid_: Lukkari
+
+**Hyppytunti**:
+Lukujärjestyksen tunti, jonka palkissa ei ole jaksossa moduulia.
+
 **Puolijakso**:
 Moduuli, joka kestää vain puolet jaksosta (alku- tai loppupuolisko). Alkupuoliskon moduulin koe on jakson puolivälissä, joten sillä on oma koepäivä. Samassa palkissa voi olla kaksi puolijakson moduulia peräkkäin.
 _Avoid_: puolikurssi
@@ -40,6 +47,16 @@ Palautteesta noussut toistuva virhe, joka kerrataan ennen seuraavaa vastausharjo
 **Koepäivä**:
 Päivä, jona moduulin koe on: palkin koepäivä tai moduulin oma. Kertaus ajastetaan sen mukaan.
 
+**Koealue**:
+Opettajan ilmoittamat asiat, jotka moduulin kokeessa voivat tulla. Opiskelija rastii kohdan, kun on kerrannut sen.
+
+**Arvosana**:
+Moduulin kokeesta saatu arvosana: 4–10, S (suoritettu) tai H (hylätty). Keskiarvoon lasketaan vain numerot, ja kaikkien aineiden keskiarvossa jokainen aine painaa yhtä paljon.
+
+**Läksy**:
+Opiskelijan itse kirjaama tehtävä, jolla voi olla päivä ja moduuli. Päiväksi voi valita moduulin seuraavan tunnin ("ensi tunniksi"). Tehty läksy rastitaan ja jää talteen.
+_Avoid_: Kotitehtävä
+
 **YO-koe**:
 Ylioppilastutkinnon koe yhdessä aineessa (äidinkielessä kaksi: lukutaito ja kirjoitustaito). Opiskelija valitsee kirjoituskerran, ja koko aineen kortit ajastetaan YO-päivään.
 _Avoid_: kirjoitukset (arkikieltä koko tutkinnolle)
@@ -49,6 +66,9 @@ YO-kokeeseen valmistautuessa jokainen jo käyty moduuli kerrataan kerran viikkos
 
 **Sivu**:
 Moduulin yksittäinen sisältö: muistiinpano, materiaali, ajatuskartta tai laskuvihko.
+
+**Kiinnitetty sivu**:
+Sivu, joka näkyy moduulin sivuista ensimmäisenä.
 
 **Kansio**:
 Moduulin sisäinen ryhmä sivuille (esim. MAA9:n "Tehtävät"). Kansion sivun nimeksi riittää tehtävänumero, koska moduuli ja kansio kertovat loput. Kansion poistaminen ei poista sen sivuja.
@@ -111,9 +131,29 @@ Kortti, jonka kysymys on laskutehtävä ja vastaus ratkaisu vaiheineen. Syntyy l
 **Sanakortti**:
 Kortti, jossa on sanapari kahdella kielellä ja jota kerrataan kumpaankin suuntaan.
 
+**Korttirivi**:
+Muistiinpanon rivi muodossa "kysymys :: vastaus". Rivistä tulee kortti yhdellä napilla. Kortti tunnistetaan kysymyksestä, joten vastauksen muuttaminen ei tee uutta korttia.
+_Avoid_: Pikakortti
+
+**Aukkokortti**:
+Kortti, jonka kysymys on lause, josta osa on piilotettu; vastaus on piilotettu osa.
+
 **Kertaus**:
 Korttien läpikäynti FSRS-aikataulun mukaan.
 _Avoid_: Review, toisto
+
+**Tauolla** (kortti):
+Kortti, joka ei tule kertaukseen eikä vaikuta muistiin, kunnes sen palauttaa.
+
+**Usein unohtuva** (kortti):
+Kortti, joka on unohtunut kertauksessa vähintään neljä kertaa. Se kannattaa muotoilla uudelleen tai laittaa tauolle.
+_Avoid_: Leech
+
+**Muisti**:
+Arvio siitä, kuinka suuren osan jo kerratuista korteista opiskelija muistaa juuri nyt. Lasketaan moduulille, aineelle tai kaikille korteille.
+
+**Putki**:
+Peräkkäiset päivät, joina opiskelija on kerrannut kortteja tai tehnyt visan. Tämä päivä lasketaan mukaan vasta, kun jotain on tehty.
 
 **Visa**:
 Joukko kysymyksiä sivun sisällöstä, ja niihin annetut vastaukset saavat pisteet.
@@ -143,3 +183,9 @@ Käyttäjän itse lataama tiedosto kaikista tiedoista, jonka voi palauttaa myöh
 **Vienti**:
 Sivun tai moduulin tallennus PDF- tai Markdown-tiedostoksi muualla käytettäväksi.
 _Avoid_: Tulostus
+
+**Ilman verkkoa**:
+Pöllö aukeaa ja toimii ilman yhteyttä, kun se on kerran avattu verkossa. Vain tekoäly ja synkka tarvitsevat verkon; synkka jatkuu, kun yhteys palaa.
+
+**Asennettu sovellus**:
+Pöllö lisättynä laitteen aloitusnäytölle tai sovelluksiin, jolloin se aukeaa omaan ikkunaansa.
