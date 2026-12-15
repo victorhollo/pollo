@@ -32,7 +32,7 @@ Ei tumma tila (99 kovakoodattua väriä, Mathbook-upotus jäisi vaaleaksi: liian
 
 ## F. Muut
 - [x] 17 Kumoa ilmoituksessa kaikkiin perumattomiin muutoksiin: roskakoriin, kortin poisto ja tauko (myös kertauksessa, sama pino kuin Peru), kansion poisto, läksyn poisto, sivun siirto (moduuli, kansio, veto), moduulin poisto jaksosta, version palautus, varmuuskopion palautus, korttien lisäys (tuonti listana, visa, harjoitus, muistiinpano). Tuonti kertoo, montako oli jo sivulla. Lopullinen poisto ja laitteen tyhjennys kysyvät varmistuksen
-- [ ] 18 Tilastot: putki, viikko, 16 viikon kalenteri, tulevat 7 päivää, aineiden muisti, arvosanat
+- [x] 18 Tilastot: putki (ja pisin putki), 7 päivän vastaukset, 16 viikon kalenteri (vihje, "Näytä lukuina"), tulevat 7 päivää (tänään = Kertaus-luku), korttien tila, aineiden muisti heikoin ensin, aineiden keskiarvot. Linkki etusivulta (kun on tehty jotain) ja kertauksen lopusta
 - [ ] 19 Pikanäppäimet-ikkuna (?)
 - [ ] 20 Asennettava sovellus + toimii ilman verkkoa (manifesti, service worker, päivitysilmoitus)
 

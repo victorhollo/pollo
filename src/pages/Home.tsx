@@ -5,7 +5,7 @@ import { HomeLaksyt, LaksyDialog, type LaksyOpen } from '../components/Laksyt';
 import { Ring, ICON, memClass, pct } from '../components/ui';
 import { cardsOfModule, examDateOf, folderOf, inJakso, jaksoEnd, jaksoKey, kestoLabel, nextJakso, pagesOf, parseJakso, subjectOf, useData, type Data, type Module } from '../lib/db';
 import { go, href } from '../lib/router';
-import { daysTo, memory, plural, todayQueue } from '../lib/stats';
+import { daysTo, memory, plural, streak, todayQueue } from '../lib/stats';
 import { create, kindsFor, NEW_KINDS } from './Module';
 import { Drop } from '../components/Drop';
 import { pageTitle } from '../lib/title';
@@ -90,6 +90,7 @@ export function Home() {
   const days = [...Object.values(d.jaksot.find((j) => j.key === cur)?.examDays ?? {}), ...nowMods.map((m) => m.examDate)].filter((x): x is string => !!x).sort();
   const over = days.length > 0 && (daysTo(days[days.length - 1]) ?? 0) < 0;
   const yo = yoDays(d)[0];
+  const putki = streak(d);
   const weakest = d.modules
     .filter((m) => mem.get(m.id) != null && index(d, jaksoEnd(m)) < now && mem.get(m.id)! < 0.75)
     .sort((a, b) => mem.get(a.id)! - mem.get(b.id)!)
@@ -166,6 +167,12 @@ export function Home() {
                 <span>Merkitse YO-kokeet →</span>
               </a>
             )
+          )}
+          {(d.log.length > 0 || d.quizzes.length > 0 || d.modules.some((m) => m.grade != null)) && (
+            <a className="yo-line ti-line" href={href('tilastot')}>
+              <b>Tilastot</b>
+              <span>{putki ? `${plural(putki, 'päivä', 'päivää')} putkeen →` : 'putki, muisti ja arvosanat →'}</span>
+            </a>
           )}
         </aside>
 

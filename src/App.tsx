@@ -20,6 +20,7 @@ import { Trash } from './pages/Trash';
 import { CardsPage } from './pages/Cards';
 import { KysyPage } from './pages/Kysy';
 import { YoPage } from './pages/Yo';
+import { TilastotPage } from './pages/Tilastot';
 
 /** Ilmoituksen nappi, esim. Kumoa. */
 export type ToastAct = { label: string; run: () => void };
@@ -76,6 +77,7 @@ export function App() {
     else if (page === 'roskakori') body = <Trash />;
     else if (page === 'asetukset') body = <Settings />;
     else if (page === 'yo') body = <YoPage />;
+    else if (page === 'tilastot') body = <TilastotPage />;
     else if (page === 'kysy') body = <KysyPage key={(query.get('moduuli') ?? '') + (query.get('aine') ?? '')} query={query} />;
     else body = <Home />;
   }

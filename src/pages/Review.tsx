@@ -295,6 +295,11 @@ export function Review({ query }: { query: URLSearchParams }) {
                 Harjoittele uudelleen
               </button>
             )}
+            {!nothing && !cram && (
+              <a className="btn ghost" href={href('tilastot')}>
+                Tilastot
+              </a>
+            )}
           </div>
         </div>
       </div>
