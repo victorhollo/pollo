@@ -21,11 +21,27 @@ import { CardsPage } from './pages/Cards';
 import { KysyPage } from './pages/Kysy';
 import { YoPage } from './pages/Yo';
 import { TilastotPage } from './pages/Tilastot';
+import { KeysDialog, type KeyGroup } from './components/Keys';
 
 /** Ilmoituksen nappi, esim. Kumoa. */
 export type ToastAct = { label: string; run: () => void };
 let showToast: (t: string, act?: ToastAct) => void = () => {};
 export const toast = (t: string, act?: ToastAct) => showToast(t, act);
+let openKeys = () => {};
+/** Pikanäppäimet-ikkuna (asetuksista). */
+export const showKeys = () => openKeys();
+
+/** Minkä sivun näppäimet näytetään ikkunassa ensin. */
+function keysHere(page: string, parts: string[], d: Data | null): KeyGroup | undefined {
+  if (page === 'kertaa') return 'kertaus';
+  if (page === 'kortit') return 'kortti';
+  if (page !== 'sivu' || !d) return;
+  const type = d.pages.find((p) => p.id === parts[1])?.type;
+  if (parts[2] === 'visa') return 'visa';
+  if (parts[2] === 'kortit') return 'kortti';
+  if (type === 'ajatuskartta') return 'kartta';
+  if (type === 'muistiinpano') return 'muistiinpano';
+}
 
 export function App() {
   const data = useData();
@@ -35,7 +51,7 @@ export function App() {
   // ilmoitus pysyy, kun hiiri tai kohdistus on sen päällä (ehtii painaa Kumoa)
   const hold = () => clearTimeout(timer.current);
   const later = (ms: number) => (clearTimeout(timer.current), (timer.current = window.setTimeout(() => setMsg(null), ms)));
-  const [modal, setModal] = useState<'' | 'new' | 'search'>('');
+  const [modal, setModal] = useState<'' | 'new' | 'search' | 'keys'>('');
   const [kind, setKind] = useState<NewKind>('muistiinpano');
   useEffect(() => {
     showToast = (t, act) => {
@@ -43,6 +59,7 @@ export function App() {
       later(act ? 8000 : t.length > 80 ? 6000 : 2600);
     };
     setSyncNote((t) => showToast(t));
+    openKeys = () => setModal('keys');
   }, []);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -55,6 +72,9 @@ export function App() {
       } else if (((e.ctrlKey || e.metaKey) && key === 'k') || (!typing && key === '/')) {
         e.preventDefault();
         setModal('search');
+      } else if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === '?') {
+        e.preventDefault();
+        setModal((m) => (m === 'keys' ? '' : 'keys'));
       }
     };
     addEventListener('keydown', k);
@@ -138,6 +158,7 @@ export function App() {
         />
       )}
       {data && modal === 'search' && <Search onClose={() => setModal('')} />}
+      {modal === 'keys' && <KeysDialog here={keysHere(page, parts, data)} onClose={() => setModal('')} />}
       <div className="toast-at" role="status" aria-live="polite">
         {msg && (
           <div className={'toast' + (msg.act ? ' has-act' : '')} onMouseEnter={hold} onMouseLeave={() => later(3000)} onFocus={hold} onBlur={() => later(3000)}>

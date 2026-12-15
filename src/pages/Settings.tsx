@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { toast } from '../App';
+import { showKeys, toast } from '../App';
 import { href } from '../lib/router';
 import { plural } from '../lib/stats';
 import { cleanKey, loadAi, PROVIDERS, saveAi, testConnection, type AiSettings, type Provider } from '../lib/ai';
@@ -175,12 +175,13 @@ export function Settings() {
           </div>
           <h2 className="gap24">Pikanäppäimet</h2>
           <div className="small muted">
-            Missä tahansa: <b>N</b> uusi sivu, <b>Ctrl K</b> tai <b>/</b> haku.
+            Missä tahansa: <b>N</b> uusi sivu, <b>Ctrl K</b> tai <b>/</b> haku, <b>?</b> kaikki pikanäppäimet.
             <br />
             Kertauksessa: <b>välilyönti</b> näyttää vastauksen, <b>1–4</b> arvioi (Uudelleen, Vaikea, Osasin, Helppo).
-            <br />
-            Visassa: <b>1–4</b> valitsee vastauksen, <b>Enter</b> jatkaa.
           </div>
+          <button className="btn ky-open" onClick={showKeys}>
+            Näytä kaikki pikanäppäimet
+          </button>
         </div>
       </div>
     </>
