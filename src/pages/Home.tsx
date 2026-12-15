@@ -284,7 +284,7 @@ function Timeline({ d, now, mem }: { d: Data; now: number; mem: Map<string, numb
                       <button
                         key={m.id}
                         className={'tl-b ' + memClass(mem.get(m.id))}
-                        title={`${m.code} ${m.name}${kestoLabel(m) ? ` · ${kestoLabel(m)}` : ''} · muisti ${pct(mem.get(m.id) ?? null)}${index(d, jaksoEnd(m)) < now && mem.get(m.id) != null ? ' · klikkaa: kertaa' : ''}`}
+                        title={`${m.code} ${m.name}${kestoLabel(m) ? ` · ${kestoLabel(m)}` : ''} · muisti ${pct(mem.get(m.id) ?? null)}${m.grade != null ? ` · arvosana ${m.grade}` : ''}${index(d, jaksoEnd(m)) < now && mem.get(m.id) != null ? ' · klikkaa: kertaa' : ''}`}
                         onClick={() => click(m)}
                       >
                         {m.code}

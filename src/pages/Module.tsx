@@ -5,7 +5,7 @@ import { importMathbook } from '../lib/mbImport';
 import { Export } from '../components/Export';
 import { moduleDoc } from '../lib/export';
 import { Ring, hueStyle, ICON, pct, shortDate } from '../components/ui';
-import { addFolder, addPage, cardsOfModule, deleteFolder, getData, restoreFolder, foldersOf, movePage, natCmp, renameFolder, type Folder, type Page, examDateOf, examNear, jaksoKey, jaksoLabel, KESTOT, kestoLabel, kestoOf, ownExam, pagesOf, reorderPages, setKesto, type Kesto, subjectOf, updateModule, useData, type Data } from '../lib/db';
+import { addFolder, addPage, cardsOfModule, deleteFolder, getData, restoreFolder, foldersOf, movePage, natCmp, renameFolder, type Folder, type Page, examDateOf, examNear, jaksoKey, jaksoLabel, KESTOT, kestoLabel, kestoOf, ownExam, pagesOf, reorderPages, setKesto, type Kesto, type Grade, subjectOf, updateModule, useData, type Data } from '../lib/db';
 import { DatePick, longDay } from '../components/DatePick';
 import { go, href } from '../lib/router';
 import { cardCounts, daysTo, examLabel, memory, plural } from '../lib/stats';
@@ -15,6 +15,8 @@ import { kindFor, newHarjoitus } from '../lib/harjoitus';
 import { readiness, upcoming } from '../lib/exam';
 import { noteText } from '../lib/note';
 import { Koealue } from '../components/Koealue';
+import { Arvosana } from '../components/Arvosana';
+import { GRADES, GRADE_NAME } from '../lib/grades';
 
 export function Missing() {
   return (
@@ -170,6 +172,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
             {plural(pages.length, 'sivu', 'sivua')} · {plural(cc.total, 'kortti', 'korttia')}
             {cc.total > 0 ? ` · muisti ${pct(mem)}` : ''}
             {ex ? ` · ${ex.toLowerCase()}` : exam ? ` · koe oli ${new Date(exam).toLocaleDateString('fi-FI')}` : ''}
+            {m.grade != null ? ` · arvosana ${m.grade}` : ''}
           </div>
         </div>
         {cc.total > 0 && (
@@ -198,6 +201,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
         );
       })()}
       {(m.koealue?.length || (daysTo(exam) ?? -1) >= 0) && <Koealue m={m} pages={pages} />}
+      {(m.grade != null || (daysTo(exam) ?? 0) < 0) && <Arvosana m={m} subject={s} mods={d.modules.filter((x) => x.subjectId === m.subjectId)} exam={exam} />}
       {edit && (
         <div className="card stack" style={{ marginBottom: 20 }}>
           <div className="grid g2">
@@ -244,6 +248,15 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
                 onChange={(v) => updateModule(id, { examDate: v })}
               />
             </div>
+            <label className="field">
+              <span>Arvosana</span>
+              <select value={m.grade ?? ''} onChange={(e) => updateModule(id, { grade: e.target.value ? ((Number(e.target.value) || e.target.value) as Grade) : undefined })}>
+                <option value="">Ei vielä</option>
+                {GRADES.map((g) => (
+                  <option key={g} value={g}>{g}{GRADE_NAME[g] ? ` (${GRADE_NAME[g]})` : ''}</option>
+                ))}
+              </select>
+            </label>
           </div>
           <div className="small muted">Muutokset tallentuvat heti.</div>
         </div>

@@ -7,6 +7,7 @@ import { examsOf, nextYo } from '../lib/yo';
 import { longDay } from '../components/DatePick';
 import { Missing } from './Module';
 import { pageTitle } from '../lib/title';
+import { average, fmtAvg } from '../lib/grades';
 
 export function SubjectPage({ id }: { id: string }) {
   const d = useData()!;
@@ -35,12 +36,17 @@ export function SubjectPage({ id }: { id: string }) {
           </a>
         </p>
       )}
+      {(() => {
+        const a = average(mods);
+        return a && <p className="small sub-avg">Keskiarvo <b>{fmtAvg(a.avg)}</b> · {plural(a.n, 'arvosana', 'arvosanaa')}</p>;
+      })()}
       <div className="pages">
         {mods.map((m) => (
           <a key={m.id} className="pagerow subrow" href={href(`moduuli/${m.id}`)}>
             <b className="mcode">{m.code}</b>
             <span className="ptitle ell">{m.name}</span>
             <span className="date">{m.jakso ? jaksoLabel(d, m.jakso) : 'ei jaksoa'} · {plural(pagesOf(d, m.id).length, 'sivu', 'sivua')}</span>
+            {m.grade != null && <b className="grade-b" aria-label={`Arvosana ${m.grade}`} title="Arvosana">{m.grade}</b>}
             <Ring v={memory(cardsOfModule(d, m.id))} hue={s.hue} />
           </a>
         ))}

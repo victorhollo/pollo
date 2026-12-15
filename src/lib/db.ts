@@ -32,8 +32,12 @@ export interface Module {
   practice?: { at: number; qs: (QuizQ & { pageId: string })[] };
   /** opettajan ilmoittama koealue kohtina; done = milloin rastittu kerratuksi */
   koealue?: KoeKohta[];
+  /** opettajan antama arvosana: 4–10, S = suoritettu, H = hylätty */
+  grade?: Grade;
   created: number;
 }
+
+export type Grade = 4 | 5 | 6 | 7 | 8 | 9 | 10 | 'S' | 'H';
 
 export interface KoeKohta {
   id: string;

@@ -24,7 +24,7 @@ Ei tumma tila (99 kovakoodattua väriä, Mathbook-upotus jäisi vaaleaksi: liian
 
 ## D. Moduuli
 - [x] 13 Koealue: opettajan ilmoittamat kohdat rastilistana (liitä monta riviä kerralla), näkyy koeviikolla; kohta voi osua sivun nimeen (linkki)
-- [ ] 14 Arvosanat: moduulin arvosana (4–10 tai S), aineen ja kaikkien aineiden keskiarvo
+- [x] 14 Arvosanat: moduulin arvosana (4–10, S, H) yhdellä napautuksella kokeen jälkeen tai muokkauspaneelista, aineen keskiarvo moduulissa ja oppiaineen sivulla (kaikkien aineiden keskiarvo tulee Tilastoihin, kohta 18). Samalla: tyhjän moduulin isot laatat 3 + 2 riviin (Vastausharjoitus meni reunan yli)
 
 ## E. Suunnittelu
 - [ ] 15 Läksyt: teksti + päivä (+ moduuli), etusivulla ja moduulissa, rasti, "ensi tunniksi"

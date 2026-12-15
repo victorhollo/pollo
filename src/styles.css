@@ -679,6 +679,9 @@ div.crumb a:hover { color: var(--text); }
 .tiles.compact .tile .ti { grid-row: auto; width: 32px; height: 32px; font-size: 15px; }
 .tiles.compact .tile .th { display: none; }
 @media (min-width: 641px) {
+  /* isot laatat: 3 + 2 riviin, ettei pitkä nimi (Vastausharjoitus) mene reunan yli */
+  .tiles:not(.compact) { display: flex; flex-wrap: wrap; }
+  .tiles:not(.compact) .tile { flex: 1 1 230px; }
   .tiles.compact { display: flex; flex-wrap: wrap; }
   .tiles.compact .tile { padding: 8px 18px 8px 10px; column-gap: 10px; }
   .tiles.compact .tile .ti { width: 30px; height: 30px; font-size: 14px; }
@@ -1108,4 +1111,18 @@ div.crumb a.crumb-f { gap: 6px; }
   .ka-row textarea { flex-basis: calc(100% - 78px); }
   .ka-page { order: 3; max-width: 100%; margin: -4px 0 6px 36px; }
   .ka-del { opacity: 1; }
+}
+
+/* arvosana */
+.grade { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 20px; }
+.grade h2 { margin: 0; font-size: 18px; }
+.grade p { margin: 2px 0 0; }
+.grade-seg { background: var(--card); }
+.grade-seg button { min-width: 40px; min-height: 40px; padding: 0 10px; justify-content: center; font-size: var(--m); font-variant-numeric: tabular-nums; }
+.grade-b { flex: none; min-width: 32px; height: 32px; padding: 0 8px; display: inline-grid; place-items: center; border-radius: 99px; background: var(--card2); color: var(--text); font-variant-numeric: tabular-nums; }
+.sub-avg { margin: 0 0 12px; }
+.sub-avg b { font-size: var(--m); }
+@media (max-width: 600px) {
+  .grade-seg { display: grid; grid-template-columns: repeat(9, 1fr); width: 100%; border-radius: 22px; }
+  .grade-seg button { min-width: 0; min-height: 44px; padding: 0; }
 }
