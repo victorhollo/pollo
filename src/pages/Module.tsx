@@ -16,6 +16,7 @@ import { readiness, upcoming } from '../lib/exam';
 import { noteText } from '../lib/note';
 import { Koealue } from '../components/Koealue';
 import { Arvosana } from '../components/Arvosana';
+import { LaksyDialog, ModuleLaksyt, type LaksyOpen } from '../components/Laksyt';
 import { GRADES, GRADE_NAME } from '../lib/grades';
 
 export function Missing() {
@@ -87,6 +88,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
   const [edit, setEdit] = useState(false);
   const [drag, setDrag] = useState<string | null>(null);
   const [q, setQ] = useState('');
+  const [lk, setLk] = useState<LaksyOpen | null>(null);
   if (!m) return <Missing />;
   const s = subjectOf(d, m);
   const pages = pagesOf(d, id);
@@ -152,6 +154,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
         </div>
         <div className="acts">
           <button className="btn ghost" aria-expanded={edit} onClick={() => setEdit(!edit)}>{edit ? 'Valmis' : 'Muokkaa'}</button>
+          <button className="btn ghost" onClick={() => setLk({ moduleId: id })}>＋ Läksy</button>
           {pages.length > 0 && <a className="btn ghost" href={href(`kysy?moduuli=${id}`)}>Kysy</a>}
           {allCards > 0 && <a className="btn ghost" href={href(`kortit?moduuli=${id}`)}>Kortit</a>}
           {pages.length > 0 && <Export doc={() => moduleDoc(d, id)} />}
@@ -202,6 +205,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
       })()}
       {(m.koealue?.length || (daysTo(exam) ?? -1) >= 0) && <Koealue m={m} pages={pages} />}
       {(m.grade != null || (daysTo(exam) ?? 0) < 0) && <Arvosana m={m} subject={s} mods={d.modules.filter((x) => x.subjectId === m.subjectId)} exam={exam} />}
+      <ModuleLaksyt moduleId={id} open={setLk} />
       {edit && (
         <div className="card stack" style={{ marginBottom: 20 }}>
           <div className="grid g2">
@@ -327,6 +331,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
         </div>
       )}
       {!words.length && <div className="pages">{loose.map((p) => row(p, true))}</div>}
+      {lk && <LaksyDialog {...lk} onClose={() => setLk(null)} />}
     </div>
   );
 }

@@ -1126,3 +1126,45 @@ div.crumb a.crumb-f { gap: 6px; }
   .grade-seg { display: grid; grid-template-columns: repeat(9, 1fr); width: 100%; border-radius: 22px; }
   .grade-seg button { min-width: 0; min-height: 44px; padding: 0; }
 }
+
+/* Läksyt: etusivun Tänään-palstassa (tumma) ja moduulin sivulla (kortti) */
+.lk-first { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin-top: -8px; padding: 0 16px 0 12px; border: 1.5px dashed #FFFFFF4D; border-radius: 99px; background: transparent; color: #FFFFFFE6; font: inherit; font-size: var(--s); font-weight: 600; cursor: pointer; }
+.lk-first:hover { background: #FFFFFF14; border-color: #FFFFFF80; }
+.lk-first b { color: var(--accent); font-size: 16px; line-height: 1; }
+.lk-home { display: flex; flex-direction: column; margin-top: -8px; }
+.lk-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.lk-home .lk-head { margin-bottom: 4px; }
+.lk-home .lk-head h2 { flex: 1; margin: 0; }
+.lk-plus { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 99px; background: #FFFFFF1F; color: #fff; font: inherit; font-size: 20px; line-height: 1; cursor: pointer; }
+.lk-plus:hover { background: #FFFFFF38; }
+.lk-list { list-style: none; margin: 0; padding: 0; }
+.lk-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-top: 1px solid var(--card2); }
+.lk-home .lk-row { border-color: #FFFFFF22; }
+.lk-row > input[type='checkbox'] { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--good); cursor: pointer; }
+.lk-home .lk-row > input[type='checkbox'] { accent-color: var(--accent); }
+.lk-t { flex: 1; min-width: 0; display: block; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: var(--m); line-height: 1.35; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.lk-t:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.lk-t b { font-size: var(--s); font-weight: 700; letter-spacing: .02em; color: var(--muted); }
+.lk-home .lk-t b { color: #FFFFFFB3; }
+.lk-due { flex: none; padding-top: 2px; font-size: var(--s); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lk-home .lk-due { color: #FFFFFFB3; }
+.lk-due.late { color: var(--bad); font-weight: 700; }
+.lk-home .lk-due.late { color: var(--accent); }
+.lk-row.done .lk-t span { color: var(--muted); text-decoration: line-through; text-decoration-color: rgb(65 89 106 / .5); }
+.lk-home .lk-row.done .lk-t span { color: #FFFFFFB3; text-decoration-color: #FFFFFF66; }
+.lk-more { align-self: flex-start; padding: 8px 0 0; border: 0; background: none; color: #FFFFFFE6; font: inherit; font-size: var(--s); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.lk-mod { margin: 0 0 20px; padding: 20px 24px; }
+.lk-mod .lk-head h2 { margin: 0; font-size: 18px; }
+.lk-mod .lk-list { margin-top: 10px; }
+.lk-mod .lk-row:first-child { border-top: 0; }
+.lk-past { margin-left: auto; }
+.mi-sep { height: 1px; margin: 4px 8px; background: var(--line); }
+.lk-dlg { gap: 16px; }
+.lk-dlg .seg { background: var(--card2); }
+.lk-dlg .field .dp { margin-top: 4px; }
+.lk-acts { margin-top: 4px; }
+.lk-del { margin-left: auto; color: var(--bad); }
+.lk-del:hover { color: var(--bad); background: #F8ECED; }
+@media (max-width: 640px) {
+  .lk-mod { padding: 16px; }
+}

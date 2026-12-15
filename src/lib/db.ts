@@ -137,6 +137,16 @@ export interface Jakso {
   examDays: Record<number, string>; // palkki → yyyy-mm-dd
 }
 
+/** Läksy: mitä pitää tehdä ja mihin mennessä. done = milloin merkitty tehdyksi. */
+export interface Laksy {
+  id: string;
+  text: string;
+  due?: string; // yyyy-mm-dd
+  moduleId?: string;
+  done?: number;
+  created: number;
+}
+
 export interface Settings {
   startYear?: number; // lukuvuosi, jona lukio alkoi (2025 = 2025–26)
   current?: string; // nykyinen jakso
@@ -153,15 +163,16 @@ export interface Data {
   folders: Folder[];
   jaksot: Jakso[];
   versions: Version[];
+  laksyt: Laksy[];
   settings: Settings;
 }
 
-export const LISTS = ['subjects', 'modules', 'pages', 'cards', 'log', 'quizzes', 'folders', 'jaksot', 'versions'] as const;
+export const LISTS = ['subjects', 'modules', 'pages', 'cards', 'log', 'quizzes', 'folders', 'jaksot', 'versions', 'laksyt'] as const;
 export type Key = (typeof LISTS)[number] | 'settings';
 export const KEYS: Key[] = [...LISTS, 'settings'];
 const VERSION = 2;
 
-const empty = (): Data => ({ subjects: [], modules: [], pages: [], cards: [], log: [], quizzes: [], folders: [], jaksot: [], versions: [], settings: {} });
+const empty = (): Data => ({ subjects: [], modules: [], pages: [], cards: [], log: [], quizzes: [], folders: [], jaksot: [], versions: [], laksyt: [], settings: {} });
 let data: Data = empty();
 let ready = false;
 const subs = new Set<() => void>();
@@ -424,6 +435,36 @@ export function deleteModuleIfEmpty(id: string) {
   data.modules = data.modules.filter((m) => m.id !== id);
   save('modules');
   return true;
+}
+
+/* ---------- läksyt ---------- */
+
+export function addLaksy(l: Omit<Laksy, 'id' | 'created'>): Laksy {
+  const x = { ...l, id: uid(), created: Date.now() } as Laksy & Record<string, unknown>;
+  for (const k of Object.keys(x)) if (x[k] === undefined) delete x[k]; // tyhjät kentät pois
+  data.laksyt = [...data.laksyt, x];
+  save('laksyt');
+  return x;
+}
+/** Muutos; undefined-arvo poistaa kentän. */
+export function updateLaksy(id: string, patch: Partial<Omit<Laksy, 'id' | 'created'>>) {
+  data.laksyt = data.laksyt.map((l) => {
+    if (l.id !== id) return l;
+    const n = { ...l, ...patch } as Record<string, unknown>;
+    for (const k of Object.keys(n)) if (n[k] === undefined) delete n[k];
+    return n as unknown as Laksy;
+  });
+  save('laksyt');
+}
+export function deleteLaksy(id: string) {
+  data.laksyt = data.laksyt.filter((l) => l.id !== id);
+  save('laksyt');
+}
+/** Kumoa: poistettu läksy takaisin samalle paikalle. */
+export function restoreLaksy(l: Laksy, at: number) {
+  if (data.laksyt.some((x) => x.id === l.id)) return;
+  data.laksyt = [...data.laksyt.slice(0, at), l, ...data.laksyt.slice(at)];
+  save('laksyt');
 }
 
 /** Find the LOPS subject a module code belongs to (BI2 → Biologia). */

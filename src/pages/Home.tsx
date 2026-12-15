@@ -1,6 +1,7 @@
 // Päänäkymä B "Arkki": tänään-palsta + jakson moduulit numeroituna arkilla + muistiaikajana (koko lukio).
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ExamPlan } from '../components/ExamPlan';
+import { HomeLaksyt, LaksyDialog, type LaksyOpen } from '../components/Laksyt';
 import { Ring, ICON, memClass, pct } from '../components/ui';
 import { cardsOfModule, examDateOf, folderOf, inJakso, jaksoEnd, jaksoKey, kestoLabel, nextJakso, pagesOf, parseJakso, subjectOf, useData, type Data, type Module } from '../lib/db';
 import { go, href } from '../lib/router';
@@ -59,6 +60,7 @@ const groups = (xs: { m: Module; n: number | null; date: string }[]) => {
 
 export function Home() {
   const d = useData()!;
+  const [lk, setLk] = useState<LaksyOpen | null>(null);
   if (!d.settings.startYear || !d.settings.current)
     return (
       <div className="narrow gap48">
@@ -118,6 +120,7 @@ export function Home() {
           ) : (
             <p className="lab" style={{ margin: 0 }}>{d.cards.length ? 'Kaikki kerrattu tältä päivältä.' : 'Kortteja ei vielä ole. Tee niitä muistiinpanoista, niin kertaus alkaa.'}</p>
           )}
+          <HomeLaksyt open={setLk} />
           <hr />
           {first.length ? (
             <div className="ex">
@@ -196,18 +199,28 @@ export function Home() {
                     <span className="last">Ei vielä sivuja</span>
                   )}
                   {mem.get(m.id) != null ? <Ring v={mem.get(m.id)!} /> : <span aria-hidden="true" />}
-                  <Drop btnClass="add-c" caret={false} label={<i>+</i>} title="Uusi sivu" ariaLabel={`Uusi sivu: ${m.code}`} menuClass="kinds">
-                    {(close) =>
-                      kindsFor(code).map((k) => (
-                        <button key={k} role="menuitem" className="mi kind" onClick={() => (close(), create(k, m.id, code))}>
-                          <span className="ki" aria-hidden="true">{NEW_KINDS[k].icon}</span>
+                  <Drop btnClass="add-c" caret={false} label={<i>+</i>} title="Uusi sivu tai läksy" ariaLabel={`Lisää: ${m.code}`} menuClass="kinds">
+                    {(close) => (
+                      <>
+                        {kindsFor(code).map((k) => (
+                          <button key={k} role="menuitem" className="mi kind" onClick={() => (close(), create(k, m.id, code))}>
+                            <span className="ki" aria-hidden="true">{NEW_KINDS[k].icon}</span>
+                            <span>
+                              <b>{NEW_KINDS[k].label}</b>
+                              <span className="small muted">{NEW_KINDS[k].hint}</span>
+                            </span>
+                          </button>
+                        ))}
+                        <div className="mi-sep" role="separator" />
+                        <button role="menuitem" className="mi kind" onClick={() => (close(), setLk({ moduleId: m.id }))}>
+                          <span className="ki" aria-hidden="true">✓</span>
                           <span>
-                            <b>{NEW_KINDS[k].label}</b>
-                            <span className="small muted">{NEW_KINDS[k].hint}</span>
+                            <b>Läksy</b>
+                            <span className="small muted">Muista, mitä pitää tehdä ensi kerraksi</span>
                           </span>
                         </button>
-                      ))
-                    }
+                      </>
+                    )}
                   </Drop>
                 </li>
               );
@@ -236,6 +249,7 @@ export function Home() {
         </div>
         <Timeline d={d} now={now} mem={mem} />
       </section>
+      {lk && <LaksyDialog {...lk} onClose={() => setLk(null)} />}
     </>
   );
 }

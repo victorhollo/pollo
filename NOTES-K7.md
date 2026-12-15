@@ -27,7 +27,7 @@ Ei tumma tila (99 kovakoodattua väriä, Mathbook-upotus jäisi vaaleaksi: liian
 - [x] 14 Arvosanat: moduulin arvosana (4–10, S, H) yhdellä napautuksella kokeen jälkeen tai muokkauspaneelista, aineen keskiarvo moduulissa ja oppiaineen sivulla (kaikkien aineiden keskiarvo tulee Tilastoihin, kohta 18). Samalla: tyhjän moduulin isot laatat 3 + 2 riviin (Vastausharjoitus meni reunan yli)
 
 ## E. Suunnittelu
-- [ ] 15 Läksyt: teksti + päivä (+ moduuli), etusivulla ja moduulissa, rasti, "ensi tunniksi"
+- [x] 15 Läksyt: teksti + päivä (3 seuraavaa koulupäivää, muu päivä, ei päivää) + moduuli; etusivun Tänään-palstassa (5 kerrallaan) ja moduulin sivulla (Tehdyt tallessa); rasti, muokkaus, poisto + Kumoa; moduulin +-valikossa "Läksy". "Ensi tunniksi" tulee lukujärjestyksen (16) mukana
 - [ ] 16 Lukujärjestys palkeittain: etusivulla "Nyt tunnilla" / "Seuraavaksi" + muistiinpano yhdellä napilla; Ctrl+N ehdottaa
 
 ## F. Muut
