@@ -27,7 +27,7 @@ YO-näkymä kokoaa oppiaineen kaikki moduulit yhteen.
 - Selaimelta pyydetään pysyvä tallennus (ettei selain siivoa tietoja)
 - Google Drive -synkka automaattisesti (Ratsun tapa ja sama Google-sovellus), myös toinen laite
 - Roskakori (poistettu palautettavissa 30 pv), sivun versiohistoria, vienti PDF:ksi tai Markdowniksi
-- Julkaisu GitHub Pagesiin (victorhollo/pollo), vasta luvallasi
+- Julkaistu 15.12.2026: https://victorhollo.github.io/pollo/
 
 ### 2. Muistiinpanoeditori
 - Kunnon editori (TipTap): otsikot, listat, lihavointi, korostusvärit, taulukot, kuvat, "Muista!"-laatikot ja avattavat osiot

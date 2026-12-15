@@ -29,4 +29,4 @@ Ei pushia eikä julkaisua ilman lupaa (kysytään lopuksi). Joka kohdan jälkeen
 
 ## E. Lopuksi
 - [x] E1 Kaikki sivut läpi 1000x650 + puhelin, kaikki testit, build (4377), muisti
-- [ ] E2 Kysy käyttäjältä lupa julkaisuun (Pöllö + Mathbookin upotustila) ja Drive-synkan kokeilu oikealla tilillä
+- [x] E2 Kysy käyttäjältä lupa julkaisuun (Pöllö + Mathbookin upotustila) ja Drive-synkan kokeilu oikealla tilillä
