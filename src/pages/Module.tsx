@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Export } from '../components/Export';
 import { moduleDoc } from '../lib/export';
 import { Ring, hueStyle, ICON, pct, shortDate } from '../components/ui';
-import { addPage, cardsOfModule, examDateOf, jaksoKey, jaksoLabel, pagesOf, reorderPages, subjectOf, updateModule, useData, type Data } from '../lib/db';
+import { addPage, cardsOfModule, examDateOf, HALF_LABEL, jaksoKey, jaksoLabel, jaksoNear, pagesOf, reorderPages, setHalf, subjectOf, updateModule, useData, type Data } from '../lib/db';
+import { DatePick, longDay } from '../components/DatePick';
 import { go, href } from '../lib/router';
 import { cardCounts, examLabel, memory, plural } from '../lib/stats';
 import { TYPE_LABEL } from './Page';
@@ -69,6 +70,7 @@ export function ModulePage({ id }: { id: string }) {
             {s?.name}
             {m.jakso ? ` · ${jaksoLabel(d, m.jakso)}` : ''}
             {m.palkki ? ` · palkki ${m.palkki}` : ''}
+            {m.half ? ` · ${HALF_LABEL[m.half]}` : ''}
           </div>
           <h1 className="h1">
             {m.code} <span className="g">{m.name}</span>
@@ -133,9 +135,23 @@ export function ModulePage({ id }: { id: string }) {
               </select>
             </label>
             <label className="field">
-              <span>Oma koepäivä (jos eri kuin palkin)</span>
-              <input type="date" value={m.examDate ?? ''} onChange={(e) => updateModule(id, { examDate: e.target.value || undefined })} />
+              <span>Kesto</span>
+              <select value={m.half ?? ''} onChange={(e) => setHalf(m, (Number(e.target.value) || undefined) as 1 | 2 | undefined)}>
+                <option value="">Koko jakso</option>
+                <option value="1">{HALF_LABEL[1]} (koe jakson puolivälissä)</option>
+                <option value="2">{HALF_LABEL[2]}</option>
+              </select>
             </label>
+            <div className="field">
+              <span>{m.half === 1 ? 'Koepäivä' : 'Oma koepäivä (jos eri kuin palkin)'}</span>
+              <DatePick
+                label="Moduulin koepäivä"
+                value={m.examDate}
+                near={exam ?? (m.jakso ? jaksoNear(d, m.jakso, m.half) : undefined)}
+                placeholder={!m.examDate && exam ? `Palkin mukaan ${longDay(exam)}` : 'Valitse päivä'}
+                onChange={(v) => updateModule(id, { examDate: v })}
+              />
+            </div>
           </div>
           <div className="small muted">Muutokset tallentuvat heti.</div>
         </div>

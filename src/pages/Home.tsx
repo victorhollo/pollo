@@ -2,7 +2,7 @@
 import { useEffect, useRef } from 'react';
 import { ExamPlan } from '../components/ExamPlan';
 import { Ring, ICON, memClass, pct } from '../components/ui';
-import { cardsOfModule, examDateOf, jaksoKey, nextJakso, pagesOf, parseJakso, useData, type Data, type Module } from '../lib/db';
+import { cardsOfModule, examDateOf, HALF_LABEL, jaksoKey, nextJakso, pagesOf, parseJakso, useData, type Data, type Module } from '../lib/db';
 import { go, href } from '../lib/router';
 import { daysTo, memory, plural, todayQueue } from '../lib/stats';
 import { newNote } from './Module';
@@ -20,12 +20,28 @@ const isoDay = (iso: string) => {
 /** "BI2-kokeeseen", "BI2- ja KE2-kokeisiin", "BI2-, KE2- ja HI3-kokeisiin" */
 const toExams = (ms: Module[]) => {
   const c = ms.map((m) => m.code);
-  return c.length === 1 ? `${c[0]}-kokeeseen` : `${c.slice(0, -1).map((x) => x + '-').join(', ')} ja ${c[c.length - 1]}-kokeisiin`;
+  if (c.length === 1) return <span className="nw">{c[0]}-kokeeseen</span>;
+  return (
+    <>
+      {c.slice(0, -1).map((x) => x + '-').join(', ')} ja <span className="nw">{c[c.length - 1]}-kokeisiin</span>
+    </>
+  );
 };
 /** "MAA6", "MAA6 ja ÄI5", "MAA6, ÄI5 ja HI3" */
 const joinCodes = (ms: Module[]) => {
   const c = ms.map((m) => m.code);
   return c.length === 1 ? c[0] : `${c.slice(0, -1).join(', ')} ja ${c[c.length - 1]}`;
+};
+
+/** Samana päivänä olevat kokeet yhdeksi riviksi. */
+const groups = (xs: { m: Module; n: number | null; date: string }[]) => {
+  const out: { date: string; n: number; ms: Module[] }[] = [];
+  for (const x of xs) {
+    const g = out.find((o) => o.date === x.date);
+    if (g) g.ms.push(x.m);
+    else out.push({ date: x.date, n: x.n!, ms: [x.m] });
+  }
+  return out;
 };
 
 export function Home() {
@@ -55,8 +71,7 @@ export function Home() {
     .filter((x) => x.n !== null && x.n >= 0)
     .sort((a, b) => a.n! - b.n!);
   const first = exams.filter((x) => x.n === exams[0]?.n);
-  const second = exams.filter((x) => x.n === exams[first.length]?.n);
-  const days = Object.values(d.jaksot.find((j) => j.key === cur)?.examDays ?? {}).sort();
+  const days = [...Object.values(d.jaksot.find((j) => j.key === cur)?.examDays ?? {}), ...nowMods.map((m) => m.examDate)].filter((x): x is string => !!x).sort();
   const over = days.length > 0 && (daysTo(days[days.length - 1]) ?? 0) < 0;
   const weakest = d.modules
     .filter((m) => mem.get(m.id) != null && index(d, m.jakso) < now && mem.get(m.id)! < 0.75)
@@ -87,7 +102,7 @@ export function Home() {
               Aloita kertaus <i>→</i>
             </a>
           ) : (
-            <p className="lab" style={{ margin: 0 }}>Kaikki kerrattu tältä päivältä.</p>
+            <p className="lab" style={{ margin: 0 }}>{d.cards.length ? 'Kaikki kerrattu tältä päivältä.' : 'Kortteja ei vielä ole. Tee niitä muistiinpanoista, niin kertaus alkaa.'}</p>
           )}
           <hr />
           {first.length ? (
@@ -95,13 +110,21 @@ export function Home() {
               <span className="num">{first[0].n === 0 ? 'Tänään' : `${first[0].n} pv`}</span>
               <p>
                 {toExams(first.map((x) => x.m))}
-                <small>
-                  {isoDay(first[0].date)}
-                  {second.length > 0 && ` · ${joinCodes(second.map((x) => x.m))} ${isoDay(second[0].date)}`}
-                </small>
+                <small>{isoDay(first[0].date)}</small>
               </p>
             </div>
-          ) : (
+          ) : null}
+          {first.length > 0 && exams.length > first.length && (
+            <ul className="later">
+              {groups(exams.slice(first.length)).slice(0, 4).map((g) => (
+                <li key={g.date}>
+                  <span>{joinCodes(g.ms)}</span>
+                  <span>{isoDay(g.date)} · {g.n} pv</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {first.length ? null : (
             <div className="ex">
               <span className="num">–</span>
               <p>
@@ -132,7 +155,7 @@ export function Home() {
                     <span>{m.name}</span>
                   </a>
                   <span className={'exam' + (n !== null && n >= 0 && n <= 3 ? ' soon' : '')}>
-                    {ex && n !== null && n >= 0 ? `Koe ${isoDay(ex)}` : ex ? 'Koe pidetty' : m.palkki ? `Palkki ${m.palkki}` : ''}
+                    {ex && n !== null && n >= 0 ? `Koe ${isoDay(ex)}` : ex ? 'Koe pidetty' : m.half ? HALF_LABEL[m.half] : m.palkki ? `Palkki ${m.palkki}` : ''}
                   </span>
                   {last ? (
                     <a className="last" href={href(`sivu/${last.id}`)}>
@@ -142,7 +165,7 @@ export function Home() {
                   ) : (
                     <span className="last">Ei vielä sivuja</span>
                   )}
-                  <Ring v={mem.get(m.id) ?? null} />
+                  {mem.get(m.id) != null ? <Ring v={mem.get(m.id)!} /> : <span aria-hidden="true" />}
                   <button className="add-c" onClick={() => newNote(m.id)} aria-label={`Uusi muistiinpano ${m.code}`} title="Uusi muistiinpano">
                     <i>+</i>
                   </button>
@@ -155,11 +178,9 @@ export function Home() {
 
       <ExamPlan d={d} />
 
-      <section className="sheet-t">
-        <div className="tab">
-          <h2>Muistiaikajana</h2>
-        </div>
+      <section className="sheet">
         <div className="sec-h">
+          <h2>Muistiaikajana</h2>
           <p className="muted">Kaikki moduulisi ja kuinka hyvin muistat ne nyt.</p>
           {weakest.length > 0 && (
             <div className="weak">
@@ -217,11 +238,12 @@ function Timeline({ d, now, mem }: { d: Data; now: number; mem: Map<string, numb
                 <div key={j} className={'tl-c' + cls(j)} style={{ gridRow: 3 + r, gridColumn: 2 + j }}>
                   {placed
                     .filter((m) => m.subjectId === s.id && index(d, m.jakso) === j)
+                    .sort((a, b) => (a.half ?? 0) - (b.half ?? 0))
                     .map((m) => (
                       <button
                         key={m.id}
                         className={'tl-b ' + memClass(mem.get(m.id))}
-                        title={`${m.code} ${m.name} · muisti ${pct(mem.get(m.id) ?? null)}${index(d, m.jakso) < now && mem.get(m.id) != null ? ' · klikkaa: kertaa' : ''}`}
+                        title={`${m.code} ${m.name}${m.half ? ` · ${HALF_LABEL[m.half]}` : ''} · muisti ${pct(mem.get(m.id) ?? null)}${index(d, m.jakso) < now && mem.get(m.id) != null ? ' · klikkaa: kertaa' : ''}`}
                         onClick={() => click(m)}
                       >
                         {m.code}

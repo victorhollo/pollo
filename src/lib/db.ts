@@ -22,6 +22,8 @@ export interface Module {
   jakso?: string; // "2026-2" = lukuvuosi 2026–27, jakso 2
   palkki?: number;
   examDate?: string; // yyyy-mm-dd, ohittaa palkin mukaisen koepäivän
+  /** puolijakson moduuli: 1 = jakson alkupuolisko (koe jakson puolivälissä), 2 = loppupuolisko */
+  half?: 1 | 2;
   /** viimeisin harjoituskoe: kysymykset sivuineen, ettei tekoälyn työ katoa */
   practice?: { at: number; qs: (QuizQ & { pageId: string })[] };
   created: number;
@@ -268,10 +270,10 @@ export const moduleOfPage = (d: Data, pageId: string) => {
 };
 export const subjectOf = (d: Data, m?: Module) => (m ? d.subjects.find((s) => s.id === m.subjectId) : undefined);
 
-/** Koepäivä: moduulin oma tai jakson koeviikon palkin mukainen. */
+/** Koepäivä: moduulin oma tai jakson koeviikon palkin mukainen. Alkupuoliskon moduulilla on aina oma koepäivä. */
 export function examDateOf(d: Data, m: Module): string | undefined {
   if (m.examDate) return m.examDate;
-  if (!m.jakso || !m.palkki) return undefined;
+  if (!m.jakso || !m.palkki || m.half === 1) return undefined;
   return d.jaksot.find((j) => j.key === m.jakso)?.examDays[m.palkki];
 }
 
@@ -286,6 +288,16 @@ export function nextJakso(k: string) {
   const { year, n } = parseJakso(k);
   return n >= 5 ? jaksoKey(year + 1, 1) : jaksoKey(year, n + 1);
 }
+/** Kuukausi, jonka kalenteri näyttää ensin: jakson loppu (koeviikko) tai alkupuoliskolle jakson puoliväli. */
+export function jaksoNear(d: Data, k: string, half?: 1 | 2): string {
+  const set = Object.values(d.jaksot.find((j) => j.key === k)?.examDays ?? {}).filter(Boolean).sort();
+  if (set.length && half !== 1) return set[0];
+  const { year, n } = parseJakso(k);
+  const m = (half === 1 ? [9, 10, 1, 3, 5] : [9, 11, 2, 4, 5])[n - 1] ?? 1;
+  return `${m < 8 ? year + 1 : year}-${String(m).padStart(2, '0')}-15`;
+}
+export const HALF_LABEL = { 1: '1. puolisko', 2: '2. puolisko' } as const;
+
 export function jaksoLabel(d: Data, k: string) {
   const { year, n } = parseJakso(k);
   const vuosi = d.settings.startYear ? year - d.settings.startYear + 1 : null;
@@ -334,6 +346,19 @@ export function addModule(m: Omit<Module, 'id' | 'created'>): Module {
 export function updateModule(id: string, patch: Partial<Module>) {
   data.modules = data.modules.map((m) => (m.id === id ? { ...m, ...patch } : m));
   save('modules');
+}
+
+/** Puolijakso päälle/pois. Alkupuoliskoon siirtyvä saa omaksi koepäiväkseen palkin päivän, ettei asetettu päivä katoa. */
+export function setHalf(m: Module, half: 1 | 2 | undefined) {
+  const keep = half === 1 && !m.examDate ? examDateOf(data, m) : undefined;
+  updateModule(m.id, { half, ...(keep ? { examDate: keep } : {}) });
+  // jos palkin päivä oli vain tämän moduulin, se siirtyy kokonaan moduulille (muuten se ohjautuisi loppupuoliskolle)
+  const j = data.jaksot.find((x) => x.key === m.jakso);
+  if (keep && j && m.palkki && !data.modules.some((x) => x.id !== m.id && x.jakso === m.jakso && x.palkki === m.palkki && x.half !== 1)) {
+    const examDays = { ...j.examDays };
+    delete examDays[m.palkki];
+    saveJakso({ ...j, examDays });
+  }
 }
 
 /** Poistaa moduulin vain, jos sillä ei ole yhtään sivua (ei edes roskakorissa). */

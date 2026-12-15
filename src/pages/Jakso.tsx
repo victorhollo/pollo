@@ -1,9 +1,10 @@
 // Jakson aloitus: moduulit LOPS-listasta, palkit ja koeviikon päivät.
 import { useState } from 'react';
 import { toast } from '../App';
+import { DatePick } from '../components/DatePick';
 import { hueStyle, modHue } from '../components/ui';
 import {
-  addModule, addSubject, deleteModuleIfEmpty, jaksoKey, jaksoLabel, saveJakso, updateModule, updateSettings, useData, type Data,
+  addModule, addSubject, deleteModuleIfEmpty, HALF_LABEL, jaksoKey, jaksoLabel, jaksoNear, saveJakso, setHalf, updateModule, updateSettings, useData, type Data, type Module,
 } from '../lib/db';
 import { LOPS } from '../lib/lops';
 import { go, href } from '../lib/router';
@@ -35,7 +36,19 @@ export function JaksoPage({ k }: { k?: string }) {
   const first = !d.settings.startYear;
   const mods = d.modules.filter((m) => m.jakso === key).sort((a, b) => a.code.localeCompare(b.code, 'fi'));
   const jakso = d.jaksot.find((j) => j.key === key) ?? { key, examDays: {} };
-  const palkit = [...new Set(mods.map((m) => m.palkki).filter((p): p is number => !!p))].sort((a, b) => a - b);
+  const usesPalkki = (m: Module) => m.half !== 1;
+  const palkit = [...new Set(mods.filter(usesPalkki).map((m) => m.palkki).filter((p): p is number => !!p))].sort((a, b) => a - b);
+  const halves = mods.filter((m) => m.half).sort((a, b) => a.half! - b.half! || a.code.localeCompare(b.code, 'fi'));
+  // kalenteriin merkitään jakson muut koepäivät
+  const marks = (skip: string) => {
+    const out: Record<string, string> = {};
+    for (const p of palkit) {
+      const day = jakso.examDays[p];
+      if (day && `p${p}` !== skip) out[day] = [out[day], `palkki ${p}`].filter(Boolean).join(', ');
+    }
+    for (const m of halves) if (m.examDate && m.id !== skip) out[m.examDate] = [out[m.examDate], m.code].filter(Boolean).join(', ');
+    return out;
+  };
 
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const hits = words.length
@@ -81,19 +94,29 @@ export function JaksoPage({ k }: { k?: string }) {
       </div>
 
       <h2 className="h2 gap48">Moduulit tässä jaksossa</h2>
-      <p className="small muted">Yleensä 5–7. Palkki ratkaisee koepäivän.</p>
+      <p className="small muted">Yleensä 5–7. Palkki ratkaisee koepäivän. Jos moduuli kestää vain puoli jaksoa (esim. MAA9), valitse kestoksi puolisko.</p>
       <div className="pages">
         {mods.map((m) => (
-          <div key={m.id} className="pagerow" style={hueStyle(modHue(d, m))}>
+          <div key={m.id} className="pagerow jrow" style={hueStyle(modHue(d, m))}>
             <b className="mcode">{m.code}</b>
             <span className="ptitle ell">{m.name}</span>
-            <label className="small muted row" style={{ marginLeft: 'auto', flexWrap: 'nowrap' }}>
-              Palkki
-              <select className="mini" value={m.palkki ?? ''} onChange={(e) => updateModule(m.id, { palkki: Number(e.target.value) || undefined })}>
-                <option value="">–</option>
-                {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
-            </label>
+            <span className="jsel">
+              <label className="small muted row">
+                Palkki
+                <select className="mini" value={m.palkki ?? ''} onChange={(e) => updateModule(m.id, { palkki: Number(e.target.value) || undefined })}>
+                  <option value="">–</option>
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+              <label className="small muted row">
+                Kesto
+                <select className="mini" value={m.half ?? ''} onChange={(e) => setHalf(m, (Number(e.target.value) || undefined) as 1 | 2 | undefined)}>
+                  <option value="">Koko jakso</option>
+                  <option value="1">{HALF_LABEL[1]}</option>
+                  <option value="2">{HALF_LABEL[2]}</option>
+                </select>
+              </label>
+            </span>
             <button
               className="btn ghost"
               title="Poista tästä jaksosta"
@@ -150,20 +173,52 @@ export function JaksoPage({ k }: { k?: string }) {
         )}
       </div>
 
-      <h2 className="h2 gap48">Koeviikko</h2>
-      {palkit.length === 0 ? (
+      <h2 className="h2 gap48">Koepäivät</h2>
+      {palkit.length === 0 && halves.length === 0 ? (
         <p className="small muted">Valitse moduuleille palkit, niin voit antaa jokaiselle palkille koepäivän.</p>
       ) : (
-        <div className="card grid g3">
-          {palkit.map((p) => (
-            <label key={p} className="field">
-              <span>
-                Palkki {p}: {mods.filter((m) => m.palkki === p).map((m) => m.code).join(', ')}
-              </span>
-              <input type="date" value={jakso.examDays[p] ?? ''} onChange={(e) => saveJakso({ ...jakso, examDays: { ...jakso.examDays, [p]: e.target.value } })} />
-            </label>
-          ))}
-        </div>
+        <>
+          <p className="small muted">Palkin koepäivä koskee kaikkia sen moduuleja.{halves.length > 0 && ' Puolijakson moduulille annetaan oma päivä, koska sen koe on usein muulloin kuin koeviikolla.'}</p>
+          <div className="card grid g3 dates">
+            {palkit.map((p) => (
+              <div key={p} className="field">
+                <span>
+                  Palkki {p} · {mods.filter((m) => m.palkki === p && usesPalkki(m)).map((m) => m.code).join(', ')}
+                </span>
+                <DatePick
+                  label={`Palkin ${p} koepäivä`}
+                  value={jakso.examDays[p] || undefined}
+                  near={jaksoNear(d, key)}
+                  marks={marks(`p${p}`)}
+                  onChange={(v) => {
+                    const examDays = { ...jakso.examDays };
+                    if (v) examDays[p] = v;
+                    else delete examDays[p];
+                    saveJakso({ ...jakso, examDays });
+                  }}
+                />
+              </div>
+            ))}
+            {halves.map((m) => {
+              const pd = m.half === 2 && m.palkki ? jakso.examDays[m.palkki] : undefined;
+              return (
+                <div key={m.id} className="field">
+                  <span>
+                    {m.code} · {HALF_LABEL[m.half!]}
+                  </span>
+                  <DatePick
+                    label={`${m.code} koepäivä`}
+                    value={m.examDate}
+                    near={m.examDate ?? pd ?? jaksoNear(d, key, m.half)}
+                    marks={marks(m.id)}
+                    placeholder={pd ? `Sama kuin palkki ${m.palkki}` : 'Valitse päivä'}
+                    onChange={(v) => updateModule(m.id, { examDate: v })}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </>
       )}
 
       <div className="row gap48">

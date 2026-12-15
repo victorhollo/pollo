@@ -20,7 +20,11 @@ _Avoid_: Periodi
 Jakson viimeinen viikko, jolloin jakson moduulien kokeet pidetään.
 
 **Palkki**:
-Lukujärjestyksen tuntiryhmä, johon moduuli kuuluu jakson ajan. Palkki ratkaisee moduulin koepäivän.
+Lukujärjestyksen tuntiryhmä, johon moduuli kuuluu jakson ajan. Palkki ratkaisee moduulin koepäivän, ellei moduulilla ole omaa koepäivää.
+
+**Puolijakso**:
+Moduuli, joka kestää vain puolet jaksosta (alku- tai loppupuolisko). Alkupuoliskon moduulin koe on jakson puolivälissä, joten sillä on oma koepäivä. Samassa palkissa voi olla kaksi puolijakson moduulia peräkkäin.
+_Avoid_: puolikurssi
 
 **Vastausharjoitus**:
 YO-tyylinen tehtävä, johon opiskelija kirjoittaa vastauksen ja saa pisteet ja palautteen YO-kriteereillä.
@@ -30,7 +34,7 @@ _Avoid_: essee, kirjoitelma (ovat vain yksi tehtävälaji)
 Palautteesta noussut toistuva virhe, joka kerrataan ennen seuraavaa vastausharjoitusta.
 
 **Koepäivä**:
-Päivä, jona moduulin koe on. Kertaus ajastetaan sen mukaan.
+Päivä, jona moduulin koe on: palkin koepäivä tai moduulin oma. Kertaus ajastetaan sen mukaan.
 
 **Sivu**:
 Moduulin yksittäinen sisältö: muistiinpano, materiaali, ajatuskartta tai laskuvihko.

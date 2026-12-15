@@ -86,11 +86,9 @@ export function ExamPlan({ d }: { d: Data }) {
   };
 
   return (
-    <section className="sheet-t">
-      <div className="tab">
-        <h2>Koeviikko</h2>
-      </div>
+    <section className="sheet">
       <div className="sec-h">
+        <h2>Koeviikko</h2>
         <p className="muted" style={{ margin: 0 }}>
           Tänään noin <b>{total} min</b>
           {total > budget ? `, eli enemmän kuin aikasi ${budget} min. Tee ensin ylimmät, työ on jaettu tasaisesti kokeisiin asti.` : ` · aikasi ${budget} min.`}{' '}
