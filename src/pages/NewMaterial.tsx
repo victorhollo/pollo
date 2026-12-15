@@ -94,7 +94,7 @@ export function NewMaterial({ moduleId }: { moduleId?: string }) {
 
   const save = (thenAi: boolean) => {
     if (!mod) return setErr('Valitse moduuli.');
-    const m = addPage({ moduleId: mod, type: 'materiaali', title: title.trim() || 'Nimetön materiaali', body: text.trim() });
+    const m = addPage({ moduleId: mod, type: 'materiaali', title: title.trim(), body: text.trim() });
     if (thenAi) {
       void startJob(m.id, 'notes');
       void startJob(m.id, 'cards');

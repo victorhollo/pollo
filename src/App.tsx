@@ -9,7 +9,7 @@ import { href, useRoute } from './lib/router';
 import { todayQueue } from './lib/stats';
 import { Home } from './pages/Home';
 import { JaksoPage } from './pages/Jakso';
-import { ModulePage, newNote } from './pages/Module';
+import { create, kindsFor, ModulePage, NEW_KINDS, type NewKind } from './pages/Module';
 import { NewMaterial } from './pages/NewMaterial';
 import { PageView } from './pages/Page';
 import { Review } from './pages/Review';
@@ -25,6 +25,7 @@ export function App() {
   const { parts, query } = useRoute();
   const [msg, setMsg] = useState('');
   const [modal, setModal] = useState<'' | 'new' | 'search'>('');
+  const [kind, setKind] = useState<NewKind>('muistiinpano');
   useEffect(() => {
     let timer = 0;
     showToast = (t) => {
@@ -82,7 +83,7 @@ export function App() {
           </button>
           {data?.settings.current && (
             <button className="k go" onClick={() => setModal('new')}>
-              +<span className="lbl"> Muistiinpano</span> <kbd>N</kbd>
+              +<span className="lbl"> Uusi</span> <kbd>N</kbd>
             </button>
           )}
           <nav className="nav" aria-label="Päävalikko">
@@ -103,7 +104,28 @@ export function App() {
         {data && <SyncBar />}
         {body}
       </main>
-      {data && modal === 'new' && <ModulePicker title="Mihin?" onPick={(mid) => (setModal(''), newNote(mid))} onClose={() => setModal('')} />}
+      {data && modal === 'new' && (
+        <ModulePicker
+          title="Uusi sivu"
+          ask="Mihin moduuliin?"
+          top={
+            <div className="seg" role="group" aria-label="Sivun tyyppi">
+              {kindsFor('MAA').map((k) => (
+                <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>
+                  <span aria-hidden="true">{NEW_KINDS[k].icon}</span> {NEW_KINDS[k].label}
+                </button>
+              ))}
+            </div>
+          }
+          onPick={(mid) => {
+            setModal('');
+            const m = data.modules.find((x) => x.id === mid);
+            create(kind, mid, data.subjects.find((x) => x.id === m?.subjectId)?.code);
+            setKind('muistiinpano');
+          }}
+          onClose={() => setModal('')}
+        />
+      )}
       {data && modal === 'search' && <Search onClose={() => setModal('')} />}
       {msg && <div className="toast">{msg}</div>}
     </>

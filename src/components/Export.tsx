@@ -6,6 +6,7 @@ import { filesIn, loadFiles } from '../lib/files';
 import { hasMath, loadKatex } from '../lib/math';
 import { MathText } from './MathText';
 import { NoteView } from './NoteView';
+import { pageTitle } from '../lib/title';
 
 export function Export({ doc }: { doc: () => Doc }) {
   const [open, setOpen] = useState(false);
@@ -77,7 +78,7 @@ function PrintDoc({ doc }: { doc: Doc }) {
       <h1>{doc.title}</h1>
       {doc.pages.map(({ page, cards }) => (
         <section key={page.id}>
-          {!single && <h2>{page.title || 'Nimetön'}</h2>}
+          {!single && <h2>{pageTitle(page)}</h2>}
           {page.type !== 'materiaali'
             ? <NoteView body={page.body} />
             : page.body.trim() && <p style={{ whiteSpace: 'pre-wrap' }}>{page.body.trim()}</p>}

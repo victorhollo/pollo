@@ -4,6 +4,7 @@ import { livePages, useData, type Page } from '../lib/db';
 import { noteText } from '../lib/note';
 import { go } from '../lib/router';
 import { ICON } from './ui';
+import { pageTitle } from '../lib/title';
 
 export function Search({ onClose }: { onClose: () => void }) {
   const d = useData()!;
@@ -56,7 +57,7 @@ export function Search({ onClose }: { onClose: () => void }) {
           <button key={p.id} className={'hit' + (i === sel ? ' on' : '')} onMouseEnter={() => setSel(i)} onClick={() => open(p)}>
             <span className="ico">{ICON[p.type]}</span>
             <span className="ell">
-              {p.title || new Date(p.created).toLocaleDateString('fi-FI')}
+              {pageTitle(p)}
               {snip && <span className="snip"> … {snip} …</span>}
             </span>
             <span className="date">{where(p)}</span>

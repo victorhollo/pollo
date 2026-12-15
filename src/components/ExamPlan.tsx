@@ -7,6 +7,7 @@ import { startJob } from '../lib/jobs';
 import { href } from '../lib/router';
 import { minutesFor, plural, todayQueue } from '../lib/stats';
 import { type Data, updateSettings } from '../lib/db';
+import { pageTitle } from '../lib/title';
 
 const when = (n: number) => (n === 0 ? 'tänään' : n === 1 ? 'huomenna' : `${n} pv päästä`);
 
@@ -68,7 +69,7 @@ export function ExamPlan({ d }: { d: Data }) {
               <button
                 className="btn"
                 disabled={making !== null}
-                title={r.bare.map((p) => p.title || 'Nimetön').join(', ')}
+                title={r.bare.map((p) => pageTitle(p)).join(', ')}
                 onClick={() => {
                   setMaking(u.m.id);
                   void cardsForPages(r.bare.map((p) => p.id), () => (setMaking(null), toast('Kortit tehty. Ne tulevat kertaukseen.')));

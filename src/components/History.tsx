@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { toast } from '../App';
 import { restoreVersion, useData, versionsOf, type Page } from '../lib/db';
 import { NoteView } from './NoteView';
+import { pageTitle } from '../lib/title';
 
 const WHY: Record<string, string> = { tekoäly: 'ennen tekoälyn muutosta', palautus: 'ennen palautusta', synkka: 'toiselta laitteelta', poisto: 'ennen tehtävän poistoa' };
 const when = (t: number) => {
@@ -53,7 +54,7 @@ export function History({ page, onClose }: { page: Page; onClose: () => void }) 
             </ol>
             <div className="hist-view">
               <div className="eyebrow">{v ? `Versio ${when(v.at)}` : 'Nykyinen'}</div>
-              <h3>{shown.title || 'Nimetön'}</h3>
+              <h3>{pageTitle({ ...page, title: shown.title, body: shown.body })}</h3>
               <div className="note">
                 {page.type !== 'materiaali' ? (
                   <NoteView body={shown.body} />

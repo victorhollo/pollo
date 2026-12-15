@@ -6,6 +6,7 @@ import { cardsOfModule, examDateOf, HALF_LABEL, jaksoKey, nextJakso, pagesOf, pa
 import { go, href } from '../lib/router';
 import { daysTo, memory, plural, todayQueue } from '../lib/stats';
 import { newNote } from './Module';
+import { pageTitle } from '../lib/title';
 
 const index = (d: Data, k?: string) => {
   if (!k || !d.settings.startYear) return -1;
@@ -160,7 +161,7 @@ export function Home() {
                   {last ? (
                     <a className="last" href={href(`sivu/${last.id}`)}>
                       <span className="ico">{ICON[last.type]}</span>
-                      {last.title || 'Nimetön'}
+                      {pageTitle(last)}
                     </a>
                   ) : (
                     <span className="last">Ei vielä sivuja</span>

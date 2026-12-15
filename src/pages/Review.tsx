@@ -10,6 +10,7 @@ import { href } from '../lib/router';
 import { itemKey, parseKey, sidesOf, srsOf } from '../lib/exam';
 import { fmtInterval, grade, GRADES, preview } from '../lib/srs';
 import { plural, todayQueue } from '../lib/stats';
+import { pageTitle } from '../lib/title';
 
 export function Review({ query }: { query: URLSearchParams }) {
   const d = useData()!;
@@ -183,12 +184,12 @@ export function Review({ query }: { query: URLSearchParams }) {
               if (p?.type === 'laskuvihko')
                 return (
                   <a className="small src-link" href={href(`sivu/${p.id}`)}>
-                    Laskuvihko: {p.title || 'Nimetön'} →
+                    Laskuvihko: {pageTitle(p)} →
                   </a>
                 );
               return p && p.type === 'muistiinpano' ? (
                 <a className="small src-link" href={href(`sivu/${p.id}${card.quote ? `?kohta=${card.id}` : ''}`)}>
-                  {card.quote ? 'Kohta muistiinpanossa' : 'Muistiinpano'}: {p.title || 'Nimetön'} →
+                  {card.quote ? 'Kohta muistiinpanossa' : 'Muistiinpano'}: {pageTitle(p)} →
                 </a>
               ) : null;
             })()}

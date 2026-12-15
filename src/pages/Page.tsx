@@ -19,6 +19,7 @@ import { isVihko } from '../lib/vihko';
 import { Harjoitus } from '../components/Harjoitus';
 import { QuizRun } from '../components/QuizRun';
 import { CardImg, pastedImage, saveImage } from '../components/CardImg';
+import { autoTitle, pageTitle } from '../lib/title';
 import { clozeCards, exampleSentences, hasGap, isLangCode } from '../lib/cards';
 
 const Editor = lazy(() => import('../components/Editor'));
@@ -29,7 +30,6 @@ const TABS: Record<string, [string, string][]> = {
   laskuvihko: [['tehtavat', 'Vihko'], ['kortit', 'Kortit']],
   harjoitus: [['harjoitus', 'Harjoitus'], ['kortit', 'Kompastuskivet']],
 };
-export const TYPE_LABEL: Record<string, string> = { muistiinpano: 'Muistiinpano', materiaali: 'Materiaali', ajatuskartta: 'Ajatuskartta', laskuvihko: 'Laskuvihko', harjoitus: 'Vastausharjoitus' };
 
 export function PageView({ id, tab }: { id: string; tab?: string }) {
   const d = useData()!;
@@ -57,40 +57,49 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
           <button className="btn" onClick={() => restorePage(id)}>Palauta</button>
         </div>
       )}
-      <h1 className="sr">{p.title || 'Nimetön sivu'}</h1>
+      <h1 className="sr">{pageTitle(p)}</h1>
       <input
         className="title-in"
         aria-label="Sivun otsikko"
         key={p.id + p.title}
         defaultValue={p.title}
-        placeholder={new Date(p.created).toLocaleDateString('fi-FI')}
+        placeholder={autoTitle(p)}
+        title="Otsikko tulee itsestään ensimmäisestä rivistä. Voit kirjoittaa oman."
         onBlur={(e) => e.target.value.trim() !== p.title && updatePage(id, { title: e.target.value.trim() })}
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
       />
-      <div className="row small muted" style={{ marginBottom: 20 }}>
-        <span className="pill">{TYPE_LABEL[p.type]}</span>
-        {src && (
-          <span>
-            Lähde: <a href={href(`sivu/${src.id}`)}>{src.title}</a>
-            {src.deleted ? ' (roskakorissa – palauta avaamalla)' : ''}
-          </span>
-        )}
-        <span style={{ marginLeft: 'auto' }}>Tallentuu: {subj?.name ?? '–'} › {mod?.code || mod?.name}</span>
-        <button className="btn ghost" onClick={() => setHist(true)}>Historia{nv ? ` ${nv}` : ''}</button>
-        <button className="btn ghost" onClick={() => setMoving(true)}>Siirrä…</button>
-        <Export doc={() => pageDoc(d, p)} />
-        {!p.deleted && (
-          <button
-            className="btn ghost"
-            onClick={() => {
-              trashPage(id);
-              toast('Siirretty roskakoriin. Palautus: Roskakori.');
-              go(`moduuli/${p.moduleId}`);
-            }}
-          >
-            Roskakoriin
-          </button>
-        )}
+      {src && (
+        <p className="small muted" style={{ margin: '0 0 8px' }}>
+          Tehty materiaalista <a href={href(`sivu/${src.id}`)}>{pageTitle(src)}</a>
+          {src.deleted ? ' (roskakorissa – palauta avaamalla)' : ''}
+        </p>
+      )}
+      <div className="pbar">
+        <nav className="tabs" aria-label="Sivun näkymät">
+          {tabs.map(([k, label]) => (
+            <a key={k} href={href(`sivu/${id}/${k}`)} className={t === k ? 'on' : ''}>
+              {label}
+              {k === 'kortit' && n > 0 ? ` ${n}` : ''}
+            </a>
+          ))}
+        </nav>
+        <div className="acts">
+          <button className="btn ghost" onClick={() => setHist(true)}>Historia{nv ? ` ${nv}` : ''}</button>
+          <button className="btn ghost" onClick={() => setMoving(true)}>Siirrä…</button>
+          <Export doc={() => pageDoc(d, p)} />
+          {!p.deleted && (
+            <button
+              className="btn ghost"
+              onClick={() => {
+                trashPage(id);
+                toast('Siirretty roskakoriin. Palautus: Asetukset › Roskakori.');
+                go(`moduuli/${p.moduleId}`);
+              }}
+            >
+              Roskakoriin
+            </button>
+          )}
+        </div>
       </div>
       {hist && <History page={p} onClose={() => setHist(false)} />}
       {moving && (
@@ -104,14 +113,6 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
           onClose={() => setMoving(false)}
         />
       )}
-      <nav className="tabs" aria-label="Sivun näkymät">
-        {tabs.map(([k, label]) => (
-          <a key={k} href={href(`sivu/${id}/${k}`)} className={t === k ? 'on' : ''}>
-            {label}
-            {k === 'kortit' && n > 0 ? ` ${n}` : ''}
-          </a>
-        ))}
-      </nav>
       {t === 'kortit' ? <Cards m={p} /> : t === 'visa' ? <Quiz m={p} /> : t === 'teksti' ? <Source m={p} /> : t === 'tehtavat' ? <Vihko key={'vihko-' + p.id} page={p} /> : t === 'harjoitus' ? <Harjoitus key={'hj-' + p.id} page={p} /> : <Notes m={p} />}
     </>
   );

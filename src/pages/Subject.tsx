@@ -1,9 +1,10 @@
 import { Ring, hueStyle } from '../components/ui';
 import { cardsOfModule, jaksoLabel, pagesOf, updateSubject, useData } from '../lib/db';
 import { href } from '../lib/router';
-import { KINDS, readH } from '../lib/harjoitus';
+import { readH } from '../lib/harjoitus';
 import { memory, plural } from '../lib/stats';
 import { Missing } from './Module';
+import { pageTitle } from '../lib/title';
 
 export function SubjectPage({ id }: { id: string }) {
   const d = useData()!;
@@ -44,10 +45,10 @@ export function SubjectPage({ id }: { id: string }) {
           <section className="gap24" aria-label="Vastausharjoitusten pisteet">
             <h2>Vastausharjoitukset</h2>
             <ol className="hj-hist">
-              {rs.map(({ p, h, r }) => (
+              {rs.map(({ p, r }) => (
                 <li key={p.id + r.at}>
                   <span className="date">{new Date(r.at).toLocaleDateString('fi-FI')}</span>
-                  <a className="ell" href={href(`sivu/${p.id}`)}>{p.title || KINDS[h.kind].label}</a>
+                  <a className="ell" href={href(`sivu/${p.id}`)}>{pageTitle(p)}</a>
                   <span className="bar"><i style={{ width: `${(100 * r.points) / r.max}%` }} /></span>
                   <b>{r.points.toLocaleString('fi-FI')}/{r.max}</b>
                 </li>

@@ -6,7 +6,7 @@ import { addPage, cardsOfModule, examDateOf, HALF_LABEL, jaksoKey, jaksoLabel, j
 import { DatePick, longDay } from '../components/DatePick';
 import { go, href } from '../lib/router';
 import { cardCounts, examLabel, memory, plural } from '../lib/stats';
-import { TYPE_LABEL } from './Page';
+import { TYPE_LABEL, pageTitle } from '../lib/title';
 import { Meter } from '../components/ExamPlan';
 import { kindFor, newHarjoitus } from '../lib/harjoitus';
 import { readiness, upcoming } from '../lib/exam';
@@ -25,11 +25,43 @@ export function Missing() {
 }
 
 export const newNote = (moduleId: string) => go(`sivu/${addPage({ moduleId, type: 'muistiinpano', title: '' }).id}`);
-/** Laskuvihko tarjotaan matematiikkaan, fysiikkaan ja kemiaan. */
+/** Laskuaineet: laskuvihko tarjotaan heti muistiinpanon jälkeen, muissa vastausharjoitus. */
 export const MATHS = /^(MA[AB]?|FY|KE)$/i;
-const newHj = (moduleId: string, code?: string) =>
+export const newHj = (moduleId: string, code?: string) =>
   go(`sivu/${addPage({ moduleId, type: 'harjoitus', title: '', body: JSON.stringify(newHarjoitus(kindFor(code))) }).id}`);
-const newVihko = (moduleId: string) => go(`sivu/${addPage({ moduleId, type: 'laskuvihko', title: '' }).id}`);
+export const newVihko = (moduleId: string) => go(`sivu/${addPage({ moduleId, type: 'laskuvihko', title: '' }).id}`);
+export const newMaterial = (moduleId: string) => go(`uusi?moduuli=${moduleId}`);
+
+export type NewKind = 'muistiinpano' | 'laskuvihko' | 'materiaali' | 'harjoitus';
+export const NEW_KINDS: Record<NewKind, { label: string; hint: string; icon: string }> = {
+  muistiinpano: { label: 'Muistiinpano', hint: 'Kirjoita omin sanoin', icon: ICON.muistiinpano },
+  laskuvihko: { label: 'Laskuvihko', hint: 'Laske tehtäviä kaavoilla', icon: ICON.laskuvihko },
+  materiaali: { label: 'Materiaali', hint: 'Kuva, PDF tai kalvot', icon: ICON.materiaali },
+  harjoitus: { label: 'Vastausharjoitus', hint: 'Harjoittele koevastausta', icon: ICON.harjoitus },
+};
+/** Sivutyypit siinä järjestyksessä, kuin ne tähän aineeseen sopivat. */
+export const kindsFor = (code = ''): NewKind[] =>
+  MATHS.test(code) ? ['muistiinpano', 'laskuvihko', 'materiaali', 'harjoitus'] : ['muistiinpano', 'materiaali', 'harjoitus', 'laskuvihko'];
+export function create(kind: NewKind, moduleId: string, code?: string) {
+  if (kind === 'muistiinpano') newNote(moduleId);
+  else if (kind === 'laskuvihko') newVihko(moduleId);
+  else if (kind === 'materiaali') newMaterial(moduleId);
+  else newHj(moduleId, code);
+}
+
+function NewTiles({ moduleId, code, compact }: { moduleId: string; code?: string; compact: boolean }) {
+  return (
+    <div className={'tiles' + (compact ? ' compact' : '')} role="group" aria-label="Uusi sivu">
+      {kindsFor(code).map((k, i) => (
+        <button key={k} className={'tile' + (i === 0 ? ' main' : '')} onClick={() => create(k, moduleId, code)}>
+          <span className="ti" aria-hidden="true">{NEW_KINDS[k].icon}</span>
+          <b>{compact ? '+ ' : ''}{NEW_KINDS[k].label}</b>
+          <span className="th">{NEW_KINDS[k].hint}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /** Kaikki jaksot lukion alusta neljä vuotta eteenpäin. */
 export function jaksoOptions(d: Data) {
@@ -61,8 +93,14 @@ export function ModulePage({ id }: { id: string }) {
 
   return (
     <div className="narrow">
-      <div className="crumb">
-        <a href={href(s ? `oppiaine/${s.id}` : '')}>{s?.name ?? 'Etusivu'}</a>
+      <div className="crumb-row">
+        <div className="crumb">
+          <a href={href(s ? `oppiaine/${s.id}` : '')}>{s?.name ?? 'Etusivu'}</a>
+        </div>
+        <div className="acts">
+          <button className="btn ghost" aria-expanded={edit} onClick={() => setEdit(!edit)}>{edit ? 'Valmis' : 'Muokkaa'}</button>
+          {pages.length > 0 && <Export doc={() => moduleDoc(d, id)} />}
+        </div>
       </div>
       <div className="mod-head" style={hueStyle(s?.hue)}>
         <div>
@@ -75,20 +113,15 @@ export function ModulePage({ id }: { id: string }) {
           <h1 className="h1">
             {m.code} <span className="g">{m.name}</span>
           </h1>
-          <div className="small muted row" style={{ gap: 4 }}>
-            {plural(pages.length, 'sivu', 'sivua')} · {plural(cc.total, 'kortti', 'korttia')} · muisti {pct(mem)}
+          <div className="small muted">
+            {plural(pages.length, 'sivu', 'sivua')} · {plural(cc.total, 'kortti', 'korttia')}
+            {cc.total > 0 ? ` · muisti ${pct(mem)}` : ''}
             {ex ? ` · ${ex.toLowerCase()}` : exam ? ` · koe oli ${new Date(exam).toLocaleDateString('fi-FI')}` : ''}
-            <button className="btn ghost" onClick={() => setEdit(!edit)}>Muokkaa</button>
-            {pages.length > 0 && <Export doc={() => moduleDoc(d, id)} />}
           </div>
         </div>
         <div className="row">
-          <Ring v={mem} hue={s?.hue} />
+          {cc.total > 0 && <Ring v={mem} hue={s?.hue} />}
           {cc.total > 0 && <a className="btn" href={href(`kertaa?moduuli=${id}`)}>Kertaa moduuli</a>}
-          <a className="btn" href={href(`uusi?moduuli=${id}`)}>+ Materiaali</a>
-          {s && MATHS.test(s.code) && <button className="btn" onClick={() => newVihko(id)}>+ Laskuvihko</button>}
-          {!(s && MATHS.test(s.code)) && <button className="btn" onClick={() => newHj(id, s?.code)}>+ Vastausharjoitus</button>}
-          <button className="btn main" onClick={() => newNote(id)}>+ Muistiinpano</button>
         </div>
       </div>
 
@@ -157,8 +190,9 @@ export function ModulePage({ id }: { id: string }) {
         </div>
       )}
 
+      <NewTiles moduleId={id} code={s?.code} compact={pages.length > 0} />
+      {pages.length === 0 && <p className="small muted center">Muistiinpanon voi aloittaa myös mistä tahansa painamalla N.</p>}
       <div className="pages">
-        {pages.length === 0 && <div className="empty">Ei vielä sivuja. Paina + Muistiinpano tai Ctrl+N.</div>}
         {pages.map((p) => (
           <a
             key={p.id}
@@ -172,7 +206,7 @@ export function ModulePage({ id }: { id: string }) {
           >
             <span className="drag" title="Vedä järjestääksesi">⋮⋮</span>
             <span className="ico">{ICON[p.type]}</span>
-            <span className="ptitle ell">{p.title || shortDate(p.created)}</span>
+            <span className="ptitle ell">{pageTitle(p)}</span>
             <span className="pill">{TYPE_LABEL[p.type]}</span>
             <span className="date">{shortDate(p.updated)}</span>
           </a>

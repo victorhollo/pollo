@@ -3,6 +3,7 @@ import { ICON } from '../components/ui';
 import { purgePage, restorePage, useData } from '../lib/db';
 import { href } from '../lib/router';
 import { plural } from '../lib/stats';
+import { pageTitle } from '../lib/title';
 
 export function Trash() {
   const d = useData()!;
@@ -19,14 +20,14 @@ export function Trash() {
           return (
             <div key={p.id} className="pagerow">
               <span className="ico">{ICON[p.type]}</span>
-              <a className="ptitle ell" href={href(`sivu/${p.id}`)}>{p.title || 'Nimetön'}</a>
+              <a className="ptitle ell" href={href(`sivu/${p.id}`)}>{pageTitle(p)}</a>
               <span className="date">
                 {m?.code} · {plural(n, 'kortti', 'korttia')} · poistettu {new Date(p.deleted!).toLocaleDateString('fi-FI')}
               </span>
               <button className="btn" onClick={() => (restorePage(p.id), toast('Palautettu.'))}>Palauta</button>
               <button
                 className="btn ghost"
-                onClick={() => confirm(`Poistetaanko "${p.title || 'Nimetön'}" lopullisesti? Tätä ei voi perua.`) && (purgePage(p.id), toast('Poistettu lopullisesti.'))}
+                onClick={() => confirm(`Poistetaanko "${pageTitle(p)}" lopullisesti? Tätä ei voi perua.`) && (purgePage(p.id), toast('Poistettu lopullisesti.'))}
               >
                 Poista lopullisesti
               </button>

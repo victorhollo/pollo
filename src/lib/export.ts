@@ -1,6 +1,7 @@
 // Vienti: sivu tai moduuli Markdowniksi (lataus) tai tulostettavaksi asiakirjaksi (PDF tulostusikkunasta).
 import { noteMd } from './note';
 import { pagesOf, subjectOf, type Card, type Data, type Page } from './db';
+import { pageTitle } from './title';
 
 export interface Doc {
   title: string;
@@ -14,7 +15,7 @@ const withCards = (d: Data, page: Page) => ({ page, cards: d.cards.filter((c) =>
 
 export function pageDoc(d: Data, page: Page): Doc {
   const m = d.modules.find((x) => x.id === page.moduleId);
-  const title = page.title || new Date(page.created).toLocaleDateString('fi-FI');
+  const title = pageTitle(page);
   return { title, sub: [subjectOf(d, m)?.name, m && `${m.code} ${m.name}`.trim()].filter(Boolean).join(' · '), pages: [withCards(d, page)], file: `${m?.code ? m.code + ' ' : ''}${title}` };
 }
 
@@ -30,7 +31,7 @@ export function toMarkdown(doc: Doc): string {
   const lvl = single ? 1 : 2;
   const out = [`# ${doc.title}`, doc.sub && `*${doc.sub}*`];
   for (const { page, cards } of doc.pages) {
-    if (!single) out.push(`## ${page.title || 'Nimetön'}`);
+    if (!single) out.push(`## ${pageTitle(page)}`);
     const body = noteMd(page.body).trim().replace(/^(#{1,5}) /gm, (_, h: string) => '#'.repeat(Math.min(6, h.length + lvl - 1)) + ' ');
     if (body) out.push(body);
     if (cards.length) out.push(`${'#'.repeat(lvl + 1)} Kortit`, cards.map((c) => `- **${one(c.front)}** – ${one(c.back)}`).join('\n'));

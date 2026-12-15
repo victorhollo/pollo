@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useData, type Module } from '../lib/db';
 import { hueStyle, modHue } from './ui';
 
-export function ModulePicker({ title, onPick, onClose }: { title: string; onPick: (mid: string) => void; onClose: () => void }) {
+export function ModulePicker({ title, onPick, onClose, top, ask }: { title: string; onPick: (mid: string) => void; onClose: () => void; top?: React.ReactNode; ask?: string }) {
   const d = useData()!;
   const now = d.modules.filter((m) => m.jakso && m.jakso === d.settings.current);
   const [all, setAll] = useState(now.length === 0);
@@ -28,6 +28,8 @@ export function ModulePicker({ title, onPick, onClose }: { title: string; onPick
     <div className="modal" onClick={onClose}>
       <div className="dlg" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <h2 style={{ margin: 0 }}>{title}</h2>
+        {top}
+        {ask && <div className="small muted">{ask}</div>}
         {all && <input autoFocus aria-label="Hae moduulia" className="search" placeholder="Hae moduulia… esim. bi2 tai ekologia" value={q} onChange={(e) => setQ(e.target.value)} />}
         <div className="pick">
           {list.map((m, i) => (
