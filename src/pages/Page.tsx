@@ -664,7 +664,7 @@ function Source({ m }: { m: Page }) {
 
 
 /** Seuraava sivu samaan kansioon: sama tyyppi, nimi seuraavalla numerolla (3.14 → 3.15). */
-function newNext(p: Page, next: string) {
+export function newNext(p: Page, next: string) {
   if (!next || p.type === 'materiaali') return create(p.type as NewKind, p.moduleId, undefined, p.folderId);
   const h = p.type === 'harjoitus' ? readH(p.body) : null;
   const body = h ? JSON.stringify(newHarjoitus(h.kind)) : '';

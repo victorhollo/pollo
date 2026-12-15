@@ -2,13 +2,15 @@
 import { useEffect, useRef } from 'react';
 import { ExamPlan } from '../components/ExamPlan';
 import { Ring, ICON, memClass, pct } from '../components/ui';
-import { cardsOfModule, examDateOf, inJakso, jaksoEnd, jaksoKey, kestoLabel, nextJakso, pagesOf, parseJakso, subjectOf, useData, type Data, type Module } from '../lib/db';
+import { cardsOfModule, examDateOf, folderOf, inJakso, jaksoEnd, jaksoKey, kestoLabel, nextJakso, pagesOf, parseJakso, subjectOf, useData, type Data, type Module } from '../lib/db';
 import { go, href } from '../lib/router';
 import { daysTo, memory, plural, todayQueue } from '../lib/stats';
 import { create, kindsFor, NEW_KINDS } from './Module';
 import { Drop } from '../components/Drop';
 import { pageTitle } from '../lib/title';
 import { yoDays } from '../lib/yo';
+import { nextName } from '../lib/mbImport';
+import { newNext } from './Page';
 
 const index = (d: Data, k?: string) => {
   if (!k || !d.settings.startYear) return -1;
@@ -29,6 +31,14 @@ const toExams = (ms: Module[]) => {
       {c.slice(0, -1).map((x) => x + '-').join(', ')} ja <span className="nw">{c[c.length - 1]}-kokeisiin</span>
     </>
   );
+};
+/** "tänään 14.32", "eilen", "ma 14.12." */
+const when = (t: number) => {
+  const a = new Date(t);
+  const y = new Date();
+  if (a.toDateString() === y.toDateString()) return 'tänään ' + a.toLocaleTimeString('fi-FI', { hour: '2-digit', minute: '2-digit' });
+  y.setDate(y.getDate() - 1);
+  return a.toDateString() === y.toDateString() ? 'eilen' : dayFmt(a);
 };
 /** "MAA6", "MAA6 ja ÄI5", "MAA6, ÄI5 ja HI3" */
 const joinCodes = (ms: Module[]) => {
@@ -203,6 +213,7 @@ export function Home() {
               );
             })}
           </ol>
+          {nowMods.length > 0 && <Jatka d={d} mods={nowMods} />}
         </section>
       </div>
 
@@ -304,5 +315,47 @@ function Timeline({ d, now, mem }: { d: Data; now: number; mem: Map<string, numb
         </div>
       )}
     </>
+  );
+}
+
+/** Arkin alaosa: viimeksi muokatut sivut ja kansion seuraava tehtävä, niin työ jatkuu yhdellä painalluksella. */
+function Jatka({ d, mods }: { d: Data; mods: Module[] }) {
+  const ids = new Set(mods.map((m) => m.id));
+  const code = (id: string) => mods.find((m) => m.id === id)?.code ?? '';
+  const recent = d.pages.filter((p) => ids.has(p.moduleId) && !p.deleted).sort((a, b) => b.updated - a.updated).slice(0, 3);
+  const p0 = recent[0];
+  const fold = folderOf(d, p0);
+  const nx = p0 && fold && p0.type !== 'materiaali' ? nextName(pageTitle(p0)) : '';
+  const free = nx && !d.pages.some((x) => !x.deleted && x.folderId === p0.folderId && pageTitle(x) === nx);
+  return (
+    <div className="jatka">
+      <div className="eyebrow">Jatka siitä, mihin jäit</div>
+      {recent.length ? (
+        <div className="jt-row">
+          {free && (
+            <button className="jt next" title={`Uusi ${p0.type === 'laskuvihko' ? 'laskuvihko' : 'sivu'} ${nx} kansioon ${fold!.name}`} onClick={() => newNext(p0, nx)}>
+              <b>+ {nx}</b>
+              <span className="th">Seuraava tehtävä</span>
+              <span className="th">{code(p0.moduleId)} · {fold!.name}</span>
+            </button>
+          )}
+          {recent.map((p) => {
+            const f = folderOf(d, p);
+            return (
+              <a key={p.id} className="jt" href={href(`sivu/${p.id}`)}>
+                <b>
+                  <span className="ico" aria-hidden="true">{ICON[p.type]}</span>
+                  {pageTitle(p)}
+                </b>
+                <span className="th">{code(p.moduleId)}{f ? ` · ${f.name}` : ''}</span>
+                <span className="th">{when(p.updated)}</span>
+              </a>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="jt-empty muted small">Viimeksi muokatut sivut tulevat tähän, niin pääset jatkamaan yhdellä painalluksella.</p>
+      )}
+    </div>
   );
 }
