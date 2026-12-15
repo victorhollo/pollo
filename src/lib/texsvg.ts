@@ -5,6 +5,7 @@ import { TeX } from 'mathjax-full/js/input/tex.js';
 import { SVG } from 'mathjax-full/js/output/svg.js';
 import { liteAdaptor } from 'mathjax-full/js/adaptors/liteAdaptor.js';
 import { RegisterHTMLHandler } from 'mathjax-full/js/handlers/html.js';
+import { loadImg } from './files';
 import 'mathjax-full/js/input/tex/base/BaseConfiguration.js';
 import 'mathjax-full/js/input/tex/ams/AmsConfiguration.js';
 import 'mathjax-full/js/input/tex/newcommand/NewcommandConfiguration.js';
@@ -48,17 +49,32 @@ export function texToSvg(latex: string): { svg: string; w: number; h: number } {
     .replace(/width="[\d.]+ex"/, `width="${w}"`)
     .replace(/height="[\d.]+ex"/, `height="${h}"`)
     .replace(/currentColor/g, INK)
-    .replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+    // xmlns vain kerran: kaksi samaa attribuuttia on virheellinen SVG, jota Safari ja Firefox eivät suostu piirtämään
+    .replace(/^<svg (?![^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg")/, '<svg xmlns="http://www.w3.org/2000/svg" ');
   return { svg, w, h };
+}
+
+/** SVG kuvaksi. Ei img.decode(): Chrome hylkää sillä SVG-kuvia joskus turhaan ("cannot be decoded"). */
+async function loadSvg(svg: string): Promise<HTMLImageElement> {
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  try {
+    return await loadImg(url);
+  } catch {
+    try {
+      return await loadImg('data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg))));
+    } catch {
+      throw new Error('Kaavaa ei saatu kuvaksi. Kokeile uudelleen.');
+    }
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 }
 
 /** Kaava valkoisessa pyöreäkulmaisessa laatikossa PNG-kuvana (terävä myös lähennettäessä). */
 export async function texToPng(latex: string): Promise<{ dataURL: string; w: number; h: number }> {
   const { svg, w, h } = texToSvg(latex);
   const bw = Math.ceil(w + PAD_X * 2), bh = Math.ceil(Math.max(h, 22) + PAD_Y * 2);
-  const img = new Image();
-  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-  await img.decode();
+  const img = await loadSvg(svg);
   const c = document.createElement('canvas');
   c.width = bw * SCALE;
   c.height = bh * SCALE;

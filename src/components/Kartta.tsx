@@ -7,7 +7,7 @@ import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types';
 import type { AppState, BinaryFileData, BinaryFiles, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types';
 import { useEffect, useRef, useState } from 'react';
 import { getData, updatePage, type Page } from '../lib/db';
-import { fileUrl, isImageUrl, putFile } from '../lib/files';
+import { fileUrl, isImageUrl, loadImg, putFile } from '../lib/files';
 import { readKartta, writeKartta, type KFile } from '../lib/kartta';
 import KaavaCard from './KaavaCard';
 import { binaries } from './karttaKuva';
@@ -21,9 +21,7 @@ const BG = '#ffffff';
 /** Excalidrawin kuva Pöllön kuvavarastoon kelpaavaksi (SVG ym. → PNG). */
 async function toStorable(url: string): Promise<string> {
   if (isImageUrl(url)) return url;
-  const img = new Image();
-  img.src = url;
-  await img.decode();
+  const img = await loadImg(url);
   const s = Math.min(1, 1600 / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round((img.naturalWidth || 300) * s));

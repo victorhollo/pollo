@@ -91,3 +91,12 @@ export async function shrink(f: Blob): Promise<string> {
   g.fillRect(0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', 0.85);
 }
+
+/** Kuva ladattuna. Ei img.decode(): Chrome hylkää sillä SVG-kuvia joskus turhaan ("cannot be decoded"). */
+export const loadImg = (src: string) =>
+  new Promise<HTMLImageElement>((ok, fail) => {
+    const i = new Image();
+    i.onload = () => ok(i);
+    i.onerror = () => fail(new Error('Kuvaa ei saatu auki.'));
+    i.src = src;
+  });
