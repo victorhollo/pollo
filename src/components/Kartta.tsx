@@ -5,7 +5,7 @@ import '@excalidraw/excalidraw/index.css';
 import { CaptureUpdateAction, Excalidraw, MainMenu, hashElementsVersion, newElementWith } from '@excalidraw/excalidraw';
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types';
 import type { AppState, BinaryFileData, BinaryFiles, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getData, updatePage, type Page } from '../lib/db';
 import { fileUrl, isImageUrl, loadImg, putFile } from '../lib/files';
 import { readKartta, writeKartta, type KFile } from '../lib/kartta';
@@ -87,6 +87,29 @@ export default function Kartta({ page }: { page: Page }) {
     return () => (removeEventListener('pagehide', flush), flush());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Sivulta lähdetään kesken solmun kirjoituksen (esim. selaimen Takaisin): teksti talteen ennen kuin Excalidraw purkautuu,
+  // muuten viimeiset kirjaimet katoaisivat. Juuri tehty solmu, johon ei ehditty kirjoittaa, jää pois.
+  useLayoutEffect(
+    () => () => {
+      const a = api.current;
+      const ta = wrap.current?.querySelector<HTMLTextAreaElement>('textarea.excalidraw-wysiwyg');
+      if (!a || !ta) return;
+      if (ta.onblur) ta.onblur(new FocusEvent('blur'));
+      else dispatchEvent(new Event('blur')); // Excalidraw kuuntelee tätä, kun kirjoitus on hetkeksi keskeytetty
+      let els: readonly El[] = a.getSceneElementsIncludingDeleted();
+      const fr = fresh.current;
+      if (fr && !els.some((e) => !e.isDeleted && e.type === 'text' && (e as Any).containerId === fr.id && (e as Any).text.trim())) {
+        const gone = removalIds(els, [fr.id]);
+        els = els.map((e) => (gone.has(e.id) && !e.isDeleted ? (newElementWith(e, { isDeleted: true }) as El) : e));
+      }
+      latest.current = { els, bg: a.getAppState().viewBackgroundColor };
+      dirty.current = true;
+      flush();
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
 
   // toiselta laitteelta tai historiasta palautettu kartta
   useEffect(() => {
