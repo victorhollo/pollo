@@ -23,6 +23,8 @@ import { newHarjoitus, readH } from '../lib/harjoitus';
 import { QuizRun } from '../components/QuizRun';
 import { CardImg, pasteImage, pickImage } from '../components/CardImg';
 import { CardEdit } from '../components/CardEdit';
+import { CardExport } from '../components/CardExport';
+import { FoundCards } from '../components/FoundCards';
 import { autoTitle, pageTitle } from '../lib/title';
 import { noteMd } from '../lib/note';
 import { clozeCards, exampleSentences, hasGap, isLangCode } from '../lib/cards';
@@ -340,6 +342,9 @@ function Cards({ m }: { m: Page }) {
   const [bulk, setBulk] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [exBusy, setExBusy] = useState(false);
+  const [found, setFound] = useState(false);
+  const canFind = m.type === 'muistiinpano' || m.type === 'materiaali';
+  const mod = moduleOfPage(d, m.id);
   const job = useJob(m.id, 'cards');
   const ai = hasKey();
   const gap = hasGap(front);
@@ -404,19 +409,31 @@ function Cards({ m }: { m: Page }) {
             <span><i className="dot know" />{counts.know} osattu</span>
             {paused > 0 && <span>{paused} tauolla</span>}
           </div>
+          {m.type === 'muistiinpano' && cards.length < 10 && (
+            <p className="small muted" style={{ margin: '8px 0 0' }}>
+              Nopein tapa: kirjoita muistiinpanoon rivi <code>termi :: selitys</code>, niin siitä tulee kortti yhdellä napilla.
+            </p>
+          )}
         </div>
         <div className="row">
           <button className="btn go" disabled={!cards.length} onClick={() => go(`kertaa?sivu=${m.id}&kaikki=1`)}>
             Harjoittele nämä
           </button>
+          {canFind && (
+            <button className="btn" disabled={!m.body.trim()} onClick={() => setFound(true)}>
+              Kortit muistiinpanosta
+            </button>
+          )}
           <button className="btn" disabled={!ai || running(job)} onClick={() => void startJob(m.id, 'cards')}>
             {cards.length ? 'Tee lisää tekoälyllä' : 'Tee kortit tekoälyllä'}
           </button>
           <button className="btn ghost" onClick={() => setBulk(bulk === null ? '' : null)}>
             Tuo listana
           </button>
+          <CardExport cards={cards} name={pageTitle(m)} tags={[subjectOf(d, mod)?.code ?? '', mod?.code ?? ''].filter(Boolean)} />
         </div>
       </div>
+      {found && <FoundCards page={m} sana={lang} onClose={() => setFound(false)} />}
       {!ai && !cards.length && <NoKey />}
       {ai && noEx.length > 0 && (
         <div className="card inset spread">

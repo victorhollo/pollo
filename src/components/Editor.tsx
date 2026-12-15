@@ -13,12 +13,15 @@ import Suggestion, { type SuggestionProps } from '@tiptap/suggestion';
 import { insertPoint } from '@tiptap/pm/transform';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
-import type { EditorView } from '@tiptap/pm/view';
+import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from '../App';
-import { addCards, getData, updatePage, type Page } from '../lib/db';
+import { addCards, addCardsUndo, getData, moduleOfPage, subjectOf, updateCard, updatePage, type Card, type Page } from '../lib/db';
+import { cardLine, sameFront } from '../lib/quickCards';
+import { isLangCode } from '../lib/cards';
+import { plural } from '../lib/stats';
 import { fileUrl, loadFiles, onFiles, putFile, shrink } from '../lib/files';
 import { noteHtml } from '../lib/note';
 import { livePages } from '../lib/db';
@@ -487,6 +490,69 @@ const MathBlock = BlockMath.extend({
 /** Kaava tekstinä korttiin ja kohdan etsintään. */
 const leafText = (n: PMNode) => (n.type.name === 'inlineMath' ? `$${n.attrs.latex}$` : n.type.name === 'blockMath' ? `$$${n.attrs.latex}$$` : ' ');
 
+/* ---------- pikakortit: rivi "kysymys :: vastaus" ---------- */
+// Rivi saa merkin (uusi kortti / ✓ kortti / muuttunut), ja editorin alalaidan napista uudet rivit tulevat korteiksi.
+// Kortti tunnistetaan kysymyksestä, joten vastauksen muokkaus näkyy "muuttunut"-merkkinä eikä tee uutta korttia.
+type QLine = { pos: number; size: number; sep: number; qEnd: number; front: string; back: string; quote: string };
+type QState = 'new' | 'done' | 'changed';
+const qcKey = new PluginKey<QLine[]>('pikakortit');
+const QC_LABEL: Record<QState, string> = { new: 'uusi kortti', done: '✓ kortti', changed: 'muuttunut' };
+function qcLines(doc: PMNode): QLine[] {
+  const out: QLine[] = [];
+  doc.descendants((n, pos) => {
+    if (n.type.spec.code || n.type.name === 'heading') return false;
+    if (!n.isTextblock) return true;
+    if (!n.textContent.includes('::')) return false;
+    const quote = n.textBetween(0, n.content.size, ' ', leafText).trim();
+    const c = cardLine(quote);
+    let sep = -1;
+    n.forEach((ch, off) => {
+      const i = sep < 0 && ch.isText ? ch.text!.indexOf('::') : -1;
+      if (i >= 0) sep = pos + 1 + off + i;
+    });
+    if (!c || sep <= pos + 1) return false;
+    // lihavointi kysymyksen viimeiseen merkkiin asti, ei ennen "::" olevaa välilyöntiä
+    const head = n.textBetween(0, sep - pos - 1, ' ', leafText);
+    out.push({ pos, size: n.nodeSize, sep, qEnd: sep - (head.length - head.trimEnd().length), ...c, quote });
+    return false;
+  });
+  return out;
+}
+const qcHave = (pageId: string) => new Map(getData().cards.filter((c) => c.pageId === pageId).map((c) => [sameFront(c.front), c] as const));
+const qcState = (l: QLine, have: Map<string, Card>): QState => {
+  const c = have.get(sameFront(l.front));
+  return !c ? 'new' : c.back.trim() === l.back.trim() ? 'done' : 'changed';
+};
+const QuickCards = Extension.create({
+  name: 'pikakortit',
+  addProseMirrorPlugins() {
+    return [
+      new Plugin<QLine[]>({
+        key: qcKey,
+        state: { init: (_c, s) => qcLines(s.doc), apply: (tr, v, _o, s) => (tr.docChanged ? qcLines(s.doc) : v) },
+        props: {
+          decorations: (s) => {
+            const lines = qcKey.getState(s) ?? [];
+            if (!lines.length) return null;
+            const have = qcHave(curPage);
+            return DecorationSet.create(
+              s.doc,
+              lines.flatMap((l) => {
+                const st = qcState(l, have);
+                return [
+                  Decoration.node(l.pos, l.pos + l.size, { class: 'qc qc-' + st, 'data-qc': QC_LABEL[st] }),
+                  Decoration.inline(l.pos + 1, l.qEnd, { class: 'qc-q' }),
+                  Decoration.inline(l.sep, l.sep + 2, { class: 'qc-sep' }),
+                ];
+              }),
+            );
+          },
+        },
+      }),
+    ];
+  },
+});
+
 type Item = { key: string; label: string; hint: string; run: (e: TEditor, r: Range) => void };
 const ITEMS: Item[] = [
   { key: 'otsikko', label: 'Otsikko', hint: 'Uusi osio', run: (e, r) => e.chain().focus().deleteRange(r).setNode('heading', { level: 2 }).run() },
@@ -495,6 +561,15 @@ const ITEMS: Item[] = [
   { key: 'lista', label: 'Lista', hint: '- alussa tekee saman', run: (e, r) => e.chain().focus().deleteRange(r).toggleBulletList().run() },
   { key: 'numeroitu', label: 'Numeroitu lista', hint: '1. alussa tekee saman', run: (e, r) => e.chain().focus().deleteRange(r).toggleOrderedList().run() },
   { key: 'tehtavat', label: 'Tehtävälista', hint: 'Ruksattavat kohdat, myös [] alussa', run: (e, r) => e.chain().focus().deleteRange(r).toggleTaskList().run() },
+  { key: 'kortti', label: 'Kortti', hint: 'kysymys :: vastaus, rivistä tulee kortti', run: (e, r) => {
+    e.chain().focus().deleteRange(r).run();
+    const { $from } = e.state.selection;
+    const t = $from.parent.textContent;
+    if (t.includes('::')) return;
+    // rivillä jo termi: erotin perään ja vastaus heti; tyhjä rivi: erotin valmiiksi ja kysymys alkuun
+    if (t.trim()) e.chain().setTextSelection($from.end()).insertContent(/\s$/.test(t) ? ':: ' : ' :: ').run();
+    else e.chain().insertContent(' :: ').setTextSelection($from.start()).run();
+  } },
   { key: 'muista', label: 'Muista!-laatikko', hint: 'Tärkein asia näkyviin', run: (e, r) => e.chain().focus().deleteRange(r).toggleWrap('callout').run() },
   { key: 'avattava', label: 'Avattava osio', hint: 'Piilota yksityiskohdat', run: (e, r) => e.chain().focus().deleteRange(r).setDetails().run() },
   { key: 'taulukko', label: 'Taulukko', hint: '3 × 3', run: (e, r) => e.chain().focus().deleteRange(r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
@@ -622,6 +697,7 @@ const extensions = [
     placeholder: ({ node, editor }) =>
       node.type.name === 'detailsSummary' ? 'Osion otsikko' : node.type.name === 'heading' ? 'Otsikko' : editor.isEmpty ? 'Kirjoita muistiinpanoja. / avaa valikon: otsikot, laatikot, taulukot, kuvat, kaavat…' : node.type.name === 'paragraph' ? 'Kirjoita… ( / lisää, @ linkittää sivun)' : '',
   }),
+  QuickCards,
   Slash,
   At,
 ];
@@ -714,6 +790,9 @@ export default function Editor({ page }: { page: Page }) {
     shouldRerenderOnTransaction: true,
     editorProps: {
       attributes: { class: 'ed-doc', 'aria-label': 'Muistiinpano', role: 'textbox', 'aria-multiline': 'true' },
+      // kirjoituskohta pysyy näkyvissä: ylhäällä on tarttuva työkalurivi, alhaalla korttinappi
+      scrollThreshold: { top: 90, bottom: 90, left: 0, right: 0 },
+      scrollMargin: { top: 90, bottom: 90, left: 0, right: 0 },
       handleKeyDown: (view, e) => {
         const n = (view.state.selection as { node?: PMNode }).node;
         if (e.key !== 'Enter' || !n || !n.type.name.endsWith('Math')) return false;
@@ -873,6 +952,55 @@ export default function Editor({ page }: { page: Page }) {
     const n = addCards([{ pageId: page.id, front: draft.front, back: draft.back, quote: draft.quote }]);
     toast(n ? 'Kortti lisätty. Se tulee kertaukseen.' : 'Sama kortti on jo olemassa.');
     closeCard();
+  };
+  // pikakortit: uudet ja muuttuneet "kysymys :: vastaus" -rivit
+  const qLines = qcKey.getState(editor.state) ?? [];
+  const qHave = qLines.length ? qcHave(page.id) : new Map<string, Card>();
+  const qOnce = new Set<string>();
+  const qNew = qLines.filter((l) => qcState(l, qHave) === 'new' && !qOnce.has(sameFront(l.front)) && qOnce.add(sameFront(l.front)));
+  const qChanged = qLines.filter((l) => qcState(l, qHave) === 'changed' && !qOnce.has(sameFront(l.front)) && qOnce.add(sameFront(l.front)));
+  const qRefresh = () => !editor.isDestroyed && editor.view.dispatch(editor.state.tr.setMeta(qcKey, true));
+  const makeQuick = () => {
+    const d = getData();
+    const sana = isLangCode(subjectOf(d, moduleOfPage(d, page.id))?.code);
+    const { n, undo } = addCardsUndo(qNew.map((l) => ({ pageId: page.id, front: l.front, back: l.back, quote: l.quote, ...(sana ? { kind: 'sana' as const } : {}) })));
+    const old = qChanged.map((l) => qHave.get(sameFront(l.front))!).map((c) => ({ id: c.id, back: c.back, quote: c.quote }));
+    qChanged.forEach((l, i) => updateCard(old[i].id, { back: l.back, quote: l.quote }));
+    qRefresh();
+    const ch = old.length;
+    toast(
+      n && ch ? `${plural(n, 'kortti', 'korttia')} lisätty ja ${ch} päivitetty.` : n ? (n === 1 ? 'Kortti lisätty kertaukseen.' : `${n} korttia lisätty kertaukseen.`) : ch === 1 ? 'Kortti päivitetty.' : `${ch} korttia päivitetty.`,
+      { label: 'Kumoa', run: () => (undo(), old.forEach((o) => updateCard(o.id, { back: o.back, quote: o.quote })), qRefresh()) },
+    );
+  };
+  const qLabel = (() => {
+    const n = qNew.length, ch = qChanged.length;
+    if (n && ch) return `Tee ${plural(n, 'kortti', 'korttia')} ja päivitä ${ch}`;
+    if (n) return n === 1 ? 'Tee kortti' : `Tee ${n} korttia`;
+    return ch === 1 ? 'Päivitä kortti' : `Päivitä ${ch} korttia`;
+  })();
+
+  // aukkokortti: maalattu sana piiloon lauseesta, muu lause jää vihjeeksi
+  const gs = editor.state.selection;
+  const gapOk = !gs.empty && gs.$from.parent === gs.$to.parent && gs.$from.parent.isTextblock && !gs.$from.parent.type.spec.code && (() => {
+    const t = editor.state.doc.textBetween(gs.from, gs.to, ' ', leafText).trim();
+    return t.length > 0 && t.length <= 80;
+  })();
+  const gapCard = () => {
+    const { from, to, $from } = editor.state.selection;
+    const doc = editor.state.doc;
+    const picked = doc.textBetween(from, to, ' ', leafText);
+    const word = picked.trim();
+    if (!word) return;
+    const before = doc.textBetween($from.start(), from, ' ', leafText) + /^\s*/.exec(picked)![0];
+    const after = /\s*$/.exec(picked)![0] + doc.textBetween(to, $from.end(), ' ', leafText);
+    const head = before.split(/(?<=[.!?])\s+/).pop() ?? '';
+    const tail = after.split(/(?<=[.!?])\s+/)[0] ?? '';
+    const front = (head + '___' + tail).replace(/\s+/g, ' ').trim();
+    if (!/[\p{L}\p{N}]/u.test(front.replace('___', ''))) return toast('Maalaa lauseesta vain sana tai pari, niin muu lause jää vihjeeksi.');
+    const { n, undo } = addCardsUndo([{ pageId: page.id, front, back: word, quote: (head + word + tail).trim(), kind: 'aukko' }]);
+    if (!n) return toast('Sama kortti on jo olemassa.');
+    toast(`Aukkokortti lisätty: ${front.length > 64 ? front.slice(0, 62) + '…' : front}`, { label: 'Kumoa', run: undo });
   };
   return (
     <div className={'ed' + (editor.isEmpty && !page.deleted ? ' ed-blank' : '')} onKeyDown={(e) => (e.ctrlKey || e.metaKey) && e.key === 's' && (e.preventDefault(), flush())}>
@@ -1046,6 +1174,11 @@ export default function Editor({ page }: { page: Page }) {
             </button>
             <i className="sep" />
             <button className="tb card-btn" onMouseDown={keep} onClick={openCard}>Tee kortti</button>
+            {gapOk && (
+              <button className="tb card-btn" onMouseDown={keep} onClick={gapCard} title="Valittu kohta piilotetaan lauseesta, ja kortissa se pitää muistaa">
+                Aukkokortti
+              </button>
+            )}
           </>
         )}
       </BubbleMenu>
@@ -1084,6 +1217,13 @@ export default function Editor({ page }: { page: Page }) {
         </details>
       )}
       <EditorContent editor={editor} />
+      {!page.deleted && (qNew.length > 0 || qChanged.length > 0) && (
+        <div className="qc-bar">
+          <button className="btn main" onMouseDown={(e) => e.preventDefault()} onClick={makeQuick} title="Rivit, joissa on ::, tulevat kortteiksi. Kysymys ennen merkkiä, vastaus sen jälkeen.">
+            {qLabel}
+          </button>
+        </div>
+      )}
       {editor.isEmpty && !page.deleted && (
         <div className="ed-tpl" aria-label="Pohjat">
           <span className="small muted">Tai aloita valmiista pohjasta:</span>

@@ -597,6 +597,18 @@ export function deleteCard(id: string) {
   data.cards = data.cards.filter((c) => c.id !== id);
   save('cards');
 }
+/** Monta korttia pois kerralla (pikakorttien Kumoa). */
+export function deleteCards(ids: string[]) {
+  const gone = new Set(ids);
+  data.cards = data.cards.filter((c) => !gone.has(c.id));
+  save('cards');
+}
+/** Kuten addCards, ja lisäksi Kumoa, joka poistaa juuri lisätyt kortit. */
+export function addCardsUndo(list: Parameters<typeof addCards>[0]) {
+  const n = addCards(list);
+  const ids = n ? data.cards.slice(-n).map((c) => c.id) : [];
+  return { n, undo: () => deleteCards(ids) };
+}
 /** Kumoa poisto: kortti takaisin sellaisenaan (kertausaikataulu säilyy). */
 export function restoreCard(c: Card) {
   if (data.cards.some((x) => x.id === c.id)) return;
