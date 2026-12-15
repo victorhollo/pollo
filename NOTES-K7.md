@@ -1,0 +1,40 @@
+# 20 uutta (käyttäjä 2026-12-15: "keksi 20 uutta ominaisuutta tai toimintoa appiin ja toteuta ne kaikki. Ole superhuolellinen.")
+
+Ei pushia eikä julkaisua ilman lupaa. Joka ryhmän jälkeen: tsc, testi (Playwright), kuvat 1440 / 1000x650 / 816 / 390x844, axe, commit.
+Ei tumma tila (99 kovakoodattua väriä, Mathbook-upotus jäisi vaaleaksi: liian riskialtis nyt).
+
+## A. Kertaus
+- [x] 1 Peru arvio: "↶ Peru" ja Z palauttavat edellisen kortin ja sen aikataulun (kirjaus pois historiasta)
+- [x] 2 Muokkaa korttia kesken kertauksen (E), tallennus heti
+- [x] 3 Kortti tauolle: ei tule kertaukseen eikä laske muistia; palautus sivulta tai korttiselaimesta
+- [x] 4 Usein unohtuva kortti (unohtunut 4+ kertaa): vihje muotoilla uudelleen + Muokkaa / Tauolle
+- [x] 5 Kirjoita vastaus -tila lyhyille vastauksille: tarkistus (✓/✗), ehdotettu arvio
+- [x] 6 Kuuntele 🔊 kielten korteissa (selaimen puhe, kieli oppiaineesta)
+
+## B. Kortit
+- [ ] 7 Korttiselain (moduuli / aine / kaikki): haku, suodattimet (uudet, kerrattavat, opittavat, osatut, usein unohtuvat, tauolla), muokkaus, poisto
+- [ ] 8 Korttien vienti tekstinä (Quizlet / Anki): lataus ja kopiointi
+
+## C. Sivut
+- [ ] 9 Haku moduulin sivuista (otsikko + teksti), kansiot aukeavat
+- [ ] 10 Kiinnitä sivu moduulin alkuun
+- [ ] 11 Monista sivu (kortit eivät monistu)
+- [ ] 12 Sanamäärä ja lukuaika muistiinpanossa
+
+## D. Moduuli
+- [ ] 13 Koealue: opettajan ilmoittamat kohdat rastilistana (liitä monta riviä kerralla), näkyy koeviikolla
+- [ ] 14 Arvosanat: moduulin arvosana (4–10 tai S), aineen ja kaikkien aineiden keskiarvo
+
+## E. Suunnittelu
+- [ ] 15 Läksyt: teksti + päivä (+ moduuli), etusivulla ja moduulissa, rasti, "ensi tunniksi"
+- [ ] 16 Lukujärjestys palkeittain: etusivulla "Nyt tunnilla" / "Seuraavaksi" + muistiinpano yhdellä napilla; Ctrl+N ehdottaa
+
+## F. Muut
+- [ ] 17 Kumoa-nappi ilmoituksessa (roskakoriin, kortin poisto, kansion poisto, tauko, läksyn poisto)
+- [ ] 18 Tilastot: putki, viikko, 16 viikon kalenteri, tulevat 7 päivää, aineiden muisti, arvosanat
+- [ ] 19 Pikanäppäimet-ikkuna (?)
+- [ ] 20 Asennettava sovellus + toimii ilman verkkoa (manifesti, service worker, päivitysilmoitus)
+
+## Lopuksi
+- [ ] GLOSSARY (Läksy, Lukujärjestys, Koealue, Arvosana, Tauolla, Usein unohtuva), muisti
+- [ ] Ennen/jälkeen-sivu, lupa julkaisuun (myös Jatka d16bd71)

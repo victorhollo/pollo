@@ -27,3 +27,19 @@ export async function saveImage(f: Blob | null | undefined) {
 
 /** Liitetty kuva leikepöydältä (Ctrl+V). */
 export const pastedImage = (e: React.ClipboardEvent) => [...e.clipboardData.items].find((x) => x.kind === 'file' && x.type.startsWith('image/'))?.getAsFile();
+
+/** Kuvan valinta tiedostoista. */
+export function pickImage(set: (id: string | null) => void) {
+  const i = document.createElement('input');
+  i.type = 'file';
+  i.accept = 'image/png,image/jpeg,image/webp,image/gif';
+  i.onchange = async () => set(await saveImage(i.files?.[0]));
+  i.click();
+}
+/** Kenttään liitetty kuva kortin kuvaksi. */
+export const pasteImage = (set: (id: string | null) => void) => async (e: React.ClipboardEvent) => {
+  const f = pastedImage(e);
+  if (!f) return;
+  e.preventDefault();
+  set(await saveImage(f));
+};

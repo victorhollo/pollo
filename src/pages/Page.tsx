@@ -3,7 +3,7 @@ import { MathText } from '../components/MathText';
 import { toast } from '../App';
 import { hasKey } from '../lib/ai';
 import {
-  addCards, addPage, addQuizResult, deleteCard, folderOf, foldersOf, moduleOfPage, movePage, restorePage, subjectOf, trashPage, updateCard, updatePage, useData,
+  addCards, addPage, addQuizResult, folderOf, foldersOf, moduleOfPage, movePage, restorePage, subjectOf, trashPage, updateCard, updatePage, useData,
   type Card, type Page,
 } from '../lib/db';
 import { cancelJob, clearJob, linkedMap, linkedNote, running, startJob, useJob, type JobKind } from '../lib/jobs';
@@ -21,7 +21,8 @@ import { isVihko } from '../lib/vihko';
 import { Harjoitus } from '../components/Harjoitus';
 import { newHarjoitus, readH } from '../lib/harjoitus';
 import { QuizRun } from '../components/QuizRun';
-import { CardImg, pastedImage, saveImage } from '../components/CardImg';
+import { CardImg, pasteImage, pickImage } from '../components/CardImg';
+import { CardEdit } from '../components/CardEdit';
 import { autoTitle, pageTitle } from '../lib/title';
 import { noteMd } from '../lib/note';
 import { clozeCards, exampleSentences, hasGap, isLangCode } from '../lib/cards';
@@ -160,7 +161,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
               className="btn ghost"
               onClick={() => {
                 trashPage(id);
-                toast('Siirretty roskakoriin. Palautus: Asetukset › Roskakori.');
+                toast('Siirretty roskakoriin.', { label: 'Kumoa', run: () => restorePage(id) });
                 go(`moduuli/${p.moduleId}`);
               }}
             >
@@ -338,10 +339,6 @@ function Cards({ m }: { m: Page }) {
   const [sana, setSana] = useState(lang);
   const [bulk, setBulk] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
-  const [ef, setEf] = useState('');
-  const [eb, setEb] = useState('');
-  const [ex, setEx] = useState('');
-  const [eimg, setEimg] = useState<string | null>(null);
   const [exBusy, setExBusy] = useState(false);
   const job = useJob(m.id, 'cards');
   const ai = hasKey();
@@ -388,21 +385,11 @@ function Cards({ m }: { m: Page }) {
       setExBusy(false);
     }
   };
-  const pickImg = (set: (id: string | null) => void) => {
-    const i = document.createElement('input');
-    i.type = 'file';
-    i.accept = 'image/png,image/jpeg,image/webp,image/gif';
-    i.onchange = async () => set(await saveImage(i.files?.[0]));
-    i.click();
-  };
-  const paste = (set: (id: string | null) => void) => async (e: React.ClipboardEvent) => {
-    const f = pastedImage(e);
-    if (!f) return;
-    e.preventDefault();
-    set(await saveImage(f));
-  };
+  const pickImg = pickImage;
+  const paste = pasteImage;
   const counts = { new: 0, due: 0, learn: 0, know: 0 };
-  cards.forEach((c) => counts[cardStatus(c)]++);
+  cards.forEach((c) => !c.paused && counts[cardStatus(c)]++);
+  const paused = cards.filter((c) => c.paused).length;
 
   return (
     <div className="stack">
@@ -415,6 +402,7 @@ function Cards({ m }: { m: Page }) {
             <span><i className="dot due" />{counts.due} kerrattavana</span>
             <span><i className="dot learn" />{counts.learn} opettelussa</span>
             <span><i className="dot know" />{counts.know} osattu</span>
+            {paused > 0 && <span>{paused} tauolla</span>}
           </div>
         </div>
         <div className="row">
@@ -483,56 +471,11 @@ function Cards({ m }: { m: Page }) {
         </div>
         {[...cards].reverse().map((c) =>
           editing === c.id ? (
-            <div key={c.id} className="ct">
-              <div className="stack" style={{ gap: 6 }}>
-                <textarea aria-label="Kysymys" value={ef} onChange={(e) => setEf(e.target.value)} onPaste={paste(setEimg)} />
-                {eimg ? (
-                  <span className="row" style={{ gap: 8 }}>
-                    <CardImg id={eimg} className="card-img thumb" />
-                    <button className="btn ghost" onClick={() => setEimg(null)}>Poista kuva</button>
-                  </span>
-                ) : (
-                  <span><button className="btn ghost" onClick={() => pickImg(setEimg)}>Lisää kuva</button></span>
-                )}
-              </div>
-              <div className="stack" style={{ gap: 6 }}>
-                <textarea aria-label="Vastaus" value={eb} onChange={(e) => setEb(e.target.value)} />
-                {c.kind === 'sana' && (
-                  <>
-                    <input type="text" aria-label="Esimerkkilause" value={ex} placeholder="Esimerkkilause" onChange={(e) => setEx(e.target.value)} />
-                    {ai && (
-                      <span>
-                        <button className="btn ghost" disabled={exBusy} onClick={async () => {
-                          setExBusy(true);
-                          try {
-                            const [s] = await exampleSentences([{ front: ef, back: eb }]);
-                            if (s) setEx(s);
-                          } catch (e) {
-                            toast(`Tekoäly ei vastannut: ${(e as Error).message}`);
-                          } finally {
-                            setExBusy(false);
-                          }
-                        }}>
-                          {exBusy ? 'Tehdään…' : 'Esimerkkilause tekoälyllä'}
-                        </button>
-                      </span>
-                    )}
-                  </>
-                )}
-              </div>
-              <div className="stack" style={{ gap: 6 }}>
-                <button className="btn main" onClick={() => (updateCard(c.id, { front: ef.trim(), back: eb.trim(), img: eimg ?? undefined, ...(c.kind === 'sana' ? { example: ex.trim() || undefined } : {}) }), setEditing(null))}>
-                  Tallenna
-                </button>
-                <button className="btn ghost" onClick={() => (deleteCard(c.id), setEditing(null))}>
-                  Poista
-                </button>
-              </div>
-            </div>
+            <CardEdit key={c.id} card={c} onDone={() => setEditing(null)} />
           ) : (
-            <div key={c.id} className="ct view">
+            <div key={c.id} className={'ct view' + (c.paused ? ' paused' : '')}>
               <div className="f">
-                <i className={`dot ${cardStatus(c) === 'new' ? '' : cardStatus(c)}`} />
+                {c.paused ? <span className="pill tiny">Tauolla</span> : <i className={`dot ${cardStatus(c) === 'new' ? '' : cardStatus(c)}`} />}
                 {c.kind === 'sana' && <span className="pill tiny">Sana</span>}
                 {c.kind === 'aukko' && <span className="pill tiny">Täydennä</span>}
                 <MathText text={c.front} />
@@ -542,7 +485,7 @@ function Cards({ m }: { m: Page }) {
                 <MathText text={c.back} />
                 {c.example && <div className="small muted" style={{ fontStyle: 'italic', marginTop: 4 }}>{c.example}</div>}
               </div>
-              <button className="btn ghost" onClick={() => (setEditing(c.id), setEf(c.front), setEb(c.back), setEx(c.example ?? ''), setEimg(c.img ?? null))}>
+              <button className="btn ghost" onClick={() => setEditing(c.id)}>
                 Muokkaa
               </button>
             </div>

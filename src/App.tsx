@@ -1,5 +1,5 @@
 import { Harjoituskoe } from './pages/Harjoituskoe';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ModulePicker } from './components/ModulePicker';
 import { Search } from './components/Search';
 import { SyncBar } from './components/SyncBar';
@@ -19,23 +19,27 @@ import { Trash } from './pages/Trash';
 import { KysyPage } from './pages/Kysy';
 import { YoPage } from './pages/Yo';
 
-let showToast: (t: string) => void = () => {};
-export const toast = (t: string) => showToast(t);
+/** Ilmoituksen nappi, esim. Kumoa. */
+export type ToastAct = { label: string; run: () => void };
+let showToast: (t: string, act?: ToastAct) => void = () => {};
+export const toast = (t: string, act?: ToastAct) => showToast(t, act);
 
 export function App() {
   const data = useData();
   const { parts, query } = useRoute();
-  const [msg, setMsg] = useState('');
+  const [msg, setMsg] = useState<{ t: string; act?: ToastAct } | null>(null);
+  const timer = useRef(0);
+  // ilmoitus pysyy, kun hiiri tai kohdistus on sen päällä (ehtii painaa Kumoa)
+  const hold = () => clearTimeout(timer.current);
+  const later = (ms: number) => (clearTimeout(timer.current), (timer.current = window.setTimeout(() => setMsg(null), ms)));
   const [modal, setModal] = useState<'' | 'new' | 'search'>('');
   const [kind, setKind] = useState<NewKind>('muistiinpano');
   useEffect(() => {
-    let timer = 0;
-    showToast = (t) => {
-      setMsg(t);
-      clearTimeout(timer);
-      timer = window.setTimeout(() => setMsg(''), t.length > 80 ? 6000 : 2600);
+    showToast = (t, act) => {
+      setMsg({ t, act });
+      later(act ? 8000 : t.length > 80 ? 6000 : 2600);
     };
-    setSyncNote(showToast);
+    setSyncNote((t) => showToast(t));
   }, []);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -129,7 +133,18 @@ export function App() {
         />
       )}
       {data && modal === 'search' && <Search onClose={() => setModal('')} />}
-      {msg && <div className="toast">{msg}</div>}
+      <div className="toast-at" role="status" aria-live="polite">
+        {msg && (
+          <div className={'toast' + (msg.act ? ' has-act' : '')} onMouseEnter={hold} onMouseLeave={() => later(3000)} onFocus={hold} onBlur={() => later(3000)}>
+            <span>{msg.t}</span>
+            {msg.act && (
+              <button className="toast-act" onClick={() => (msg.act!.run(), setMsg(null))}>
+                {msg.act.label}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     </>
   );
 }

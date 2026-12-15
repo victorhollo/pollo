@@ -82,6 +82,8 @@ export interface Card {
   rev?: Srs;
   /** Sanakortin esimerkkilause. */
   example?: string;
+  /** Tauolla (milloin laitettu): ei tule kertaukseen eikä laske muistia. */
+  paused?: number;
 }
 
 export interface LogEntry {
@@ -271,14 +273,15 @@ export const livePages = (d: Data) => d.pages.filter((p) => !p.deleted);
 export function pagesOf(d: Data, moduleId: string) {
   return d.pages.filter((p) => p.moduleId === moduleId && !p.deleted).sort((a, b) => a.order - b.order);
 }
-/** Cards whose page is not in the roskakori. */
+/** Kertaukseen kuuluvat kortit: sivu ei ole roskakorissa eikä kortti tauolla. */
 export function liveCards(d: Data) {
   const live = new Set(livePages(d).map((p) => p.id));
-  return d.cards.filter((c) => live.has(c.pageId));
+  return d.cards.filter((c) => live.has(c.pageId) && !c.paused);
 }
+/** Moduulin kertaukseen kuuluvat kortit (tauolla olevat eivät). */
 export function cardsOfModule(d: Data, moduleId: string) {
   const ids = new Set(pagesOf(d, moduleId).map((p) => p.id));
-  return d.cards.filter((c) => ids.has(c.pageId));
+  return d.cards.filter((c) => ids.has(c.pageId) && !c.paused);
 }
 export const moduleOfPage = (d: Data, pageId: string) => {
   const p = d.pages.find((x) => x.id === pageId);
@@ -517,6 +520,14 @@ export function deleteFolder(id: string) {
   save('folders', 'pages');
 }
 
+/** Kumoa kansion poisto: kansio ja sen sivut takaisin. */
+export function restoreFolder(f: Folder, pageIds: string[]) {
+  if (!data.folders.some((x) => x.id === f.id)) data.folders = [...data.folders, f];
+  const ids = new Set(pageIds);
+  data.pages = data.pages.map((p) => (ids.has(p.id) && !p.folderId ? { ...p, folderId: f.id } : p));
+  save('folders', 'pages');
+}
+
 /** Uusi järjestys moduulin sivuille (ei muuta muokkausaikaa). */
 export function reorderPages(ids: string[]) {
   const at = new Map(ids.map((id, i) => [id, i]));
@@ -586,13 +597,31 @@ export function deleteCard(id: string) {
   data.cards = data.cards.filter((c) => c.id !== id);
   save('cards');
 }
+/** Kumoa poisto: kortti takaisin sellaisenaan (kertausaikataulu säilyy). */
+export function restoreCard(c: Card) {
+  if (data.cards.some((x) => x.id === c.id)) return;
+  data.cards = [...data.cards, c];
+  save('cards');
+}
+export const setPaused = (id: string, on: boolean) => updateCard(id, { paused: on ? Date.now() : undefined });
 
-/** key = kortin id tai sanakortin toinen suunta "id~r". */
-export function logReview(key: string, rating: number, srs: Srs) {
+const setSide = (key: string, srs: Srs) => {
   const rev = key.endsWith('~r');
   const id = key.replace(/~r$/, '');
   data.cards = data.cards.map((c) => (c.id === id ? (rev ? { ...c, rev: srs } : { ...c, srs }) : c));
-  data.log = [...data.log, { cardId: key, at: Date.now(), rating }];
+};
+/** key = kortin id tai sanakortin toinen suunta "id~r". Palauttaa kirjauksen ajan (perumista varten). */
+export function logReview(key: string, rating: number, srs: Srs) {
+  const at = Date.now();
+  setSide(key, srs);
+  data.log = [...data.log, { cardId: key, at, rating }];
+  save('cards', 'log');
+  return at;
+}
+/** Peru arvio: kortin aiempi aikataulu takaisin ja kirjaus pois historiasta. */
+export function undoReview(key: string, srs: Srs, at: number) {
+  setSide(key, srs);
+  data.log = data.log.filter((l) => !(l.cardId === key && l.at === at));
   save('cards', 'log');
 }
 

@@ -5,7 +5,7 @@ import { importMathbook } from '../lib/mbImport';
 import { Export } from '../components/Export';
 import { moduleDoc } from '../lib/export';
 import { Ring, hueStyle, ICON, pct, shortDate } from '../components/ui';
-import { addFolder, addPage, cardsOfModule, deleteFolder, foldersOf, movePage, natCmp, renameFolder, type Folder, type Page, examDateOf, examNear, jaksoKey, jaksoLabel, KESTOT, kestoLabel, kestoOf, ownExam, pagesOf, reorderPages, setKesto, type Kesto, subjectOf, updateModule, useData, type Data } from '../lib/db';
+import { addFolder, addPage, cardsOfModule, deleteFolder, getData, restoreFolder, foldersOf, movePage, natCmp, renameFolder, type Folder, type Page, examDateOf, examNear, jaksoKey, jaksoLabel, KESTOT, kestoLabel, kestoOf, ownExam, pagesOf, reorderPages, setKesto, type Kesto, subjectOf, updateModule, useData, type Data } from '../lib/db';
 import { DatePick, longDay } from '../components/DatePick';
 import { go, href } from '../lib/router';
 import { cardCounts, examLabel, memory, plural } from '../lib/stats';
@@ -438,8 +438,10 @@ function FolderBox({ f, code, pages, row, dragging, onDrop, isMath, focus }: { f
                 className="mi"
                 onClick={() => {
                   close();
+                  // kaikki kansion sivut, myös roskakorissa olevat, jotta kumoaminen palauttaa ne kansioon
+                  const ids = getData().pages.filter((x) => x.folderId === f.id).map((x) => x.id);
                   deleteFolder(f.id);
-                  toast(pages.length ? `Kansio poistettu. Sen ${plural(pages.length, 'sivu', 'sivua')} ovat nyt suoraan moduulissa.` : 'Kansio poistettu.');
+                  toast(pages.length ? `Kansio poistettu. Sen ${plural(pages.length, 'sivu', 'sivua')} ovat nyt suoraan moduulissa.` : 'Kansio poistettu.', { label: 'Kumoa', run: () => restoreFolder(f, ids) });
                 }}
               >
                 <b>Poista kansio</b>
