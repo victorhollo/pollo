@@ -22,10 +22,10 @@ Ei pushia eikä julkaisua ilman lupaa (kysytään lopuksi). Joka kohdan jälkeen
 - [x] C2 Rajaus: moduuli / oppiaine / kaikki; keskustelu jatkuu; "Tallenna muistiinpanoksi"
 
 ## D. Editori 2 (kierros 8)
-- [ ] D1 Kappaleen siirto kahvasta vetämällä
-- [ ] D2 Valmiit pohjat, sisällysluettelo pitkälle sivulle
-- [ ] D3 Linkit toisiin sivuihin (@sivu), upotettu kartta/vihko muistiinpanoon
-- [ ] D4 Sarakkeet vierekkäin; viimeistelty ulkoasu (näyttää valmiilta muistiinpanolta)
+- [x] D1 Kappaleen siirto kahvasta vetämällä
+- [x] D2 Valmiit pohjat, sisällysluettelo pitkälle sivulle
+- [x] D3 Linkit toisiin sivuihin (@sivu), upotettu kartta/vihko muistiinpanoon
+- [x] D4 Sarakkeet vierekkäin; viimeistelty ulkoasu (näyttää valmiilta muistiinpanolta)
 
 ## E. Lopuksi
 - [ ] E1 Kaikki sivut läpi 1000x650 + puhelin, kaikki testit, build (4377), muisti

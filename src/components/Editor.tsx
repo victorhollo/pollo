@@ -21,6 +21,10 @@ import { addCards, getData, updatePage, type Page } from '../lib/db';
 import { fileUrl, loadFiles, onFiles, putFile, shrink } from '../lib/files';
 import { SYMS } from '../lib/math';
 import { noteHtml } from '../lib/note';
+import { livePages } from '../lib/db';
+import { pageTitle, TYPE_LABEL } from '../lib/title';
+import { PluginKey } from '@tiptap/pm/state';
+import { BlockGrip, Column, Columns, delBlock, dupBlock, inColumns, moveBlock, onGrip, PageEmbed, PageLink, TEMPLATES, twoColumns, unwrapColumns, type Grip } from './editorBlocks';
 
 /* ---------- omat palat ---------- */
 
@@ -163,15 +167,56 @@ const ITEMS: Item[] = [
   { key: 'kaava', label: 'Kaava', hint: 'Myös $x^2$ kirjoittamalla', run: (e, r) => (e.chain().focus().deleteRange(r).run(), openMathOut(null, false, '')) },
   { key: 'kaavarivi', label: 'Kaavarivi', hint: 'Oma keskitetty rivi, myös $$…$$', run: (e, r) => (e.chain().focus().deleteRange(r).run(), openMathOut(null, true, '')) },
   { key: 'kuva', label: 'Kuva', hint: 'Myös liittämällä tai raahaamalla', run: (e, r) => (e.chain().focus().deleteRange(r).run(), pickImage(e.view)) },
+  { key: 'sarakkeet', label: 'Kaksi saraketta', hint: 'Asiat vierekkäin', run: (e, r) => {
+    e.chain().focus().deleteRange(r).insertContent(twoColumns()).run();
+    let at = -1;
+    e.state.doc.nodesBetween(Math.max(0, r.from - 2), e.state.doc.content.size, (n, p) => (at < 0 && n.type.name === 'columns' ? ((at = p), false) : at < 0));
+    if (at >= 0) e.commands.setTextSelection(at + 3);
+  } },
+  { key: 'linkki', label: 'Linkki sivuun', hint: 'Myös @ kirjoittamalla', run: (e, r) => e.chain().focus().deleteRange(r).insertContent('@').run() },
+  { key: 'upota', label: 'Upota sivu', hint: 'Ajatuskartta tai vihko näkyviin', run: (e, r) => ((embedMode = true), e.chain().focus().deleteRange(r).insertContent('@').run()) },
   { key: 'viiva', label: 'Viiva', hint: 'Erottaa osat', run: (e, r) => e.chain().focus().deleteRange(r).setHorizontalRule().run() },
 ];
+
+/* ---------- @: linkki tai upotus toiseen sivuun ---------- */
+let curPage = '';
+let embedMode = false;
+function pageItems(query: string): Item[] {
+  const d = getData();
+  if (!d) return [];
+  const me = d.pages.find((p) => p.id === curPage);
+  const myMod = d.modules.find((m) => m.id === me?.moduleId);
+  const q = norm(query.trim());
+  const embed = embedMode;
+  const rank = (p: (typeof d.pages)[number]) => {
+    const m = d.modules.find((x) => x.id === p.moduleId);
+    return (p.moduleId === me?.moduleId ? 0 : m?.subjectId === myMod?.subjectId ? 1 : 2) + (embed && !['ajatuskartta', 'laskuvihko'].includes(p.type) ? 3 : 0);
+  };
+  return livePages(d)
+    .filter((p) => p.id !== curPage && (!q || norm(pageTitle(p)).includes(q)))
+    .sort((a, b) => rank(a) - rank(b) || b.updated - a.updated)
+    .slice(0, 8)
+    .map((p) => {
+      const m = d.modules.find((x) => x.id === p.moduleId);
+      return {
+        key: p.id,
+        label: pageTitle(p),
+        hint: `${embed ? 'Upota · ' : ''}${m?.code ?? ''} · ${TYPE_LABEL[p.type]}`,
+        run: (e, r) =>
+          embed
+            ? e.chain().focus().deleteRange(r).insertContent([{ type: 'pageEmbed', attrs: { page: p.id, title: pageTitle(p) } }, { type: 'paragraph' }]).run()
+            : e.chain().focus().deleteRange(r).insertContent([{ type: 'pageLink', attrs: { page: p.id, title: pageTitle(p) } }, { type: 'text', text: ' ' }]).run(),
+      };
+    });
+}
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 type Menu = { items: Item[]; sel: number; x: number; y: number; top: number; pick: (i: Item) => void } | null;
 let setMenuOut: (m: Menu) => void = () => {};
 
-const Slash = Extension.create({
-  name: 'slash',
+const suggestMenu = (name: string, char: string, items: (q: string) => Item[], onExit?: () => void) =>
+  Extension.create({
+  name,
   addProseMirrorPlugins() {
     let cur: SuggestionProps<Item> | null = null;
     let sel = 0;
@@ -188,20 +233,22 @@ const Slash = Extension.create({
     return [
       Suggestion<Item>({
         editor: this.editor,
-        char: '/',
-        items: ({ query }) => ITEMS.filter((i) => norm(i.label).includes(norm(query)) || i.key.startsWith(norm(query))),
+        char,
+        pluginKey: new PluginKey(name),
+        allowSpaces: char === '@',
+        items: ({ query }) => items(query),
         command: ({ editor, range, props }) => props.run(editor, range),
         render: () => ({
           onStart: show,
           onUpdate: show,
-          onExit: () => ((cur = null), paint()),
+          onExit: () => ((cur = null), onExit?.(), paint()),
           onKeyDown: ({ event }) => {
             const p = cur;
             if (!p?.items.length) return false;
             const n = p.items.length;
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') return (sel = (sel + (event.key === 'ArrowDown' ? 1 : n - 1)) % n), paint(), true;
             if (event.key === 'Enter' || event.key === 'Tab') return p.command(p.items[sel]), true;
-            if (event.key === 'Escape') return (cur = null), paint(), true;
+            if (event.key === 'Escape') return (cur = null), onExit?.(), paint(), true;
             return false;
           },
         }),
@@ -209,6 +256,8 @@ const Slash = Extension.create({
     ];
   },
 });
+const Slash = suggestMenu('slash', '/', (query) => ITEMS.filter((i) => norm(i.label).includes(norm(query)) || i.key.startsWith(norm(query))));
+const At = suggestMenu('at', '@', pageItems, () => void (embedMode = false));
 
 const extensions = [
   StarterKit.configure({ heading: { levels: [2, 3] }, link: { openOnClick: false } }),
@@ -219,14 +268,20 @@ const extensions = [
   DetailsContent,
   TableKit.configure({ table: { resizable: false } }),
   Img,
+  Columns,
+  Column,
+  PageLink,
+  PageEmbed,
+  BlockGrip,
   MathInline,
   MathBlock,
   Placeholder.configure({
     includeChildren: true,
     placeholder: ({ node, editor }) =>
-      node.type.name === 'detailsSummary' ? 'Osion otsikko' : node.type.name === 'heading' ? 'Otsikko' : editor.isEmpty ? 'Kirjoita muistiinpanoja. / avaa valikon: otsikot, laatikot, taulukot, kuvat, kaavat…' : '',
+      node.type.name === 'detailsSummary' ? 'Osion otsikko' : node.type.name === 'heading' ? 'Otsikko' : editor.isEmpty ? 'Kirjoita muistiinpanoja. / avaa valikon: otsikot, laatikot, taulukot, kuvat, kaavat…' : node.type.name === 'paragraph' ? 'Kirjoita… ( / lisää, @ linkittää sivun)' : '',
   }),
   Slash,
+  At,
 ];
 
 const menuPos = (m: NonNullable<Menu>) => {
@@ -277,6 +332,9 @@ export default function Editor({ page }: { page: Page }) {
   const [state, setState] = useState<'' | 'saving' | 'saved'>('');
   const [menu, setMenu] = useState<Menu>(null);
   setMenuOut = setMenu;
+  const [grip, setGrip] = useState<Grip>(null);
+  onGrip(setGrip);
+  curPage = page.id;
   const [draft, setDraft] = useState<CardDraft>(null);
   const [math, setMath] = useState<MathEd>(null);
   const mathRef = useRef<HTMLTextAreaElement>(null);
@@ -358,6 +416,15 @@ export default function Editor({ page }: { page: Page }) {
 
   useEffect(() => void (editor && editor.isEditable === !!page.deleted && editor.setEditable(!page.deleted, false)), [editor, page.deleted]);
 
+  useEffect(() => {
+    if (!grip) return;
+    const off = (e: Event) => !(e.target as HTMLElement).closest?.('.ed-gmenu') && setGrip(null);
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && (setGrip(null), editor?.commands.focus());
+    const t = setTimeout(() => (addEventListener('pointerdown', off), addEventListener('scroll', off, true)));
+    addEventListener('keydown', key);
+    return () => (clearTimeout(t), removeEventListener('pointerdown', off), removeEventListener('scroll', off, true), removeEventListener('keydown', key));
+  }, [grip, editor]);
+
   if (!editor) return null;
   const on = (name: string, attrs?: Record<string, unknown>) => (editor.isActive(name, attrs) ? ' on' : '');
   const c = () => editor.chain().focus();
@@ -402,6 +469,22 @@ export default function Editor({ page }: { page: Page }) {
   };
   const preview = math?.latex.trim() ? katex.renderToString(math.latex, { displayMode: math.block, throwOnError: false }) : '';
   const closeCard = () => (setDraft(null), editor.commands.focus());
+  const heads: { text: string; level: number; pos: number }[] = [];
+  editor.state.doc.forEach((n, pos) => void (n.type.name === 'heading' && n.textContent.trim() && heads.push({ text: n.textContent.trim(), level: n.attrs.level, pos })));
+  const goHead = (pos: number) => {
+    const el = editor.view.nodeDOM(pos);
+    if (!(el instanceof HTMLElement)) return;
+    scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + scrollY - 150), behavior: 'smooth' });
+    editor.chain().setTextSelection(pos + 1 + el.textContent!.length).focus(undefined, { scrollIntoView: false }).run();
+  };
+  const applyTpl = (html: string) => {
+    editor.commands.setContent(html, { emitUpdate: true });
+    let at = -1;
+    editor.state.doc.descendants((n, p) => (at < 0 && n.type.name === 'paragraph' && !n.content.size ? ((at = p + 1), false) : at < 0));
+    editor.chain().setTextSelection(at > 0 ? at : 1).focus().run();
+  };
+  const gAct = (f: () => void) => () => (f(), setGrip(null), editor.view.focus());
+
   const saveCard = () => {
     if (!draft || !draft.front.trim() || !draft.back.trim()) return;
     const n = addCards([{ pageId: page.id, front: draft.front, back: draft.back, quote: draft.quote }]);
@@ -409,7 +492,7 @@ export default function Editor({ page }: { page: Page }) {
     closeCard();
   };
   return (
-    <div className="ed" onKeyDown={(e) => (e.ctrlKey || e.metaKey) && e.key === 's' && (e.preventDefault(), flush())}>
+    <div className={'ed' + (editor.isEmpty && !page.deleted ? ' ed-blank' : '')} onKeyDown={(e) => (e.ctrlKey || e.metaKey) && e.key === 's' && (e.preventDefault(), flush())}>
       {!page.deleted && (
         <div className="ed-bar" role="toolbar" aria-label="Muotoilu">
           <div className="ed-row">
@@ -452,7 +535,40 @@ export default function Editor({ page }: { page: Page }) {
         <i className="sep" />
         <button className="tb card-btn" onClick={openCard}>Tee kortti</button>
       </BubbleMenu>
+      {heads.length >= 3 && (
+        <details className="ed-toc">
+          <summary>Sisällys · {heads.length} otsikkoa</summary>
+          <ol>
+            {heads.map((h) => (
+              <li key={h.pos} className={h.level > 2 ? 'sub' : ''}>
+                <button className="link" onClick={() => goHead(h.pos)}>{h.text}</button>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
       <EditorContent editor={editor} />
+      {editor.isEmpty && !page.deleted && (
+        <div className="ed-tpl" aria-label="Pohjat">
+          <span className="small muted">Tai aloita valmiista pohjasta:</span>
+          {TEMPLATES.map((t) => (
+            <button key={t.key} className="pill" title={t.hint} onMouseDown={(e) => e.preventDefault()} onClick={() => applyTpl(t.html)}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {grip && (
+        <div className="ed-menu ed-gmenu" role="menu" aria-label="Kappale" style={{ left: Math.max(8, Math.min(grip.x, innerWidth - 228)), top: Math.min(grip.y + 6, innerHeight - 250) }}>
+          <button role="menuitem" onClick={gAct(() => moveBlock(editor.view, -1, grip.from))}><b>Siirrä ylös</b><span className="small muted">Alt+↑</span></button>
+          <button role="menuitem" onClick={gAct(() => moveBlock(editor.view, 1, grip.from))}><b>Siirrä alas</b><span className="small muted">Alt+↓</span></button>
+          <button role="menuitem" onClick={gAct(() => dupBlock(editor.view, grip.from))}><b>Kopioi</b><span className="small muted">Tekee kaksoiskappaleen</span></button>
+          {inColumns(editor.state.doc, grip.from) && (
+            <button role="menuitem" onClick={gAct(() => unwrapColumns(editor.view, grip.from))}><b>Pura sarakkeet</b><span className="small muted">Takaisin allekkain</span></button>
+          )}
+          <button role="menuitem" className="del" onClick={gAct(() => delBlock(editor.view, grip.from))}><b>Poista</b><span className="small muted">Ctrl+Z palauttaa</span></button>
+        </div>
+      )}
       {draft && (
         <div
           className="ed-card"

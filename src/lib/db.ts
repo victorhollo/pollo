@@ -137,6 +137,7 @@ const empty = (): Data => ({ subjects: [], modules: [], pages: [], cards: [], lo
 let data: Data = empty();
 let ready = false;
 const subs = new Set<() => void>();
+export const onData = (f: () => void) => (subs.add(f), () => void subs.delete(f));
 
 export async function loadData() {
   const version = await get('pollo.version');

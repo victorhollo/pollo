@@ -81,6 +81,16 @@ _Avoid_: Huomiolaatikko, callout
 **Avattava osio**:
 Muistiinpanon kohta, jonka sisältö on piilossa, kunnes sen avaa; yksityiskohdille ja esimerkeille.
 
+**Sivulinkki**:
+Muistiinpanossa oleva viittaus toiseen sivuun. Kohdesivulla näkyy, mitkä sivut siihen viittaavat.
+_Avoid_: Ristiviittaus
+
+**Upotus**:
+Toinen sivu, esimerkiksi ajatuskartta tai laskuvihko, näytettynä muistiinpanon sisällä. Upotus näyttää aina sivun nykyisen sisällön.
+
+**Pohja**:
+Valmis otsikkorunko, jolla tyhjän muistiinpanon voi aloittaa (esim. tunnin muistiinpanot, käsite, vertailu).
+
 ## Kertaus
 
 **Kortti**:

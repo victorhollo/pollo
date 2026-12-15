@@ -175,7 +175,7 @@ export function noteText(body: string): string {
 const ALLOW: Record<string, string[]> = {
   H1: [], H2: [], H3: [], H4: [], P: [], BR: [], HR: [], UL: [], OL: ['start'], LI: [], STRONG: [], B: [], EM: [], I: [], U: [], S: [],
   CODE: [], PRE: [], BLOCKQUOTE: [], MARK: ['data-color'], TABLE: [], THEAD: [], TBODY: [], TR: [], TH: ['colspan', 'rowspan'], TD: ['colspan', 'rowspan'],
-  DETAILS: ['open'], SUMMARY: [], DIV: ['data-type', 'data-latex'], IMG: ['data-file', 'src', 'alt', 'width'], SPAN: ['data-latex', 'data-type'],
+  DETAILS: ['open'], SUMMARY: [], DIV: ['data-type', 'data-latex', 'data-page', 'data-layout'], A: ['data-page', 'href'], IMG: ['data-file', 'src', 'alt', 'width'], SPAN: ['data-latex', 'data-type'],
 };
 const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'TEMPLATE', 'svg', 'math', 'NOSCRIPT', 'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT']);
 
@@ -188,7 +188,8 @@ export function cleanHtml(html: string): string {
       else if (n instanceof Element) {
         if (DROP.has(n.tagName)) continue;
         const ok = ALLOW[n.tagName];
-        if (!ok) { copy(n, to); continue; }
+        // linkki vain toiseen omaan sivuun
+        if (!ok || (n.tagName === 'A' && !(/^[\w-]+$/.test(n.getAttribute('data-page') ?? '') && n.getAttribute('href') === `#/sivu/${n.getAttribute('data-page')}`))) { copy(n, to); continue; }
         const el = doc.createElement(n.tagName.toLowerCase());
         for (const a of ok) {
           const v = n.getAttribute(a);
@@ -196,6 +197,7 @@ export function cleanHtml(html: string): string {
           if (a === 'src' && !/^data:image\/(png|jpeg|webp|gif);/.test(v)) continue;
           el.setAttribute(a, v);
         }
+        if (n.tagName === 'A') el.className = 'pagelink';
         to.appendChild(el);
         copy(n, el);
       }

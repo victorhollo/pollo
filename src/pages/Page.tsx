@@ -154,7 +154,26 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
           <Kartta key={'k-' + p.id} page={p} />
         </Suspense>
       ) : <Notes m={p} />}
+      {t !== 'kortit' && t !== 'visa' && <Backlinks id={p.id} />}
     </>
+  );
+}
+
+/** Sivut, joissa on linkki tai upotus tähän sivuun. */
+function Backlinks({ id }: { id: string }) {
+  const d = useData()!;
+  const mark = `data-page="${id}"`;
+  const from = d.pages.filter((x) => !x.deleted && x.id !== id && x.body.includes(mark));
+  if (!from.length) return null;
+  return (
+    <div className="backlinks">
+      <span className="small muted">Tähän sivuun viittaavat</span>
+      {from.map((x) => (
+        <a key={x.id} className="pagelink" href={href(`sivu/${x.id}`)}>
+          {pageTitle(x)}
+        </a>
+      ))}
+    </div>
   );
 }
 
