@@ -54,7 +54,10 @@ export function Harjoitus({ page }: { page: Page }) {
     if (immediate) flush();
     else timer.current = window.setTimeout(flush, 700);
   };
-  useEffect(() => () => (flush(), abort.current?.abort()), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    addEventListener('pagehide', flush); // kirjoitus talteen, vaikka välilehti suljetaan heti
+    return () => (removeEventListener('pagehide', flush), flush(), abort.current?.abort());
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const running = h.timeLimit > 0 && h.started;
   useEffect(() => {

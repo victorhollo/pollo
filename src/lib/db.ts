@@ -201,7 +201,7 @@ export async function loadData() {
     data = d as unknown as Data;
   }
   const pruned = pruneList(data.versions);
-  if (pruned.length !== data.versions.length) void set('pollo.v2.versions', (data.versions = pruned));
+  if (pruned.length !== data.versions.length) void keep(set('pollo.v2.versions', (data.versions = pruned)));
   stamps = ((await get('pollo.sync.stamps')) as Stamps) ?? {};
   gone = ((await get('pollo.sync.gone')) as Stamps) ?? {};
   prev = { ...data };
@@ -220,10 +220,10 @@ function save(...keys: Key[]) {
   const now = Date.now();
   for (const k of keys) track(k, now);
   emit();
-  for (const k of keys) void set(`pollo.v2.${k}`, data[k]);
+  for (const k of keys) void keep(set(`pollo.v2.${k}`, data[k]));
   if (mode !== 'quiet') {
-    void set('pollo.sync.stamps', stamps);
-    void set('pollo.sync.gone', gone);
+    void keep(set('pollo.sync.stamps', stamps));
+    void keep(set('pollo.sync.gone', gone));
     saveSubs.forEach((f) => f());
   }
 }
@@ -283,8 +283,8 @@ export function applySync(s: SyncData) {
   stamps = s.stamps;
   gone = s.gone;
   save(...KEYS);
-  void set('pollo.sync.stamps', stamps);
-  void set('pollo.sync.gone', gone);
+  void keep(set('pollo.sync.stamps', stamps));
+  void keep(set('pollo.sync.gone', gone));
   mode = 'normal';
 }
 
@@ -621,6 +621,20 @@ export function reorderPages(ids: string[]) {
 export const flushers = new Set<() => void>();
 export const flushEditors = () => flushers.forEach((f) => f());
 
+/** Kesken olevat tallennukset selaimen muistiin. */
+const writes = new Set<Promise<unknown>>();
+function keep(p: Promise<unknown>) {
+  writes.add(p);
+  void p.finally(() => writes.delete(p));
+  return p;
+}
+/** Tallentaa kesken olevat muokkaukset ja odottaa, että kaikki on kirjoitettu muistiin (ennen sivun uudelleenlatausta). */
+export async function settle() {
+  flushEditors();
+  dispatchEvent(new Event('pagehide')); // kartta, laskuvihko ja harjoitus tallentavat tästä
+  while (writes.size) await Promise.allSettled([...writes]);
+}
+
 export function setPinned(id: string, on: boolean) {
   data.pages = data.pages.map((p) => {
     if (p.id !== id) return p;
@@ -781,8 +795,8 @@ export function wipeData() {
   mode = 'normal';
   stamps = {};
   gone = {};
-  void set('pollo.sync.stamps', stamps);
-  void set('pollo.sync.gone', gone);
+  void keep(set('pollo.sync.stamps', stamps));
+  void keep(set('pollo.sync.gone', gone));
 }
 
 /* ---------- siirto vanhasta prototyypistä ---------- */

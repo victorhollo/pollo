@@ -1350,6 +1350,8 @@ div.crumb a.crumb-f { gap: 6px; }
 .ky-scroll:focus-visible { outline-offset: -3px; border-radius: var(--r2); }
 .ky-open { margin-top: 12px; align-self: flex-start; }
 @media (max-width: 640px) { .ky-open { align-self: stretch; } }
+.app-install { align-self: flex-start; }
+@media (max-width: 640px) { .app-install { align-self: stretch; } }
 @media (max-width: 760px) { .ky-groups { columns: 1; } }
 @media (max-width: 640px) {
   .modal:has(.ky) { padding: 12px 8px 0; }

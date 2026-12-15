@@ -34,7 +34,7 @@ Ei tumma tila (99 kovakoodattua väriä, Mathbook-upotus jäisi vaaleaksi: liian
 - [x] 17 Kumoa ilmoituksessa kaikkiin perumattomiin muutoksiin: roskakoriin, kortin poisto ja tauko (myös kertauksessa, sama pino kuin Peru), kansion poisto, läksyn poisto, sivun siirto (moduuli, kansio, veto), moduulin poisto jaksosta, version palautus, varmuuskopion palautus, korttien lisäys (tuonti listana, visa, harjoitus, muistiinpano). Tuonti kertoo, montako oli jo sivulla. Lopullinen poisto ja laitteen tyhjennys kysyvät varmistuksen
 - [x] 18 Tilastot: putki (ja pisin putki), 7 päivän vastaukset, 16 viikon kalenteri (vihje, "Näytä lukuina"), tulevat 7 päivää (tänään = Kertaus-luku), korttien tila, aineiden muisti heikoin ensin, aineiden keskiarvot. Linkki etusivulta (kun on tehty jotain) ja kertauksen lopusta
 - [x] 19 Pikanäppäimet-ikkuna: ? avaa ja sulkee (ei kun kirjoitetaan), myös nappi asetuksissa. Sen sivun näppäimet ensin ("Tällä sivulla": kertaus, visa, kortit, muistiinpano, kartta). Ctrl+N näkyy vain asennetussa äpissä, Macissa ⌘. Luettelo vierii ikkunan sisällä myös näppäimistöllä
-- [ ] 20 Asennettava sovellus + toimii ilman verkkoa (manifesti, service worker, päivitysilmoitus)
+- [x] 20 Asennettava sovellus + toimii ilman verkkoa (manifesti, service worker, päivitysilmoitus)
 
 ## Lopuksi
 - [ ] GLOSSARY (Läksy, Lukujärjestys, Koealue, Arvosana, Tauolla, Usein unohtuva), muisti

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { MathText } from '../components/MathText';
 import { toast } from '../App';
 import { hasKey } from '../lib/ai';
@@ -32,6 +32,25 @@ import { clozeCards, exampleSentences, hasGap, isLangCode } from '../lib/cards';
 
 const Editor = lazy(() => import('../components/Editor'));
 const Kartta = lazy(() => import('../components/Kartta'));
+
+/** Jos editorin tai kartan lataus epäonnistuu (ei verkkoa eikä vielä talteen), näytetään viesti eikä tyhjää sivua. */
+class Lataus extends Component<{ children: ReactNode }, { err: boolean }> {
+  state = { err: false };
+  static getDerivedStateFromError() {
+    return { err: true };
+  }
+  render() {
+    if (!this.state.err) return this.props.children;
+    return (
+      <div className="card inset stack" role="alert">
+        <p style={{ margin: 0 }}>Tätä osaa ei saatu ladattua. {navigator.onLine ? 'Yritä uudelleen.' : 'Se tarvitsee kerran verkkoyhteyden, sen jälkeen se toimii ilman verkkoa.'}</p>
+        <button className="btn main" style={{ alignSelf: 'flex-start' }} onClick={() => location.reload()}>
+          Yritä uudelleen
+        </button>
+      </div>
+    );
+  }
+}
 
 const TABS: Record<string, [string, string][]> = {
   muistiinpano: [['muistiinpano', 'Muistiinpano'], ['kortit', 'Kortit'], ['visa', 'Visa']],
@@ -206,9 +225,11 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
         />
       )}
       {t === 'kortit' ? <Cards m={p} /> : t === 'visa' ? <Quiz m={p} /> : t === 'teksti' ? <Source m={p} /> : t === 'tehtavat' ? <Vihko key={'vihko-' + p.id} page={p} /> : t === 'harjoitus' ? <Harjoitus key={'hj-' + p.id} page={p} /> : t === 'kartta' ? (
-        <Suspense fallback={<div className="progress"><div className="spin" /> Avataan karttaa…</div>}>
-          <Kartta key={'k-' + p.id} page={p} />
-        </Suspense>
+        <Lataus key={'k-' + p.id}>
+          <Suspense fallback={<div className="progress"><div className="spin" /> Avataan karttaa…</div>}>
+            <Kartta key={'k-' + p.id} page={p} />
+          </Suspense>
+        </Lataus>
       ) : <Notes m={p} />}
       {t !== 'kortit' && t !== 'visa' && <Backlinks id={p.id} />}
     </>
@@ -351,9 +372,11 @@ function Notes({ m }: { m: Page }) {
     <div className="stack">
       <JobBox id={m.id} kind="notes" label="Kirjoitetaan muistiinpanoja uudelleen" />
       <JobBox id={m.id} kind="map" label="Tehdään ajatuskarttaa" />
-      <Suspense fallback={<div className="ed-load muted">Avataan editoria…</div>}>
-        <Editor key={m.id} page={m} />
-      </Suspense>
+      <Lataus key={m.id}>
+        <Suspense fallback={<div className="ed-load muted">Avataan editoria…</div>}>
+          <Editor key={m.id} page={m} />
+        </Suspense>
+      </Lataus>
       <div className="row">
         <a className="btn main" href={href(`sivu/${m.id}/kortit`)}>
           Kortit

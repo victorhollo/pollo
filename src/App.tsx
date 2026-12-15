@@ -22,6 +22,7 @@ import { KysyPage } from './pages/Kysy';
 import { YoPage } from './pages/Yo';
 import { TilastotPage } from './pages/Tilastot';
 import { KeysDialog, type KeyGroup } from './components/Keys';
+import { applyUpdate, reloadSafely, startPwa } from './lib/pwa';
 
 /** Ilmoituksen nappi, esim. Kumoa. */
 export type ToastAct = { label: string; run: () => void };
@@ -60,6 +61,16 @@ export function App() {
     };
     setSyncNote((t) => showToast(t));
     openKeys = () => setModal('keys');
+    startPwa({
+      update: () => showToast('Pöllöstä on uusi versio.', { label: 'Päivitä', run: () => void applyUpdate() }),
+      elsewhere: () => showToast('Pöllö päivittyi toisessa välilehdessä.', { label: 'Lataa uudelleen', run: () => void reloadSafely() }),
+    });
+    // verkon katketessa kerrotaan kerran (ei uudelleen viiteen minuuttiin)
+    let told = 0;
+    const off = () => Date.now() - told > 5 * 60_000 && ((told = Date.now()), showToast('Ei verkkoyhteyttä. Pöllö toimii silti, tekoäly ja synkka odottavat verkkoa.'));
+    addEventListener('offline', off);
+    if (!navigator.onLine) off();
+    return () => removeEventListener('offline', off);
   }, []);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {

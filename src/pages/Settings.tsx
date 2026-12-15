@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { showKeys, toast } from '../App';
 import { href } from '../lib/router';
 import { plural } from '../lib/stats';
 import { cleanKey, loadAi, PROVIDERS, saveAi, testConnection, type AiSettings, type Provider } from '../lib/ai';
 import { exportData, importData, useData, wipeData } from '../lib/db';
 import { GOOGLE_CLIENT_ID, startSync, stopSync, syncNow, useSync } from '../lib/sync';
+import { applyUpdate, BUILD, checkUpdate, install, offlineStatus, usePwa } from '../lib/pwa';
 
 export function Settings() {
   const d = useData()!;
@@ -47,105 +48,128 @@ export function Settings() {
         Asetukset. <span className="g">{sync.on ? 'Tiedot ovat tällä laitteella ja Drivessasi.' : 'Kaikki pysyy tällä laitteella.'}</span>
       </h1>
       <div className="grid g2 gap24" style={{ alignItems: 'start' }}>
-        <div className="card stack">
-          <h2>Tekoäly</h2>
-          <p className="small muted" style={{ margin: 0 }}>
-            Muistiinpanot, kortit, visat ja selitykset tehdään tekoälyllä omalla avaimellasi. Avain tallentuu vain tähän selaimeen, ja tekoälyä
-            käytetään vain, kun painat nappia.
-          </p>
-          <div className="seg">
-            {(Object.keys(PROVIDERS) as Provider[]).map((k) => (
-              <button key={k} className={s.provider === k ? 'on' : ''} onClick={() => upd({ provider: k })}>
-                {PROVIDERS[k].name}
-                {PROVIDERS[k].free ? ' (ilmainen)' : ''}
-              </button>
-            ))}
-          </div>
-          <div className="card inset small">
-            {s.provider === 'groq' ? (
-              <>
-                1. Avaa <a href={p.keyUrl} target="_blank" rel="noreferrer">console.groq.com/keys</a> ja kirjaudu (esim. Google-tilillä).
-                <br />
-                2. Paina <b>Create API Key</b>, kopioi avain ja liitä se alle.
-                <br />
-                Vain varalle: mallit ovat heikompia kuin Geminissä, ilmainen raja on pieni, ja jos käytät samaa avainta muissa sovelluksissa, raja on yhteinen.
-              </>
-            ) : s.provider === 'gemini' ? (
-              <>
-                1. Avaa <a href={p.keyUrl} target="_blank" rel="noreferrer">aistudio.google.com/apikey</a> ja kirjaudu Google-tilillä.
-                <br />
-                2. Paina <b>Create API key</b> ja valitse <b>Create project</b>, niin Pöllö saa oman projektin. Silloin ilmainen käyttöraja ei ole
-                yhteinen muiden sovellustesi kanssa.
-                <br />
-                3. Kopioi avain ja liitä se alle.
-                <br />
-                Suositus: ilmainen, suomi on hyvää ja pitkä luku menee kerralla.
-              </>
-            ) : (
-              <>
-                Maksullinen, laskutus käytön mukaan. Luo avain osoitteessa{' '}
-                <a href={p.keyUrl} target="_blank" rel="noreferrer">console.anthropic.com</a>.
-              </>
-            )}
-          </div>
-          <label className="field">
-            <span>{p.name}-avain</span>
-            <input
-              type="password"
-              autoComplete="off"
-              value={s.keys[s.provider] ?? ''}
-              placeholder="Liitä avain tähän"
-              onChange={(e) => upd({ keys: { ...s.keys, [s.provider]: cleanKey(e.target.value) } })}
-            />
-          </label>
-          <label className="field">
-            <span>Malli</span>
-            <select value={s.models[s.provider] ?? p.models[0].id} onChange={(e) => upd({ models: { ...s.models, [s.provider]: e.target.value } })}>
-              {p.models.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}: {m.desc}
-                </option>
+        <div className="stack">
+          <div className="card stack">
+            <h2>Tekoäly</h2>
+            <p className="small muted" style={{ margin: 0 }}>
+              Muistiinpanot, kortit, visat ja selitykset tehdään tekoälyllä omalla avaimellasi. Avain tallentuu vain tähän selaimeen, ja tekoälyä käytetään vain, kun painat nappia.
+            </p>
+            <div className="seg">
+              {(Object.keys(PROVIDERS) as Provider[]).map((k) => (
+                <button key={k} className={s.provider === k ? 'on' : ''} onClick={() => upd({ provider: k })}>
+                  {PROVIDERS[k].name}
+                  {PROVIDERS[k].free ? ' (ilmainen)' : ''}
+                </button>
               ))}
-            </select>
-          </label>
-          <div className="row">
-            <button
-              className="btn main"
-              disabled={!s.keys[s.provider] || testing}
-              onClick={async () => {
-                setTesting(true);
-                setTest(null);
-                try {
-                  await testConnection(s);
-                  setTest({ ok: true, text: 'Yhteys toimii.' });
-                } catch (e) {
-                  setTest({ ok: false, text: (e as Error).message });
-                } finally {
-                  setTesting(false);
-                }
-              }}
-            >
-              {testing ? 'Testataan…' : 'Testaa yhteys'}
-            </button>
+            </div>
+            <div className="card inset small">
+              {s.provider === 'groq' ? (
+                <>
+                  1. Avaa{' '}
+                  <a href={p.keyUrl} target="_blank" rel="noreferrer">
+                    console.groq.com/keys
+                  </a>{' '}
+                  ja kirjaudu (esim. Google-tilillä).
+                  <br />
+                  2. Paina <b>Create API Key</b>, kopioi avain ja liitä se alle.
+                  <br />
+                  Vain varalle: mallit ovat heikompia kuin Geminissä, ilmainen raja on pieni, ja jos käytät samaa avainta muissa sovelluksissa, raja on yhteinen.
+                </>
+              ) : s.provider === 'gemini' ? (
+                <>
+                  1. Avaa{' '}
+                  <a href={p.keyUrl} target="_blank" rel="noreferrer">
+                    aistudio.google.com/apikey
+                  </a>{' '}
+                  ja kirjaudu Google-tilillä.
+                  <br />
+                  2. Paina <b>Create API key</b> ja valitse <b>Create project</b>, niin Pöllö saa oman projektin. Silloin ilmainen käyttöraja ei ole yhteinen muiden sovellustesi kanssa.
+                  <br />
+                  3. Kopioi avain ja liitä se alle.
+                  <br />
+                  Suositus: ilmainen, suomi on hyvää ja pitkä luku menee kerralla.
+                </>
+              ) : (
+                <>
+                  Maksullinen, laskutus käytön mukaan. Luo avain osoitteessa{' '}
+                  <a href={p.keyUrl} target="_blank" rel="noreferrer">
+                    console.anthropic.com
+                  </a>
+                  .
+                </>
+              )}
+            </div>
+            <label className="field">
+              <span>{p.name}-avain</span>
+              <input
+                type="password"
+                autoComplete="off"
+                value={s.keys[s.provider] ?? ''}
+                placeholder="Liitä avain tähän"
+                onChange={(e) => upd({ keys: { ...s.keys, [s.provider]: cleanKey(e.target.value) } })}
+              />
+            </label>
+            <label className="field">
+              <span>Malli</span>
+              <select value={s.models[s.provider] ?? p.models[0].id} onChange={(e) => upd({ models: { ...s.models, [s.provider]: e.target.value } })}>
+                {p.models.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}: {m.desc}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="row">
+              <button
+                className="btn main"
+                disabled={!s.keys[s.provider] || testing}
+                onClick={async () => {
+                  setTesting(true);
+                  setTest(null);
+                  try {
+                    await testConnection(s);
+                    setTest({ ok: true, text: 'Yhteys toimii.' });
+                  } catch (e) {
+                    setTest({ ok: false, text: (e as Error).message });
+                  } finally {
+                    setTesting(false);
+                  }
+                }}
+              >
+                {testing ? 'Testataan…' : 'Testaa yhteys'}
+              </button>
+            </div>
+            {test && <div className={test.ok ? 'ok' : 'err'}>{test.text}</div>}
           </div>
-          {test && <div className={test.ok ? 'ok' : 'err'}>{test.text}</div>}
+          <AppBox />
         </div>
 
         <div className="card stack">
           <h2>Tiedot</h2>
           <p className="small muted" style={{ margin: 0 }}>
-            {d.modules.length} moduulia, {d.pages.filter((p) => !p.deleted).length} sivua, {d.cards.length} korttia. {sync.on
+            {d.modules.length} moduulia, {d.pages.filter((p) => !p.deleted).length} sivua, {d.cards.length} korttia.{' '}
+            {sync.on
               ? 'Tiedot ovat tämän selaimen muistissa ja synkattuina Driveesi. Varmuuskopio on lisäksi oma tiedosto talteen.'
               : 'Tiedot ovat vain tämän selaimen muistissa. Ota varmuuskopio, jos vaihdat laitetta tai tyhjennät selaimen.'}{' '}
             Avaimet eivät tule varmuuskopioon.
           </p>
           <a className="pagerow soft" href={href('roskakori')}>
-            <span className="ico" aria-hidden="true">🗑&#xFE0E;</span>
+            <span className="ico" aria-hidden="true">
+              🗑&#xFE0E;
+            </span>
             <span className="ptitle">Roskakori</span>
-            <span className="date">{(() => { const n = d.pages.filter((p) => p.deleted).length; return n ? plural(n, 'sivu', 'sivua') : 'tyhjä'; })()} ›</span>
+            <span className="date">
+              {(() => {
+                const n = d.pages.filter((p) => p.deleted).length;
+                return n ? plural(n, 'sivu', 'sivua') : 'tyhjä';
+              })()}{' '}
+              ›
+            </span>
           </a>
           <a className="pagerow soft" href={href('jakso?osa=lukujarjestys')}>
-            <span className="ico" aria-hidden="true">▦</span>
+            <span className="ico" aria-hidden="true">
+              ▦
+            </span>
             <span className="ptitle">Lukujärjestys</span>
             <span className="date">{d.settings.lukkari ? plural(Object.keys(d.settings.lukkari.cells).length, 'tunti', 'tuntia') + ' viikossa' : 'ei vielä'} ›</span>
           </a>
@@ -188,18 +212,123 @@ export function Settings() {
   );
 }
 
+const UA = navigator.userAgent;
+const IOS = /iPhone|iPad|iPod/.test(UA) || (/Mac/.test(UA) && navigator.maxTouchPoints > 1);
+const ANDROID = /Android/.test(UA);
+const MAC_SAFARI = !IOS && /Mac/.test(UA) && /Safari/.test(UA) && !/Chrome|Chromium|Edg|Firefox/.test(UA);
+
+/** Asennus, toiminta ilman verkkoa ja päivitykset. */
+function AppBox() {
+  const p = usePwa();
+  const [off, setOff] = useState<{ ready: number; total: number } | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [note, setNote] = useState('');
+  const done = !!off && off.ready >= off.total;
+  useEffect(() => {
+    if (!p.sw || done) return;
+    let on = true;
+    const tick = () => void offlineStatus().then((s) => on && s && setOff(s));
+    tick();
+    const i = setInterval(tick, 1500);
+    return () => ((on = false), clearInterval(i));
+  }, [p.sw, done]);
+  const check = async () => {
+    setChecking(true);
+    const r = await checkUpdate();
+    setChecking(false);
+    setNote(r === 'uusi' ? 'Uusi versio latautuu. Päivitä-nappi tulee tähän hetken päästä.' : r === 'ei' ? 'Käytössä on uusin versio.' : 'Tarkistus ei onnistunut. Onko verkko päällä?');
+  };
+  const date = BUILD.split('-').reverse().map(Number).join('.');
+  return (
+    <div className="card stack">
+      <h2>Sovellus</h2>
+      {p.installed ? (
+        <p className="small muted" style={{ margin: 0 }}>
+          Pöllö on asennettu tälle laitteelle. Se aukeaa omasta kuvakkeestaan omaan ikkunaansa.
+        </p>
+      ) : p.canInstall ? (
+        <>
+          <p className="small muted" style={{ margin: 0 }}>
+            Asenna Pöllö omaksi sovellukseksi: oma kuvake, oma ikkuna ja nopea avaus.
+          </p>
+          <button className="btn main app-install" onClick={() => void install().then((ok) => ok && toast('Pöllö on asennettu.'))}>
+            Asenna Pöllö
+          </button>
+        </>
+      ) : (
+        <p className="small muted" style={{ margin: 0 }}>
+          {IOS ? (
+            <>
+              Asenna Pöllö kotivalikkoon: paina Safarin <b>Jaa</b>-nappia ja valitse <b>Lisää Koti-valitsimeen</b>.
+            </>
+          ) : MAC_SAFARI ? (
+            <>
+              Asenna Pöllö omaksi sovellukseksi: Safarin valikosta <b>Arkisto → Lisää Dockiin</b>.
+            </>
+          ) : ANDROID ? (
+            <>
+              Asenna Pöllö aloitusnäytölle: avaa selaimen valikko (⋮) ja valitse <b>Asenna sovellus</b> tai <b>Lisää aloitusnäytölle</b>.
+            </>
+          ) : (
+            <>
+              Pöllön voi asentaa omaksi sovellukseksi Chromessa ja Edgessä: osoiterivin asennusnappi tai valikosta <b>Asenna sovellus</b>.
+            </>
+          )}
+        </p>
+      )}
+      {p.sw && (
+        <div className="card inset stack app-off">
+          <h3 style={{ margin: 0 }}>Ilman verkkoa</h3>
+          <p className="small" style={{ margin: 0 }} aria-live="polite">
+            {done ? 'Valmis. Muistiinpanot, kortit ja kertaus toimivat myös ilman verkkoa.' : off ? `Ladataan talteen… ${Math.floor((off.ready / off.total) * 100)} %` : 'Ladataan talteen…'}
+          </p>
+          <p className="small muted" style={{ margin: 0 }}>
+            Verkkoa tarvitsevat tekoäly, Drive-synkka, tekstintunnistus kuvasta ja laskuvihko.
+          </p>
+        </div>
+      )}
+      {p.waiting ? (
+        <div className="ok spread app-upd">
+          <span>Uusi versio on valmis.</span>
+          <button className="btn main" onClick={() => void applyUpdate()}>
+            Päivitä nyt
+          </button>
+        </div>
+      ) : (
+        <div className="spread app-ver">
+          <span className="small muted">{BUILD ? `Versio ${date}` : 'Kehitysversio'}</span>
+          {p.sw && (
+            <button className="btn ghost" disabled={checking} onClick={() => void check()}>
+              {checking ? 'Tarkistetaan…' : 'Tarkista päivitys'}
+            </button>
+          )}
+        </div>
+      )}
+      {note && !p.waiting && (
+        <p className="small muted" style={{ margin: 0 }} role="status">
+          {note}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function SyncBox() {
   const s = useSync();
   const at = s.last && new Date(s.last);
-  const when = at && (at.toDateString() === new Date().toDateString() ? `tänään klo ${at.toLocaleTimeString('fi-FI', { hour: '2-digit', minute: '2-digit' })}` : at.toLocaleString('fi-FI', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }));
+  const when =
+    at &&
+    (at.toDateString() === new Date().toDateString()
+      ? `tänään klo ${at.toLocaleTimeString('fi-FI', { hour: '2-digit', minute: '2-digit' })}`
+      : at.toLocaleString('fi-FI', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }));
   return (
     <div className="card inset stack">
       <h3 style={{ margin: 0 }}>Synkka Google Driveen</h3>
       {!s.on ? (
         <>
           <p className="small" style={{ margin: 0 }}>
-            Tiedot tallessa omassa Google Drivessasi ja käytössä myös toisella laitteella. Pöllö synkkaa automaattisesti. Tiedot menevät Driven
-            piilotettuun kansioon, jota vain Pöllö näkee. Tekoälyavain ei siirry.
+            Tiedot tallessa omassa Google Drivessasi ja käytössä myös toisella laitteella. Pöllö synkkaa automaattisesti. Tiedot menevät Driven piilotettuun kansioon, jota vain Pöllö näkee.
+            Tekoälyavain ei siirry.
           </p>
           <div className="row">
             <button className="btn main" disabled={s.busy} onClick={() => void startSync()}>
@@ -210,9 +339,8 @@ function SyncBox() {
       ) : (
         <>
           <p className="small" style={{ margin: 0 }}>
-            {s.busy ? 'Synkataan…' : s.needsLogin ? 'Tauolla: Google-kirjautuminen vanheni.' : when ? `Synkattu ${when}.` : 'Käytössä.'} Muutokset siirtyvät
-            automaattisesti. Google-kirjautuminen kestää tunnin kerrallaan, minkä jälkeen jatkaminen vaatii yhden klikkauksen. Jos sama sivu muuttuu kahdella
-            laitteella, uudempi jää voimaan ja vanhempi menee sivun versiohistoriaan.
+            {s.busy ? 'Synkataan…' : s.needsLogin ? 'Tauolla: Google-kirjautuminen vanheni.' : when ? `Synkattu ${when}.` : 'Käytössä.'} Muutokset siirtyvät automaattisesti. Google-kirjautuminen
+            kestää tunnin kerrallaan, minkä jälkeen jatkaminen vaatii yhden klikkauksen. Jos sama sivu muuttuu kahdella laitteella, uudempi jää voimaan ja vanhempi menee sivun versiohistoriaan.
           </p>
           <div className="row">
             <button className="btn" disabled={s.busy} onClick={() => void syncNow(true)}>

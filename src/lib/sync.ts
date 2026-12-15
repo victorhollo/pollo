@@ -47,7 +47,7 @@ const validToken = () => {
   const x = token.get();
   return x && x.exp > Date.now() + 60_000 ? x.t : null;
 };
-export const canAutoSync = () => !!GOOGLE_CLIENT_ID && syncState.get().on && !!validToken();
+export const canAutoSync = () => !!GOOGLE_CLIENT_ID && syncState.get().on && !!validToken() && navigator.onLine !== false;
 /** Synkka on käytössä, mutta kirjautuminen on vanhentunut. */
 export const needsLogin = () => !!GOOGLE_CLIENT_ID && syncState.get().on && !validToken();
 
@@ -202,7 +202,8 @@ export function syncNow(interactive = false): Promise<void> {
       if (conflicts) note(`${conflicts === 1 ? 'Sivu oli' : `${conflicts} sivua oli`} muuttunut kahdella laitteella. Uudempi jäi voimaan, vanhempi on sivun versiohistoriassa.`);
     } catch (e) {
       dirty = true;
-      syncState.set((s) => ({ ...s, busy: false, error: e instanceof Error ? e.message : String(e) }));
+      const error = !navigator.onLine ? 'Ei verkkoyhteyttä. Synkka jatkuu, kun verkko palaa.' : e instanceof Error ? e.message : String(e);
+      syncState.set((s) => ({ ...s, busy: false, error }));
     } finally {
       running = null;
     }
@@ -243,6 +244,7 @@ export function startAutoSync() {
     if (document.visibilityState === 'hidden' ? dirty : Date.now() - (syncState.get().last ?? 0) > 60_000) void syncNow();
   });
   setInterval(() => document.visibilityState === 'visible' && canAutoSync() && void syncNow(), 5 * 60_000);
+  addEventListener('online', () => soon(3000)); // verkon palattua heti, ettei muutos jää odottamaan
   if (canAutoSync()) void syncNow();
 }
 
