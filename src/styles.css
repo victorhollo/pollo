@@ -243,6 +243,13 @@ mark[data-color="punainen"] { background: #F3CACE; }
 .ed-card label { display: flex; flex-direction: column; gap: 4px; }
 .ed-card textarea { width: 100%; min-height: 0; resize: vertical; font: inherit; font-size: var(--m); }
 /* kaavat */
+/* kaava muokattavana paikallaan (MathLive) */
+.tiptap-mathematics-render.editing { background: none; padding: 0; cursor: text; }
+.ed-doc math-field.mf { display: inline-block; vertical-align: middle; min-width: 3em; max-width: 100%; padding: 1px 6px; font-size: 1.12em; color: var(--text); border-radius: 8px; border: 1px solid color-mix(in srgb, var(--cyan) 55%, transparent); background: var(--card); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cyan) 14%, transparent); outline: 0; --caret-color: var(--accent); --selection-background-color: color-mix(in srgb, var(--cyan) 22%, transparent); --selection-color: var(--text); --contains-highlight-background-color: color-mix(in srgb, var(--cyan) 8%, transparent); --smart-fence-color: var(--muted); --placeholder-color: var(--muted); }
+.ed-doc math-field.mf.block { display: block; margin: 0 auto; width: fit-content; min-width: 8em; font-size: 1.25em; padding: 6px 14px; }
+math-field::part(menu-toggle) { display: none; }
+@media (pointer: fine) { math-field::part(virtual-keyboard-toggle) { display: none; } }
+.math-empty { color: var(--muted); font-style: italic; }
 .ed-math textarea { font-family: ui-monospace, monospace; font-size: 15px; }
 .ed-math .syms { display: flex; flex-wrap: wrap; gap: 2px; }
 .ed-math .syms .tb { min-width: 40px; padding: 0 8px; font-weight: 600; }
@@ -838,3 +845,8 @@ a.cite:hover { background: var(--accent); }
 .kysy-ask:focus-within { box-shadow: 0 0 0 2px var(--text), 0 6px 24px #00324922; }
 .kohta { position: absolute; z-index: 5; pointer-events: none; background: #FF773333; border-radius: 10px; mix-blend-mode: multiply; transition: opacity 1.2s ease; }
 .kohta.pois { opacity: 0; }
+/* kaavan merkkinapit muokattavan kaavan alla */
+.mf-bar { position: fixed; z-index: 60; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px; max-width: min(560px, calc(100vw - 16px)); padding: 4px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 6px 20px rgb(0 50 73 / 0.12); }
+.mf-bar .tb { min-width: 36px; min-height: 36px; padding: 0 7px; font-weight: 600; font-size: 14px; }
+@media (pointer: coarse) { .mf-bar .tb { min-width: 40px; min-height: 40px; } }
+.ed-doc .ProseMirror-selectednode.tiptap-mathematics-render.editing { background: none; }

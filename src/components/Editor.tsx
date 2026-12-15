@@ -11,19 +11,18 @@ import StarterKit from '@tiptap/starter-kit';
 import Suggestion, { type SuggestionProps } from '@tiptap/suggestion';
 import { insertPoint } from '@tiptap/pm/transform';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { TextSelection } from '@tiptap/pm/state';
+import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from '../App';
 import { addCards, getData, updatePage, type Page } from '../lib/db';
 import { fileUrl, loadFiles, onFiles, putFile, shrink } from '../lib/files';
-import { SYMS } from '../lib/math';
 import { noteHtml } from '../lib/note';
 import { livePages } from '../lib/db';
 import { pageTitle, TYPE_LABEL } from '../lib/title';
-import { PluginKey } from '@tiptap/pm/state';
+import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { BlockGrip, Column, Columns, delBlock, dupBlock, inColumns, moveBlock, onGrip, PageEmbed, PageLink, TEMPLATES, twoColumns, unwrapColumns, type Grip } from './editorBlocks';
 
 /* ---------- omat palat ---------- */
@@ -120,19 +119,298 @@ const Mark = Highlight.extend({
 /* ---------- kaavat ---------- */
 // $x^2$ kirjoittamalla tekstin sekaan, $$…$$ yksin rivillä omaksi kaavarivikseen. Kaavaa klikkaamalla sitä muokataan.
 
-let openMathOut: (pos: number | null, block: boolean, latex: string) => void = () => {};
-const clickMath = (block: boolean) => (node: PMNode, pos: number) => openMathOut(pos, block, node.attrs.latex);
+type Mf = typeof import('../lib/mathfield');
+let mfLib: Mf | null = null;
+const loadMf = () => import('../lib/mathfield').then((m) => (mfLib = m));
+type MathDom = HTMLElement & { _edit?: (at?: 'start' | 'end') => Promise<void> };
+/** Juuri avattu kaavakenttä: ehtii saada näppäimiä ennen kuin se on kohdistettu, ne ohjataan sille. */
+let eatDollar = false;
+type Field = import('../lib/mathfield').Field;
+type Live = { m: Field | null; key: (k: string, shift?: boolean) => boolean; q: [string, boolean, boolean][]; t: number };
+let liveMath: Live | null = null;
+const FWD: Record<string, string> = {
+  Backspace: 'deleteBackward',
+  Delete: 'deleteForward',
+  ArrowLeft: 'moveToPreviousChar',
+  ArrowRight: 'moveToNextChar',
+  Home: 'moveToMathfieldStart',
+  End: 'moveToMathfieldEnd',
+};
+/** Näppäin tai teksti kaavakentälle, joka ei vielä ole kohdistettu. */
+function feed(live: Live, m: Field, s: string, shift: boolean, text: boolean) {
+  if (text) {
+    for (const ch of s) if (!live.key(ch)) m.executeCommand(['typedText', ch, { simulateKeystroke: true }] as never);
+  } else if (!live.key(s, shift) && FWD[s]) {
+    m.executeCommand(FWD[s] as never);
+    m.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  if (liveMath === live && m.isConnected) m.focus();
+}
+/** Jonossa ollut näppäin tai teksti editorille niin kuin se olisi kirjoitettu ($ aloittaa kaavan, Enter uuden rivin…). */
+function replay(v: EditorView, s: string, shift: boolean, text: boolean) {
+  if (!text) return void v.someProp('handleKeyDown', (f) => f(v, new KeyboardEvent('keydown', { key: s, shiftKey: shift })));
+  for (const ch of s) {
+    const { from, to } = v.state.selection;
+    const tr = () => v.state.tr.insertText(ch, from, to);
+    if (!v.someProp('handleTextInput', (f) => f(v, from, to, ch, tr))) v.dispatch(tr());
+  }
+}
+/** Kaavakenttä, joka odottaa näppäimiä: vielä latautuva (m = null) tai juuri avattu. */
+const waiting = (): Live | null => {
+  const l = liveMath;
+  if (!l) return null;
+  if (!l.m) return Date.now() - l.t < 4000 ? l : null;
+  return l.m.isConnected && document.activeElement !== l.m ? l : null;
+};
+
+/** Kohdan pos kaava kirjoitettavaksi paikallaan. */
+const editMathAt = (view: EditorView, pos: number, at: 'start' | 'end' = 'end') => void (view.nodeDOM(pos) as MathDom | null)?._edit?.(at);
+
+/** Uusi kaava kursorin kohtaan ja heti kirjoitettavaksi. Kaavarivi tulee tyhjän rivin tilalle tai nykyisen rivin alle. */
+function newMath(editor: TEditor, block: boolean, latex = '') {
+  const { state, view } = editor;
+  const type = state.schema.nodes[block ? 'blockMath' : 'inlineMath'];
+  const node = type.create({ latex });
+  const tr = state.tr;
+  let pos = state.selection.from;
+  if (!block) tr.replaceSelectionWith(node, false);
+  else {
+    const $f = state.selection.$from;
+    if ($f.parent.isTextblock && !$f.parent.content.size && $f.depth > 0) (pos = $f.before()), tr.replaceWith(pos, $f.after(), node);
+    else (pos = $f.after($f.depth)), tr.insert(pos, node);
+  }
+  view.dispatch(tr.scrollIntoView());
+  editMathAt(view, pos, 'end');
+}
+
+/** Kaava näkyy KaTeXilla; klikatessa tai nuolella siihen mentäessä tilalle tulee kaavakenttä (kuten Mathbookissa). */
+const mathView =
+  (block: boolean) =>
+  ({ node, getPos, editor }: { node: PMNode; getPos: () => number | undefined; editor: TEditor }) => {
+    const dom = document.createElement(block ? 'div' : 'span') as MathDom;
+    dom.className = 'tiptap-mathematics-render' + (editor.isEditable ? ' tiptap-mathematics-render--editable' : '');
+    dom.dataset.type = block ? 'block-math' : 'inline-math';
+    let cur = node;
+    let mf: import('../lib/mathfield').Field | null = null;
+    let bar: { el: HTMLElement; off: () => void } | null = null;
+    const dropBar = () => (bar?.off(), bar?.el.remove(), (bar = null));
+    const render = () => {
+      dom.setAttribute('data-latex', cur.attrs.latex);
+      if (!cur.attrs.latex.trim()) return void (dom.innerHTML = '<span class="math-empty">kaava</span>');
+      try {
+        katex.render(cur.attrs.latex, dom, { throwOnError: false, displayMode: block });
+      } catch {
+        dom.textContent = cur.attrs.latex;
+      }
+    };
+    const set = (latex: string) => {
+      const p = getPos();
+      if (p == null || latex === cur.attrs.latex) return;
+      editor.view.dispatch(editor.view.state.tr.setNodeMarkup(p, undefined, { ...cur.attrs, latex }));
+    };
+    /** Kenttä pois; tyhjä kaava poistetaan. Palauttaa kaavan paikan, jos se jäi. */
+    const stop = () => {
+      const m = mf;
+      if (!m || !mfLib) return;
+      mf = null;
+      set(mfLib.valueOf(m));
+      dropBar();
+      m.remove();
+      if (liveMath?.m === m) liveMath = null;
+      dom.classList.remove('editing');
+      render();
+      const p = getPos();
+      if (p != null && !cur.attrs.latex.trim()) editor.view.dispatch(editor.view.state.tr.delete(p, p + cur.nodeSize));
+    };
+    const leave = (dir: 1 | -1) => {
+      const p0 = getPos();
+      const empty = !mf || !mfLib!.valueOf(mf);
+      stop();
+      if (p0 == null) return;
+      const v = editor.view;
+      const tr = v.state.tr;
+      if (empty) tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(p0, tr.doc.content.size)), dir));
+      else if (block && dir > 0) {
+        const after = p0 + cur.nodeSize;
+        if (!tr.doc.nodeAt(after)?.isTextblock) tr.insert(after, v.state.schema.nodes.paragraph.create());
+        tr.setSelection(TextSelection.create(tr.doc, after + 1));
+      } else tr.setSelection(TextSelection.near(tr.doc.resolve(dir > 0 ? p0 + cur.nodeSize : p0), dir));
+      v.dispatch(tr.scrollIntoView());
+      v.focus();
+    };
+    dom._edit = async (at = 'end') => {
+      if (mf || !editor.isEditable) return;
+      // kirjasto latautuu ensimmäisellä kerralla: sillä välin kirjoitetut merkit jonoon
+      const live: Live = { m: null, key: () => false, q: [], t: Date.now() };
+      liveMath = live;
+      let lib: Mf;
+      try {
+        lib = mfLib ?? (await loadMf());
+      } catch {
+        if (liveMath === live) liveMath = null;
+        return;
+      }
+      if (mf || liveMath !== live) return;
+      const m = (mf = lib.field(cur.attrs.latex, block ? 'mf block' : 'mf'));
+      dom.textContent = '';
+      dom.classList.add('editing');
+      dom.append(m);
+      // merkkinapit kentän alle (ylle, jos alla ei ole tilaa)
+      const el = lib.symBar(m);
+      document.body.append(el);
+      const place = () => {
+        const r = m.getBoundingClientRect();
+        const w = el.offsetWidth;
+        const below = r.bottom + 6 + el.offsetHeight < innerHeight - 8;
+        el.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8))}px`;
+        el.style.top = `${below ? r.bottom + 6 : r.top - el.offsetHeight - 6}px`;
+      };
+      const ro = new ResizeObserver(place);
+      ro.observe(m);
+      addEventListener('scroll', place, true);
+      addEventListener('resize', place);
+      bar = { el, off: () => (ro.disconnect(), removeEventListener('scroll', place, true), removeEventListener('resize', place)) };
+      place();
+      m.addEventListener('input', () => set(lib.valueOf(m)));
+      m.addEventListener('move-out', (e) => (e.preventDefault(), leave((e as CustomEvent).detail.direction === 'backward' ? -1 : 1)));
+      /** $, Enter, Tab, Esc ja tyhjän kaavan Backspace; true = käsitelty. */
+      const key = (k: string, shift = false): boolean => {
+        if (mf !== m) return false;
+        if (k === '$' && !block && !m.value && m.mode !== 'latex') {
+          // $$ = oma kaavarivi
+          mf = null;
+          dropBar();
+          m.remove();
+          const p = getPos();
+          if (p == null) return true;
+          const tr = editor.view.state.tr.delete(p, p + cur.nodeSize);
+          editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, p)));
+          newMath(editor, true);
+          return true;
+        }
+        if (k === ' ' && !block && !m.value && m.mode !== 'latex') {
+          // "5 $ ja": dollari ja välilyönti jäävät tavalliseksi tekstiksi
+          mf = null;
+          dropBar();
+          m.remove();
+          liveMath = null;
+          const p = getPos();
+          if (p == null) return true;
+          const v = editor.view;
+          const tr = v.state.tr.replaceWith(p, p + cur.nodeSize, v.state.schema.text('$ '));
+          v.dispatch(tr.setSelection(TextSelection.create(tr.doc, p + 2)));
+          v.focus();
+          return true;
+        }
+        // kaavarivin lopettava $$: toinen $ ei aloita uutta kaavaa
+        if (k === '$' && block) eatDollar = true;
+        if (k === '$' || k === 'Escape' || (k === 'Enter' && !shift) || (k === 'Tab' && !shift)) return leave(1), true;
+        if (k === 'Tab' || (k === 'Backspace' && !m.value && m.mode !== 'latex')) return leave(-1), true;
+        return false;
+      };
+      live.m = m;
+      live.key = key;
+      // jonossa olleet: kaavaan, ja kaavasta poistuttua seuraavaan kaavaan tai tekstiin (mitään ei katoa)
+      for (const [k, sh, tx] of live.q.splice(0)) {
+        const l = mf === m ? live : waiting();
+        if (l?.m) feed(l, l.m, k, sh, tx);
+        else if (l) l.q.push([k, sh, tx]);
+        else replay(editor.view, k, sh, tx);
+      }
+      m.addEventListener('keydown', (e) => key(e.key, e.shiftKey) && (e.preventDefault(), e.stopImmediatePropagation()), true);
+      m.addEventListener('focusout', () => setTimeout(() => mf === m && !m.hasFocus() && stop(), 0));
+      const go = () => {
+        if (mf !== m || document.activeElement === m) return;
+        // MathLive voi luulla olevansa jo kohdistettu, vaikka kohdistus jäi editorille
+        m.blur();
+        m.focus();
+        m.position = at === 'start' ? 0 : m.lastOffset;
+      };
+      go();
+      requestAnimationFrame(go);
+      setTimeout(go, 60);
+    };
+    if (editor.isEditable) dom.addEventListener('click', (e) => !mf && (e.preventDefault(), void dom._edit!('end')));
+    render();
+    return {
+      dom,
+      update: (n: PMNode) => {
+        if (n.type !== cur.type) return false;
+        cur = n;
+        if (!mf) render();
+        return true;
+      },
+      selectNode: () => dom.classList.add('ProseMirror-selectednode'),
+      deselectNode: () => dom.classList.remove('ProseMirror-selectednode'),
+      stopEvent: (e: Event) => !!mf && e.target instanceof globalThis.Node && dom.contains(e.target),
+      ignoreMutation: () => true,
+      destroy: () => (dropBar(), mf?.remove()),
+    };
+  };
 /** $…$ juuri kirjoitettuna: sisältö ei ala eikä lopu välilyöntiin ("5 $ ja 6 $" ei ole kaava). */
 const findInline = (text: string) => {
   const m = /\$([^$\s](?:[^$\n]*?[^$\s])?)\$$/.exec(text);
   return m && !(m.index > 0 && text[m.index - 1] === '$') ? { index: m.index, text: m[0], data: { latex: m[1] } } : null;
 };
 const MathInline = InlineMath.extend({
+  addNodeView() {
+    return mathView(false) as never;
+  },
+  addKeyboardShortcuts() {
+    const into = (dir: 1 | -1) => () => {
+      const { selection } = this.editor.state;
+      if (!selection.empty) return false;
+      const $p = selection.$from;
+      const n = dir > 0 ? $p.nodeAfter : $p.nodeBefore;
+      if (n?.type !== this.type) return false;
+      editMathAt(this.editor.view, dir > 0 ? $p.pos : $p.pos - n.nodeSize, dir > 0 ? 'start' : 'end');
+      return true;
+    };
+    return { ArrowRight: into(1), ArrowLeft: into(-1) };
+  },
+  addProseMirrorPlugins() {
+    const editor = this.editor;
+    return [
+      new Plugin({
+        props: {
+          // kaava avautuu hetken viiveellä: siihen asti näppäimet ohjataan kaavalle, ettei mitään katoa
+          handleKeyDown: (_v, e) => {
+            if (!['$', 'Shift', 'AltGraph', 'Alt', 'Control'].includes(e.key)) eatDollar = false;
+            const live = waiting();
+            if (!live || e.ctrlKey || e.metaKey || (e.altKey && !e.getModifierState('AltGraph'))) return false;
+            if (!FWD[e.key] && !['Enter', 'Escape', 'Tab'].includes(e.key)) return false;
+            if (live.m) feed(live, live.m, e.key, e.shiftKey, false);
+            else live.q.push([e.key, e.shiftKey, false]);
+            return true;
+          },
+          // $ aloittaa kaavan (myös AltGr+4); valittu teksti tulee kaavan sisällöksi
+          handleTextInput: (view, from, to, text) => {
+            if (eatDollar) {
+              eatDollar = false;
+              if (text === '$') return true;
+            }
+            const live = waiting();
+            if (live) {
+              if (live.m) feed(live, live.m, text, false, true);
+              else live.q.push([text, false, true]);
+              return true;
+            }
+            if (text !== '$' || view.state.selection.$from.parent.type.spec.code) return false;
+            newMath(editor, false, view.state.doc.textBetween(from, to).trim());
+            return true;
+          },
+        },
+      }),
+    ];
+  },
   addInputRules() {
     return [new InputRule({ find: findInline, handler: ({ state, range, match }) => void state.tr.replaceWith(range.from, range.to, this.type.create({ latex: match.data!.latex })) })];
   },
-}).configure({ onClick: clickMath(false), katexOptions: { throwOnError: false } });
+}).configure({ katexOptions: { throwOnError: false } });
 const MathBlock = BlockMath.extend({
+  addNodeView() {
+    return mathView(true) as never;
+  },
   addInputRules() {
     return [
       new InputRule({
@@ -149,10 +427,9 @@ const MathBlock = BlockMath.extend({
       }),
     ];
   },
-}).configure({ onClick: clickMath(true), katexOptions: { throwOnError: false, displayMode: true } });
+}).configure({ katexOptions: { throwOnError: false, displayMode: true } });
 /** Kaava tekstinä korttiin ja kohdan etsintään. */
 const leafText = (n: PMNode) => (n.type.name === 'inlineMath' ? `$${n.attrs.latex}$` : n.type.name === 'blockMath' ? `$$${n.attrs.latex}$$` : ' ');
-type MathEd = { pos: number | null; block: boolean; latex: string; x: number; y: number; top: number } | null;
 
 type Item = { key: string; label: string; hint: string; run: (e: TEditor, r: Range) => void };
 const ITEMS: Item[] = [
@@ -164,8 +441,8 @@ const ITEMS: Item[] = [
   { key: 'muista', label: 'Muista!-laatikko', hint: 'Tärkein asia näkyviin', run: (e, r) => e.chain().focus().deleteRange(r).toggleWrap('callout').run() },
   { key: 'avattava', label: 'Avattava osio', hint: 'Piilota yksityiskohdat', run: (e, r) => e.chain().focus().deleteRange(r).setDetails().run() },
   { key: 'taulukko', label: 'Taulukko', hint: '3 × 3', run: (e, r) => e.chain().focus().deleteRange(r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
-  { key: 'kaava', label: 'Kaava', hint: 'Myös $x^2$ kirjoittamalla', run: (e, r) => (e.chain().focus().deleteRange(r).run(), openMathOut(null, false, '')) },
-  { key: 'kaavarivi', label: 'Kaavarivi', hint: 'Oma keskitetty rivi, myös $$…$$', run: (e, r) => (e.chain().focus().deleteRange(r).run(), openMathOut(null, true, '')) },
+  { key: 'kaava', label: 'Kaava', hint: 'Myös $x^2$ kirjoittamalla', run: (e, r) => (e.chain().focus().deleteRange(r).run(), newMath(e, false)) },
+  { key: 'kaavarivi', label: 'Kaavarivi', hint: 'Oma keskitetty rivi, myös $$…$$', run: (e, r) => (e.chain().focus().deleteRange(r).run(), newMath(e, true)) },
   { key: 'kuva', label: 'Kuva', hint: 'Myös liittämällä tai raahaamalla', run: (e, r) => (e.chain().focus().deleteRange(r).run(), pickImage(e.view)) },
   { key: 'sarakkeet', label: 'Kaksi saraketta', hint: 'Asiat vierekkäin', run: (e, r) => {
     e.chain().focus().deleteRange(r).insertContent(twoColumns()).run();
@@ -322,7 +599,7 @@ function showSpot(editor: TEditor, cardId: string) {
   scrollTo({ top: Math.max(0, y - innerHeight / 2.5), behavior: 'instant' });
 }
 
-const bubbleShow = ({ editor, from, to }: { editor: TEditor; from: number; to: number }) => from !== to && editor.isEditable && !editor.isActive('table');
+const bubbleShow = ({ editor, from, to }: { editor: TEditor; from: number; to: number }) => from !== to && editor.isEditable && !editor.isActive('table') && !(editor.state.selection instanceof NodeSelection);
 
 /* ---------- editori ---------- */
 
@@ -336,13 +613,6 @@ export default function Editor({ page }: { page: Page }) {
   onGrip(setGrip);
   curPage = page.id;
   const [draft, setDraft] = useState<CardDraft>(null);
-  const [math, setMath] = useState<MathEd>(null);
-  const mathRef = useRef<HTMLTextAreaElement>(null);
-  const caret = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    const ta = mathRef.current;
-    if (ta && caret.current !== null) ta.focus(), ta.setSelectionRange(caret.current, caret.current), (caret.current = null);
-  }, [math]);
 
   const editor = useEditor({
     extensions,
@@ -355,7 +625,7 @@ export default function Editor({ page }: { page: Page }) {
       handleKeyDown: (view, e) => {
         const n = (view.state.selection as { node?: PMNode }).node;
         if (e.key !== 'Enter' || !n || !n.type.name.endsWith('Math')) return false;
-        openMathOut(view.state.selection.from, n.type.name === 'blockMath', n.attrs.latex);
+        editMathAt(view, view.state.selection.from);
         return true;
       },
       handlePaste: (view, e) => {
@@ -391,6 +661,14 @@ export default function Editor({ page }: { page: Page }) {
   const flushRef = useRef(flush);
   flushRef.current = flush;
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  if (import.meta.env.DEV) (window as any).__ed = editor;
+  // kaavakenttä valmiiksi ladattuna, ettei ensimmäinen $ odota
+  useEffect(() => {
+    if (page.deleted || mfLib) return;
+    const t = setTimeout(() => void loadMf(), 1500);
+    return () => clearTimeout(t);
+  }, [page.deleted]);
   useEffect(() => {
     const f = () => flushRef.current();
     const vis = () => document.visibilityState === 'hidden' && f();
@@ -436,38 +714,6 @@ export default function Editor({ page }: { page: Page }) {
     const a = editor.view.coordsAtPos(from), b = editor.view.coordsAtPos(to);
     setDraft({ ...cardFrom(quote), quote, x: a.left, y: b.bottom, top: a.top });
   };
-  openMathOut = (pos, block, latex) => {
-    if (!editor.isEditable) return;
-    const at = pos ?? editor.state.selection.from;
-    const dom = pos === null ? null : (editor.view.nodeDOM(pos) as HTMLElement | null);
-    const r = dom?.getBoundingClientRect() ?? (({ left, top, bottom }) => ({ left, top, bottom }))(editor.view.coordsAtPos(at));
-    setMath({ pos, block, latex, x: r.left, y: r.bottom, top: r.top });
-  };
-  const closeMath = () => (setMath(null), editor.commands.focus());
-  const saveMath = () => {
-    if (!math) return;
-    const l = math.latex.trim(), t = math.block ? 'blockMath' : 'inlineMath';
-    const ch = editor.chain().focus();
-    if (math.pos === null) l && ch.insertContent(math.block ? [{ type: t, attrs: { latex: l } }, { type: 'paragraph' }] : { type: t, attrs: { latex: l } }).run();
-    else if (!l) (math.block ? ch.deleteBlockMath({ pos: math.pos }) : ch.deleteInlineMath({ pos: math.pos })).run();
-    else (math.block ? ch.updateBlockMath({ pos: math.pos, latex: l }) : ch.updateInlineMath({ pos: math.pos, latex: l })).setTextSelection(math.pos + 1).run();
-    setMath(null);
-  };
-  const dropMath = () => {
-    if (math?.pos == null) return;
-    (math.block ? editor.chain().focus().deleteBlockMath({ pos: math.pos }) : editor.chain().focus().deleteInlineMath({ pos: math.pos })).run();
-    setMath(null);
-  };
-  const putSym = (snip: string) => {
-    const ta = mathRef.current;
-    if (!ta || !math) return;
-    const a = ta.selectionStart, b = ta.selectionEnd;
-    const v = math.latex.slice(0, a) + snip + math.latex.slice(b);
-    const brace = snip.indexOf('{}');
-    caret.current = a + (brace >= 0 ? brace + 1 : snip.length);
-    setMath({ ...math, latex: v });
-  };
-  const preview = math?.latex.trim() ? katex.renderToString(math.latex, { displayMode: math.block, throwOnError: false }) : '';
   const closeCard = () => (setDraft(null), editor.commands.focus());
   const heads: { text: string; level: number; pos: number }[] = [];
   editor.state.doc.forEach((n, pos) => void (n.type.name === 'heading' && n.textContent.trim() && heads.push({ text: n.textContent.trim(), level: n.attrs.level, pos })));
@@ -508,7 +754,7 @@ export default function Editor({ page }: { page: Page }) {
           <button className={'tb' + on('callout')} onClick={() => c().toggleWrap('callout').run()}>Muista!</button>
           <button className={'tb' + on('details')} onClick={() => (editor.isActive('details') ? c().unsetDetails().run() : c().setDetails().run())}>Avattava</button>
           <button className={'tb' + on('table')} onClick={() => !inTable && c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} disabled={inTable}>Taulukko</button>
-          <button className="tb" onClick={() => openMathOut(null, false, '')} title="Lisää kaava (myös $x^2$ kirjoittamalla)">Kaava</button>
+          <button className="tb" onClick={() => newMath(editor, false)} title="Lisää kaava (myös $-merkillä)">Kaava</button>
           <button className="tb" onClick={() => pickImage(editor.view)} title="Lisää kuva (voit myös liittää tai raahata)">Kuva</button>
           <span className="ed-state small muted" aria-live="polite">{state === 'saving' ? 'Tallennetaan…' : state === 'saved' ? 'Tallennettu' : 'Tallentuu itsestään'}</span>
           </div>
@@ -592,34 +838,6 @@ export default function Editor({ page }: { page: Page }) {
             <button className="btn main" disabled={!draft.front.trim() || !draft.back.trim()} onClick={saveCard}>Lisää kortti</button>
             <button className="btn ghost" onClick={closeCard}>Peruuta</button>
             <span className="small muted hide-xs">Ctrl+Enter</span>
-          </div>
-        </div>
-      )}
-      {math && (
-        <div
-          className="ed-card ed-math"
-          role="dialog"
-          aria-label={math.pos === null ? 'Lisää kaava' : 'Muokkaa kaavaa'}
-          style={cardPos(math, 300)}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') e.preventDefault(), closeMath();
-            if (e.key === 'Enter' && !e.shiftKey) e.preventDefault(), saveMath();
-          }}
-        >
-          <label>
-            <span className="small muted">{math.block ? 'Kaavarivi' : 'Kaava'} (LaTeX)</span>
-            <textarea ref={mathRef} autoFocus rows={2} spellCheck={false} value={math.latex} placeholder="esim. \frac{a}{b} tai x^2 + 1" onChange={(e) => setMath({ ...math, latex: e.target.value })} />
-          </label>
-          <div className="syms" role="group" aria-label="Merkit">
-            {SYMS.map(([l, snip, name]) => (
-              <button key={name} className="tb" title={name} aria-label={`${l} ${name}`} onMouseDown={(e) => e.preventDefault()} onClick={() => putSym(snip)}>{l}</button>
-            ))}
-          </div>
-          <div className={'prev' + (preview ? '' : ' muted small')} aria-live="polite" dangerouslySetInnerHTML={{ __html: preview || 'Esikatselu näkyy tässä.' }} />
-          <div className="row">
-            <button className="btn main" onClick={saveMath}>Valmis</button>
-            <button className="btn ghost" onClick={closeMath}>Peruuta</button>
-            {math.pos !== null && <button className="btn ghost" onClick={dropMath}>Poista</button>}
           </div>
         </div>
       )}
