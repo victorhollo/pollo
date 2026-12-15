@@ -1,7 +1,7 @@
 // Sivun versiohistoria: lista vasemmalla, esikatselu oikealla, palautus tallentaa nykyisen ensin.
 import { useEffect, useState } from 'react';
 import { toast } from '../App';
-import { restoreVersion, useData, versionsOf, type Page } from '../lib/db';
+import { getData, restoreVersion, updatePage, useData, versionsOf, type Page } from '../lib/db';
 import { NoteView } from './NoteView';
 import { pageTitle } from '../lib/title';
 
@@ -71,8 +71,9 @@ export function History({ page, onClose }: { page: Page; onClose: () => void }) 
             <button
               className="btn main"
               onClick={() => {
+                const now = getData().pages.find((x) => x.id === page.id) ?? page;
                 restoreVersion(v);
-                toast('Versio palautettu.');
+                toast('Versio palautettu.', { label: 'Kumoa', run: () => updatePage(page.id, { title: now.title, body: now.body }, 'palautus') });
                 onClose();
               }}
             >

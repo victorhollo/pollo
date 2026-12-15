@@ -5,7 +5,7 @@ import { importMathbook } from '../lib/mbImport';
 import { Export } from '../components/Export';
 import { moduleDoc } from '../lib/export';
 import { Ring, hueStyle, ICON, pct, shortDate } from '../components/ui';
-import { addFolder, addPage, cardsOfModule, deleteFolder, getData, restoreFolder, foldersOf, movePage, natCmp, renameFolder, type Folder, type Page, examDateOf, examNear, jaksoKey, jaksoLabel, KESTOT, kestoLabel, kestoOf, ownExam, pagesOf, reorderPages, setKesto, type Kesto, type Grade, subjectOf, updateModule, useData, type Data } from '../lib/db';
+import { addFolder, addPage, cardsOfModule, deleteFolder, getData, restoreFolder, foldersOf, movePage, natCmp, unmovePage, renameFolder, type Folder, type Page, examDateOf, examNear, jaksoKey, jaksoLabel, KESTOT, kestoLabel, kestoOf, ownExam, pagesOf, reorderPages, setKesto, type Kesto, type Grade, subjectOf, updateModule, useData, type Data } from '../lib/db';
 import { DatePick, longDay } from '../components/DatePick';
 import { go, href } from '../lib/router';
 import { cardCounts, daysTo, examLabel, memory, plural } from '../lib/stats';
@@ -122,7 +122,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
     const p = pages.find((x) => x.id === drag);
     if (p && (p.folderId ?? '') !== (fid ?? '')) {
       movePage(drag, id, fid);
-      toast(fid ? `Siirretty kansioon ${folders.find((f) => f.id === fid)?.name}.` : 'Siirretty pois kansiosta.');
+      toast(fid ? `Siirretty kansioon ${folders.find((f) => f.id === fid)?.name}.` : 'Siirretty pois kansiosta.', { label: 'Kumoa', run: () => unmovePage(p) });
     }
     setDrag(null);
   };

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from '../App';
 import { gapRight, gradeOpen, hasKey } from '../lib/ai';
-import { addCards, type QuizQ } from '../lib/db';
+import { addCardsUndo, type QuizQ } from '../lib/db';
 
 export type QQ = QuizQ & { pageId?: string };
 interface Resp {
@@ -81,8 +81,8 @@ export function QuizRun({ qs, pageId, again, fresh, onFinish }: { qs: QQ[]; page
           front: x.q,
           back: rightText(x) + (x.explain ? `\n\n${x.explain}` : ''),
         }));
-      const n = addCards(list);
-      toast(n ? `${n} korttia lisätty kertaukseen.` : 'Kortit olivat jo olemassa.');
+      const { n, undo } = addCardsUndo(list);
+      toast(n ? `${n === 1 ? 'Kortti' : n + ' korttia'} lisätty kertaukseen.` : 'Kortit olivat jo olemassa.', n ? { label: 'Kumoa', run: undo } : undefined);
       setPick(wrong.map(() => false));
     };
     return (

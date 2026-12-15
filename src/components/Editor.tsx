@@ -18,7 +18,7 @@ import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from '../App';
-import { addCards, addCardsUndo, flushers, getData, moduleOfPage, subjectOf, updateCard, updatePage, type Card, type Page } from '../lib/db';
+import { addCardsUndo, flushers, getData, moduleOfPage, subjectOf, updateCard, updatePage, type Card, type Page } from '../lib/db';
 import { cardLine, sameFront } from '../lib/quickCards';
 import { isLangCode } from '../lib/cards';
 import { plural } from '../lib/stats';
@@ -973,8 +973,8 @@ export default function Editor({ page }: { page: Page }) {
 
   const saveCard = () => {
     if (!draft || !draft.front.trim() || !draft.back.trim()) return;
-    const n = addCards([{ pageId: page.id, front: draft.front, back: draft.back, quote: draft.quote }]);
-    toast(n ? 'Kortti lisätty. Se tulee kertaukseen.' : 'Sama kortti on jo olemassa.');
+    const { n, undo } = addCardsUndo([{ pageId: page.id, front: draft.front, back: draft.back, quote: draft.quote }]);
+    toast(n ? 'Kortti lisätty. Se tulee kertaukseen.' : 'Sama kortti on jo olemassa.', n ? { label: 'Kumoa', run: undo } : undefined);
     closeCard();
   };
   // pikakortit: uudet ja muuttuneet "kysymys :: vastaus" -rivit

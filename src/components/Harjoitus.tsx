@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from '../App';
 import { hasKey } from '../lib/ai';
-import { addCards, getData, moduleOfPage, subjectOf, updatePage, useData, type Data, type Page } from '../lib/db';
+import { addCardsUndo, getData, moduleOfPage, subjectOf, updatePage, useData, type Data, type Page } from '../lib/db';
 import { countChars, gradeAnswer, kindFor, KINDS, newHarjoitus, makeAnswerTask, pointsIn, readH, type Graded, type Harjoitus as H, type HKind } from '../lib/harjoitus';
 import { href } from '../lib/router';
 import { retrievability } from '../lib/srs';
@@ -106,8 +106,8 @@ export function Harjoitus({ page }: { page: Page }) {
   const keepKivet = () => {
     if (!fresh) return;
     const list = fresh.kivet.filter((_, i) => pick[i]).map((c) => ({ pageId: page.id, front: c.front, back: c.back, kind: 'kivi' as const }));
-    addCards(list);
-    toast(list.length ? `${list.length} kompastuskiveä kertaukseen.` : 'Ei lisätty.');
+    const { n, undo } = addCardsUndo(list);
+    toast(n ? `${n === 1 ? 'Kompastuskivi' : n + ' kompastuskiveä'} kertaukseen.` : list.length ? 'Kortit olivat jo olemassa.' : 'Ei lisätty.', n ? { label: 'Kumoa', run: undo } : undefined);
     setFresh({ ...fresh, kivet: [] });
   };
 

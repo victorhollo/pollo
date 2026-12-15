@@ -124,8 +124,11 @@ export function Review({ query }: { query: URLSearchParams }) {
     setInput('');
   };
   const push = (undo: () => void) => {
-    steps.current.push({ queue, done, again, shown, undo });
+    const s = { queue, done, again, shown, undo };
+    steps.current.push(s);
     bump((x) => x + 1);
+    // ilmoituksen Kumoa = Peru, jos mitään ei ole tehty välissä
+    return { label: 'Kumoa', run: () => steps.current.at(-1) === s && peru() };
   };
   const peru = () => {
     const s = steps.current.pop();
@@ -141,20 +144,20 @@ export function Review({ query }: { query: URLSearchParams }) {
   const pause = () => {
     if (!card) return;
     const id = card.id;
-    push(() => setPaused(id, false));
+    const undo = push(() => setPaused(id, false));
     setPaused(id, true);
     clear();
     setShown(false);
-    toast('Kortti on tauolla. Saat sen takaisin Peru-napista tai sivun korttilistasta.');
+    toast('Kortti on tauolla. Sen saa takaisin myös sivun korttilistasta.', undo);
   };
   const remove = () => {
     if (!card) return;
     const c = card;
-    push(() => restoreCard(c));
+    const undo = push(() => restoreCard(c));
     deleteCard(c.id);
     clear();
     setShown(false);
-    toast('Kortti poistettu. Saat sen takaisin Peru-napista.');
+    toast('Kortti poistettu.', undo);
   };
   const submitTyped = () => {
     if (input.trim()) setTyped({ given: input.trim(), res: checkTyped(input, expected) });

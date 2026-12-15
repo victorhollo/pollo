@@ -31,7 +31,7 @@ Ei tumma tila (99 kovakoodattua väriä, Mathbook-upotus jäisi vaaleaksi: liian
 - [x] 16 Lukujärjestys palkeittain (jakson sivulla, sama joka jaksolle; rivi = aika, ruutu = palkki; Kumoa rivin poistoon ja tyhjennykseen; linkki asetuksissa): etusivulla "Nyt tunnilla" / "Seuraavaksi" / "Äsken tunnilla" + Muistiinpano ja Läksy yhdellä napilla; Ctrl+N ehdottaa tuntia ("tunnilla nyt", "äsken tunnilla", "tunti alkaa pian"); läksylle "Ensi tunniksi". Hyppytunti (palkki ilman moduulia) ohitetaan, puoliskoista se jonka koe ei ole mennyt
 
 ## F. Muut
-- [ ] 17 Kumoa-nappi ilmoituksessa (roskakoriin, kortin poisto, kansion poisto, tauko, läksyn poisto)
+- [x] 17 Kumoa ilmoituksessa kaikkiin perumattomiin muutoksiin: roskakoriin, kortin poisto ja tauko (myös kertauksessa, sama pino kuin Peru), kansion poisto, läksyn poisto, sivun siirto (moduuli, kansio, veto), moduulin poisto jaksosta, version palautus, varmuuskopion palautus, korttien lisäys (tuonti listana, visa, harjoitus, muistiinpano). Tuonti kertoo, montako oli jo sivulla. Lopullinen poisto ja laitteen tyhjennys kysyvät varmistuksen
 - [ ] 18 Tilastot: putki, viikko, 16 viikon kalenteri, tulevat 7 päivää, aineiden muisti, arvosanat
 - [ ] 19 Pikanäppäimet-ikkuna (?)
 - [ ] 20 Asennettava sovellus + toimii ilman verkkoa (manifesti, service worker, päivitysilmoitus)

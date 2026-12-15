@@ -5,7 +5,7 @@ import { DatePick } from '../components/DatePick';
 import { LukkariEdit } from '../components/Lukkari';
 import { hueStyle, modHue } from '../components/ui';
 import {
-  addModule, addSubject, deleteModuleIfEmpty, examNear, jaksoKey, jaksoLabel, jaksoNear, KESTOT, kestoLabel, kestoOf, nextJakso, ownExam, parseJakso, saveJakso, setKesto, type Kesto, updateModule, updateSettings, useData, type Data, type Module,
+  addModule, addSubject, deleteModuleIfEmpty, examNear, jaksoKey, jaksoLabel, jaksoNear, KESTOT, kestoLabel, kestoOf, nextJakso, ownExam, parseJakso, restoreModule, saveJakso, setKesto, type Kesto, updateModule, updateSettings, useData, type Data, type Module,
 } from '../lib/db';
 import { LOPS } from '../lib/lops';
 import { go, href } from '../lib/router';
@@ -125,7 +125,11 @@ export function JaksoPage({ k, osa }: { k?: string; osa?: string }) {
             <button
               className="btn ghost"
               title="Poista tästä jaksosta"
-              onClick={() => (deleteModuleIfEmpty(m.id) ? toast(`${m.code} poistettu.`) : (updateModule(m.id, { jakso: undefined }), toast(`${m.code} siirretty kohtaan Ilman jaksoa, sivut tallessa.`)))}
+              onClick={() =>
+                deleteModuleIfEmpty(m.id)
+                  ? toast(`${m.code} poistettu.`, { label: 'Kumoa', run: () => restoreModule(m) })
+                  : (updateModule(m.id, { jakso: undefined }), toast(`${m.code} siirretty kohtaan Ilman jaksoa, sivut tallessa.`, { label: 'Kumoa', run: () => updateModule(m.id, { jakso: m.jakso }) }))
+              }
             >
               ✕
             </button>

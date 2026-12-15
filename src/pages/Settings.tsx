@@ -33,8 +33,9 @@ export function Settings() {
     try {
       const t = await f.text();
       if (!confirm('Korvataanko nykyiset tiedot varmuuskopiolla?')) return;
+      const was = await exportData(); // Kumoa palauttaa tilan ennen palautusta
       await importData(t);
-      toast('Varmuuskopio palautettu.');
+      toast('Varmuuskopio palautettu.', { label: 'Kumoa', run: () => void importData(was).then(() => toast('Tiedot ennallaan.')) });
     } catch (e) {
       toast((e as Error).message || 'Tiedostoa ei voitu lukea.');
     }

@@ -3,7 +3,7 @@ import { MathText } from '../components/MathText';
 import { toast } from '../App';
 import { hasKey } from '../lib/ai';
 import {
-  addCards, addPage, addQuizResult, duplicatePage, flushEditors, folderOf, foldersOf, getData, moduleOfPage, movePage, purgePage, restorePage, setPinned, subjectOf, trashPage, updateCard, updatePage, useData,
+  addCards, addCardsUndo, addPage, addQuizResult, duplicatePage, flushEditors, folderOf, foldersOf, getData, moduleOfPage, movePage, purgePage, restorePage, unmovePage, setPinned, subjectOf, trashPage, updateCard, updatePage, useData,
   type Card, type Page,
 } from '../lib/db';
 import { cancelJob, clearJob, linkedMap, linkedNote, running, startJob, useJob, type JobKind } from '../lib/jobs';
@@ -89,6 +89,11 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
   const tabs = (p.type === 'laskuvihko' && p.body.trim() && !isVihko(p.body) ? null : TABS[p.type]) ?? TABS.muistiinpano;
   const t = tabs.some(([k]) => k === tab) ? tab! : tabs[0][0];
   const n = d.cards.filter((c) => c.pageId === id).length;
+  const moved = (mid: string, fid?: string) => {
+    const f = fid ? d.folders.find((x) => x.id === fid) : undefined;
+    const to = d.modules.find((m) => m.id === mid);
+    toast(f ? `Siirretty kansioon ${f.name}.` : `Siirretty moduuliin ${to?.code ?? ''}.`, { label: 'Kumoa', run: () => unmovePage(p) });
+  };
   const src = p.sourceId ? d.pages.find((x) => x.id === p.sourceId) : undefined;
   return (
     <>
@@ -183,7 +188,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
             setMoving(false);
             if (foldersOf(d, mid).length) return setToMod(mid);
             movePage(id, mid);
-            toast('Siirretty.');
+            moved(mid);
           }}
           onClose={() => setMoving(false)}
         />
@@ -195,7 +200,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
           onPick={(fid) => {
             setToMod(null);
             movePage(id, toMod, fid);
-            toast('Siirretty.');
+            moved(toMod, fid);
           }}
           onClose={() => setToMod(null)}
         />
@@ -409,8 +414,9 @@ function Cards({ m }: { m: Page }) {
         const p = l.split(/\t| [-–—=:;] |;/);
         return p.length >= 2 ? [{ pageId: m.id, front: p[0], back: p.slice(1).join(' – '), ...(sana ? { kind: 'sana' as const } : {}) }] : [];
       });
-    const n = addCards(rows);
-    toast(n ? `${n} korttia lisätty.` : 'Kortteja ei löytynyt. Kirjoita joka riville "kysymys - vastaus" tai lause, jossa [[aukko]].');
+    const { n, undo } = addCardsUndo(rows);
+    const had = rows.filter((r) => r.front.trim() && r.back.trim()).length - n; // sama kysymys oli jo sivulla
+    toast(n ? `${n === 1 ? 'Kortti' : n + ' korttia'} lisätty${had ? `, ${had} oli jo` : ''}.` : rows.length ? 'Kortit olivat jo olemassa.' : 'Kortteja ei löytynyt. Kirjoita joka riville "kysymys - vastaus" tai lause, jossa [[aukko]].', n ? { label: 'Kumoa', run: undo } : undefined);
     if (n) setBulk(null);
   };
   const examples = async (list: Card[]) => {

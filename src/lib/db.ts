@@ -439,6 +439,13 @@ export function setKesto(m: Module, k: Kesto) {
 }
 
 /** Poistaa moduulin vain, jos sillä ei ole yhtään sivua (ei edes roskakorissa). */
+/** Kumoa moduulin poisto: moduuli takaisin sellaisenaan. */
+export function restoreModule(m: Module) {
+  if (data.modules.some((x) => x.id === m.id)) return;
+  data.modules = [...data.modules, m];
+  save('modules');
+}
+
 export function deleteModuleIfEmpty(id: string) {
   if (data.pages.some((p) => p.moduleId === id)) return false;
   data.modules = data.modules.filter((m) => m.id !== id);
@@ -548,6 +555,17 @@ export function movePage(id: string, moduleId: string, folderId?: string) {
     if (x.id !== id) return x;
     const { folderId: _old, ...rest } = x;
     return folderId ? { ...rest, moduleId, order, folderId } : { ...rest, moduleId, order };
+  });
+  save('pages');
+}
+
+/** Kumoa siirto: sivu takaisin entiseen moduuliin, kansioon ja kohtaan (kansio vain, jos se on yhä olemassa). */
+export function unmovePage(was: Pick<Page, 'id' | 'moduleId' | 'order' | 'folderId'>) {
+  const fid = was.folderId && data.folders.some((f) => f.id === was.folderId) ? was.folderId : undefined;
+  data.pages = data.pages.map((x) => {
+    if (x.id !== was.id) return x;
+    const { folderId: _old, ...rest } = x;
+    return fid ? { ...rest, moduleId: was.moduleId, order: was.order, folderId: fid } : { ...rest, moduleId: was.moduleId, order: was.order };
   });
   save('pages');
 }
