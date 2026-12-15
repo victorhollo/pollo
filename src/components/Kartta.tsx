@@ -7,9 +7,10 @@ import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types';
 import type { AppState, BinaryFileData, BinaryFiles, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types';
 import { useEffect, useRef, useState } from 'react';
 import { getData, updatePage, type Page } from '../lib/db';
-import { fileUrl, isImageUrl, loadFiles, putFile } from '../lib/files';
+import { fileUrl, isImageUrl, putFile } from '../lib/files';
 import { readKartta, writeKartta, type KFile } from '../lib/kartta';
 import KaavaCard from './KaavaCard';
+import { binaries } from './karttaKuva';
 import { addChild, branchIndex, isNode, layout, layoutIfUntouched, makeImage, makeNode, recolor, removalIds, size, styleFor, treeOf, uid } from './mindmap';
 
 type El = ExcalidrawElement;
@@ -31,13 +32,15 @@ async function toStorable(url: string): Promise<string> {
   return c.toDataURL('image/png');
 }
 
-/** Pöllön kuvat Excalidrawin tiedostoiksi. */
-async function binaries(files: Record<string, KFile>): Promise<BinaryFileData[]> {
-  await loadFiles(Object.values(files).map((f) => f.pf));
-  return Object.entries(files).flatMap(([id, f]) => {
-    const u = fileUrl(f.pf);
-    return u ? [{ id, dataURL: u, mimeType: (f.mime || 'image/png') as BinaryFileData['mimeType'], created: Date.now() } as BinaryFileData] : [];
-  });
+/** Vapaa kohta uudelle laatikolle: jos paikalla on jo jotain, siirretään sen alapuolelle. */
+function freeSpot(els: readonly El[], x: number, y: number, w: number, h: number) {
+  const boxes = els.filter((e) => !e.isDeleted && e.type !== 'arrow' && e.type !== 'line' && !(e.type === 'text' && (e as Any).containerId));
+  for (let i = 0; i < 60; i++) {
+    const hit = boxes.filter((e) => x < e.x + e.width + 16 && x + w + 16 > e.x && y < e.y + e.height + 16 && y + h + 16 > e.y);
+    if (!hit.length) break;
+    y = Math.max(...hit.map((e) => e.y + e.height)) + 24;
+  }
+  return { x, y };
 }
 
 const isTreeNode = (e: El | undefined) => isNode(e) && e!.type !== 'image';
@@ -195,7 +198,8 @@ export default function Kartta({ page }: { page: Page }) {
       const s = size(0);
       const cx = -st.scrollX + st.width / 2 / st.zoom.value - s.w / 2;
       const cy = -st.scrollY + st.height / 2 / st.zoom.value - s.h / 2;
-      const [root] = makeNode(cx, cy, 0, -1);
+      const at = freeSpot(els, cx, cy, s.w, s.h);
+      const [root] = makeNode(at.x, at.y, 0, -1);
       commit([...els, root], root.id);
       return edit(root.id);
     }
@@ -251,11 +255,10 @@ export default function Kartta({ page }: { page: Page }) {
       ensureVisible(res.id);
     } else {
       const st = a.getAppState();
-      const img = newElementWith(makeImage(fileId, r.w, r.h, { latex }), {
-        x: -st.scrollX + st.width / 2 / st.zoom.value - r.w / 2,
-        y: -st.scrollY + st.height / 2 / st.zoom.value - r.h / 2,
-      } as Any) as El;
+      const at = freeSpot(els, -st.scrollX + st.width / 2 / st.zoom.value - r.w / 2, -st.scrollY + st.height / 2 / st.zoom.value - r.h / 2, r.w, r.h);
+      const img = newElementWith(makeImage(fileId, r.w, r.h, { latex }), at as Any) as El;
       commit([...els, img], img.id);
+      ensureVisible(img.id);
     }
     setKaava(null);
   };

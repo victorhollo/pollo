@@ -614,6 +614,7 @@ input.search { border: 0; border-bottom: 1px solid var(--line); border-radius: 0
   .print-doc h3 { font-size: 12pt; margin: 12pt 0 4pt; break-after: avoid; }
   .print-doc p, .print-doc li { margin: 0 0 4pt; }
   .print-doc ul { padding-left: 16pt; margin: 0 0 6pt; }
+  .print-doc .print-map { display: block; max-width: 100%; max-height: 23cm; margin: 6pt auto 10pt; break-inside: avoid; }
   .print-doc table { width: 100%; border-collapse: collapse; font-size: 10pt; }
   .print-doc th, .print-doc td { text-align: left; vertical-align: top; padding: 4pt 6pt; border-bottom: 1px solid #dde; break-inside: avoid; }
   .print-doc th { width: 45%; font-weight: 700; }

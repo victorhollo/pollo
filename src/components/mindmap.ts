@@ -126,7 +126,11 @@ function arrowGeom(p: El, c: El, side: 1 | -1) {
   const ex = side > 0 ? c.x : c.x + c.width;
   const ey = c.y + c.height / 2;
   const dx = ex - sx, dy = ey - sy;
-  const points = Math.abs(dy) < 2 ? [[0, 0], [dx, dy]] : [[0, 0], [dx * 0.45, 0], [dx * 0.55, dy], [dx, dy]];
+  // S-käyrä tiheinä pisteinä (Bézier): harvoilla pisteillä Excalidrawin pyöristys heittää kaaren alussa väärään suuntaan
+  const points = Math.abs(dy) < 2 ? [[0, 0], [dx, dy]] : Array.from({ length: 13 }, (_, i) => {
+    const t = i / 12; // ohjauspisteet (dx/2, 0) ja (dx/2, dy)
+    return [1.5 * (1 - t) * t * dx + t ** 3 * dx, 3 * (1 - t) * t * t * dy + t ** 3 * dy];
+  });
   return { x: sx, y: sy, width: Math.abs(dx), height: Math.abs(dy), points };
 }
 
