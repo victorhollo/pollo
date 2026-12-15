@@ -87,6 +87,8 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
   const pages = pagesOf(d, id);
   const cards = cardsOfModule(d, id);
   const cc = cardCounts(cards);
+  const pageIds = new Set(pages.map((p) => p.id));
+  const allCards = d.cards.filter((c) => pageIds.has(c.pageId)).length; // myös tauolla olevat
   const exam = examDateOf(d, m);
   const ex = examLabel(exam);
   const mem = memory(cards);
@@ -142,6 +144,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
         <div className="acts">
           <button className="btn ghost" aria-expanded={edit} onClick={() => setEdit(!edit)}>{edit ? 'Valmis' : 'Muokkaa'}</button>
           {pages.length > 0 && <a className="btn ghost" href={href(`kysy?moduuli=${id}`)}>Kysy</a>}
+          {allCards > 0 && <a className="btn ghost" href={href(`kortit?moduuli=${id}`)}>Kortit</a>}
           {pages.length > 0 && <Export doc={() => moduleDoc(d, id)} />}
         </div>
       </div>

@@ -13,6 +13,7 @@ export function SubjectPage({ id }: { id: string }) {
   const s = d.subjects.find((x) => x.id === id);
   if (!s) return <Missing />;
   const mods = d.modules.filter((m) => m.subjectId === id).sort((a, b) => (a.jakso ?? '9').localeCompare(b.jakso ?? '9') || a.code.localeCompare(b.code, 'fi'));
+  const subPages = new Set(mods.flatMap((m) => pagesOf(d, m.id).map((p) => p.id)));
   return (
     <div className="narrow">
       <div className="crumb"><a href={href('')}>Etusivu</a></div>
@@ -22,7 +23,10 @@ export function SubjectPage({ id }: { id: string }) {
           <h1 className="sr">{s.name}</h1>
           <input className="title-in" aria-label="Oppiaineen nimi" key={s.name} defaultValue={s.name} onBlur={(e) => e.target.value.trim() && updateSubject(id, { name: e.target.value.trim() })} />
         </div>
-        {mods.some((m) => pagesOf(d, m.id).length) && <a className="btn ghost" href={href(`kysy?aine=${id}`)}>Kysy materiaalista</a>}
+        <div className="row" style={{ gap: 0 }}>
+          {d.cards.some((c) => subPages.has(c.pageId)) && <a className="btn ghost" href={href(`kortit?aine=${id}`)}>Kortit</a>}
+          {mods.some((m) => pagesOf(d, m.id).length) && <a className="btn ghost" href={href(`kysy?aine=${id}`)}>Kysy materiaalista</a>}
+        </div>
       </div>
       {examsOf(s.code).length > 0 && (
         <p className="small">

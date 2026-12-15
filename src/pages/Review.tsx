@@ -277,6 +277,11 @@ export function Review({ query }: { query: URLSearchParams }) {
             <a className="btn go" href={back}>
               Valmis
             </a>
+            {!yoMode && !pageId && d.cards.length > 0 && (
+              <a className="btn ghost" href={href(modId ? `kortit?moduuli=${modId}` : subId ? `kortit?aine=${subId}` : 'kortit')}>
+                Katso kortit
+              </a>
+            )}
             {steps.current.length > 0 && (
               <button className="btn" onClick={peru} title="Z">
                 ↶ Peru edellinen

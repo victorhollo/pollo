@@ -16,6 +16,7 @@ import { Review } from './pages/Review';
 import { Settings } from './pages/Settings';
 import { SubjectPage } from './pages/Subject';
 import { Trash } from './pages/Trash';
+import { CardsPage } from './pages/Cards';
 import { KysyPage } from './pages/Kysy';
 import { YoPage } from './pages/Yo';
 
@@ -70,6 +71,7 @@ export function App() {
     else if (page === 'kertaa') body = <Review key={query.toString()} query={query} />;
     else if (page === 'jakso') body = <JaksoPage key={query.toString()} k={query.get('k') ?? undefined} />;
     else if (page === 'harjoituskoe' && query.get('moduuli')) body = <Harjoituskoe key={query.toString()} moduleId={query.get('moduuli')!} />;
+    else if (page === 'kortit') body = <CardsPage key={query.toString()} query={query} />;
     else if (page === 'roskakori') body = <Trash />;
     else if (page === 'asetukset') body = <Settings />;
     else if (page === 'yo') body = <YoPage />;

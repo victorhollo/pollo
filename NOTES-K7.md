@@ -12,7 +12,7 @@ Ei tumma tila (99 kovakoodattua väriä, Mathbook-upotus jäisi vaaleaksi: liian
 - [x] 6 Kuuntele 🔊 kielten korteissa (selaimen puhe, kieli oppiaineesta)
 
 ## B. Kortit
-- [ ] 7 Korttiselain (moduuli / aine / kaikki): haku, suodattimet (uudet, kerrattavat, opittavat, osatut, usein unohtuvat, tauolla), muokkaus, poisto
+- [x] 7 Korttiselain (moduuli / aine / kaikki): haku, suodattimet (uudet, kerrattavat, opittavat, osatut, usein unohtuvat, tauolla), muokkaus, poisto
 - [x] 8 Korttien vienti tekstinä (Quizlet / Anki): lataus ja kopiointi
 - [x] + Pikakortit (käyttäjän toive: korttien teko nopeammaksi): rivi `kysymys :: vastaus` muistiinpanossa → merkki (uusi / ✓ / muuttunut) + nappi "Tee N korttia" (Kumoa), /kortti, Aukkokortti maalatusta sanasta, "Kortit muistiinpanosta" etsii termit, selitykset, kysymykset ja taulukot ilman tekoälyä ja näyttää ne läpikäytäviksi
 
