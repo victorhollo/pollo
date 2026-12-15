@@ -19,7 +19,8 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 export const fileAge = (id: string, now = Date.now()) => now - (parseInt(id.slice(0, 8), 36) || 0);
 
 /** Viitatut kuvat HTML:ssä tai JSON-tekstissä. */
-export const filesIn = (s: string) => [...new Set([...s.matchAll(/data-file=\\?"([a-z0-9]+)/g)].map((m) => m[1]))].filter((x) => ID.test(x));
+export const filesIn = (s: string) =>
+  [...new Set([...s.matchAll(/data-file=\\?"([a-z0-9]+)|\\?"pf\\?"\s*:\s*\\?"([a-z0-9]+)/g)].map((m) => m[1] ?? m[2]))].filter((x) => ID.test(x));
 
 export async function loadFiles(ids: string[]) {
   const miss = ids.filter((id) => !cache.has(id) && ID.test(id));

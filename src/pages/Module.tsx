@@ -31,20 +31,23 @@ export const newHj = (moduleId: string, code?: string) =>
   go(`sivu/${addPage({ moduleId, type: 'harjoitus', title: '', body: JSON.stringify(newHarjoitus(kindFor(code))) }).id}`);
 export const newVihko = (moduleId: string) => go(`sivu/${addPage({ moduleId, type: 'laskuvihko', title: '' }).id}`);
 export const newMaterial = (moduleId: string) => go(`uusi?moduuli=${moduleId}`);
+export const newKartta = (moduleId: string) => go(`sivu/${addPage({ moduleId, type: 'ajatuskartta', title: '' }).id}`);
 
-export type NewKind = 'muistiinpano' | 'laskuvihko' | 'materiaali' | 'harjoitus';
+export type NewKind = 'muistiinpano' | 'ajatuskartta' | 'laskuvihko' | 'materiaali' | 'harjoitus';
 export const NEW_KINDS: Record<NewKind, { label: string; hint: string; icon: string }> = {
   muistiinpano: { label: 'Muistiinpano', hint: 'Kirjoita omin sanoin', icon: ICON.muistiinpano },
+  ajatuskartta: { label: 'Ajatuskartta', hint: 'Aihe ja haarat yhdellä silmäyksellä', icon: ICON.ajatuskartta },
   laskuvihko: { label: 'Laskuvihko', hint: 'Laske tehtäviä kaavoilla', icon: ICON.laskuvihko },
   materiaali: { label: 'Materiaali', hint: 'Kuva, PDF tai kalvot', icon: ICON.materiaali },
   harjoitus: { label: 'Vastausharjoitus', hint: 'Harjoittele koevastausta', icon: ICON.harjoitus },
 };
 /** Sivutyypit siinä järjestyksessä, kuin ne tähän aineeseen sopivat. */
 export const kindsFor = (code = ''): NewKind[] =>
-  MATHS.test(code) ? ['muistiinpano', 'laskuvihko', 'materiaali', 'harjoitus'] : ['muistiinpano', 'materiaali', 'harjoitus', 'laskuvihko'];
+  MATHS.test(code) ? ['muistiinpano', 'laskuvihko', 'ajatuskartta', 'materiaali', 'harjoitus'] : ['muistiinpano', 'ajatuskartta', 'materiaali', 'harjoitus', 'laskuvihko'];
 export function create(kind: NewKind, moduleId: string, code?: string) {
   if (kind === 'muistiinpano') newNote(moduleId);
   else if (kind === 'laskuvihko') newVihko(moduleId);
+  else if (kind === 'ajatuskartta') newKartta(moduleId);
   else if (kind === 'materiaali') newMaterial(moduleId);
   else newHj(moduleId, code);
 }

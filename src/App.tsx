@@ -37,7 +37,7 @@ export function App() {
   }, []);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      const typing = (e.target as HTMLElement).closest('input,textarea,select,[contenteditable]');
+      const typing = (e.target as HTMLElement).closest('input,textarea,select,[contenteditable],.excalidraw');
       const key = e.key.toLowerCase();
       // Ctrl+N toimii asennetussa äpissä; selain voi varata sen, joten myös pelkkä N käy kun ei kirjoiteta
       if (((e.ctrlKey || e.metaKey) && key === 'n') || (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && key === 'n')) {

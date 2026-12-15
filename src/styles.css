@@ -424,7 +424,7 @@ div.crumb a:hover { color: var(--text); }
 .loose { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .loose .pill { text-decoration: none; }
 
-.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 24px; }
+.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 0 0 24px; }
 .tile { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; row-gap: 2px; align-items: center; text-align: left; border: 0; border-radius: var(--r2); background: var(--card); color: var(--text); padding: 16px 18px; min-height: 76px; cursor: pointer; font: inherit; transition: transform 0.15s ease, background-color 0.15s ease; }
 .tile:hover { box-shadow: 0 4px 14px #0032491a; transform: translateY(-1px); }
 .tile:active { transform: scale(0.98); }
@@ -438,6 +438,12 @@ div.crumb a:hover { color: var(--text); }
 .tiles.compact .tile { min-height: 56px; padding: 8px 14px; grid-template-rows: auto; }
 .tiles.compact .tile .ti { grid-row: auto; width: 32px; height: 32px; font-size: 15px; }
 .tiles.compact .tile .th { display: none; }
+@media (min-width: 641px) {
+  .tiles.compact { display: flex; flex-wrap: wrap; }
+  .tiles.compact .tile { padding: 8px 18px 8px 10px; column-gap: 10px; }
+  .tiles.compact .tile .ti { width: 30px; height: 30px; font-size: 14px; }
+  .tiles.compact .tile b { font-size: 15px; }
+}
 .center { text-align: center; }
 .pagerow.soft { background: var(--card2); margin: 4px 0; }
 .crumb-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -479,6 +485,8 @@ input.search { border: 0; border-bottom: 1px solid var(--line); border-radius: 0
 .hit { border: 0; background: none; text-align: left; min-height: 44px; padding: 8px; border-radius: 12px; display: flex; gap: 8px; cursor: pointer; font-size: var(--s); align-items: center; min-width: 0; }
 .hit:hover:not(:disabled), .hit.on { background: var(--card2); }
 .hit:disabled { cursor: default; opacity: .55; }
+.dlg:has(.seg[aria-label='Sivun tyyppi']) { width: 620px; }
+.dlg .seg[aria-label='Sivun tyyppi'] button { padding: 0 11px; }
 .dlg.hist { width: 880px; max-height: 84vh; gap: 16px; }
 .hist-in { display: grid; grid-template-columns: 240px 1fr; gap: 24px; min-height: 0; }
 .hist-list { list-style: none; margin: 0; padding: 0; overflow: auto; max-height: 60vh; display: flex; flex-direction: column; gap: 4px; }
@@ -524,6 +532,8 @@ input.search { border: 0; border-bottom: 1px solid var(--line); border-radius: 0
   .h1, h1 { font-size: 28px; }
   .title-in { font-size: 28px; }
   .tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tiles > .tile:last-child:nth-child(odd) { grid-column: span 2; }
+  .dlg .seg[aria-label='Sivun tyyppi'] { display: grid; grid-template-columns: 1fr 1fr; width: 100%; border-radius: 22px; }
   .tile { padding: 12px; column-gap: 10px; }
   .tile .ti { width: 32px; height: 32px; font-size: 15px; }
   .tiles.compact .tile { grid-template-columns: 1fr; padding: 10px 14px; min-height: 48px; }
@@ -661,4 +671,22 @@ input.search { border: 0; border-bottom: 1px solid var(--line); border-radius: 0
   .hj-hist li { grid-template-columns: 76px minmax(0, 1fr) 48px; }
   .hj-hist li .bar { display: none; }
   .hj-hist li:not(:has(a)) .bar { display: block; }
+}
+
+/* ajatuskartta */
+.kartta { display: flex; flex-direction: column; gap: 10px; }
+.kbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.kbar .btn kbd { font: inherit; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 6px; background: var(--card2); color: var(--muted); margin-left: 4px; }
+.kbar .sep { width: 1px; height: 24px; background: var(--line); margin: 0 4px; }
+.kbar .kb-note { color: var(--bad); }
+.kcanvas { position: relative; height: max(460px, calc(100dvh - 290px)); border-radius: 24px; overflow: hidden; background: #fff; box-shadow: 0 1px 2px #0032490f, 0 0 0 1px var(--line); }
+.kcanvas > .progress { padding: 24px; }
+.kcanvas .HintViewer { display: none; }
+.kcanvas .excalidraw { --color-primary: #003249; --color-primary-darker: #00243a; --color-primary-darkest: #001826; --color-primary-light: #dfe8ee; --ui-font: Archivo, system-ui, sans-serif; }
+.khelp { margin: 0; }
+@media (max-width: 640px) {
+  .kcanvas { height: max(420px, calc(100dvh - 250px)); border-radius: 16px; }
+  .kbar .btn kbd, .kbar .sep, .khelp { display: none; }
+  .kbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px; }
+  .kbar .btn { padding: 8px 12px; flex: none; }
 }

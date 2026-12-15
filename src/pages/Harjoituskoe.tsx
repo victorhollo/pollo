@@ -18,7 +18,7 @@ export function Harjoituskoe({ moduleId }: { moduleId: string }) {
   const [start, setStart] = useState(false);
   const abort = useRef<AbortController | null>(null);
   if (!m) return <Missing />;
-  const pages = pagesOf(d, m.id).filter((p) => p.type !== 'ajatuskartta' && p.type !== 'harjoitus' && noteMd(p.body).trim().length > 80);
+  const pages = pagesOf(d, m.id).filter((p) => p.type !== 'harjoitus' && noteMd(p.body).trim().length > 80);
   const days = daysTo(examDateOf(d, m));
   const ai = hasKey();
   const qs = m.practice?.qs ?? [];

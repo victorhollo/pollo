@@ -3,6 +3,7 @@
 import type { Page } from './db';
 import { isHtml, noteHtml } from './note';
 import { readDoc } from './vihko';
+import { karttaTitle } from './kartta';
 import { KINDS, readH } from './harjoitus';
 
 export const TYPE_LABEL: Record<string, string> = { muistiinpano: 'Muistiinpano', materiaali: 'Materiaali', ajatuskartta: 'Ajatuskartta', laskuvihko: 'Laskuvihko', harjoitus: 'Vastausharjoitus' };
@@ -34,6 +35,10 @@ export function autoTitle(p: Page): string {
   if (p.type === 'muistiinpano' || p.type === 'materiaali') {
     const f = firstLine(p.body);
     if (f) return f;
+  }
+  if (p.type === 'ajatuskartta') {
+    const t = karttaTitle(p.body);
+    if (t) return cut(t);
   }
   if (p.type === 'laskuvihko') {
     const t = String(readDoc(p.body)?.title ?? "").trim();

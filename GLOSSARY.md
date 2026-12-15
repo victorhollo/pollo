@@ -53,6 +53,13 @@ _Avoid_: Lähde, tiedosto
 Piirtopohja, jolla asiat ovat laatikkoina ja nuolina, usein puuna keskeisen aiheen ympärillä. Siihen voi myös piirtää käsin.
 _Avoid_: Mind map, käsitekartta
 
+**Keskussolmu**:
+Ajatuskartan pääaihe, josta haarat lähtevät. Sen teksti on kartan nimi, ellei käyttäjä anna muuta.
+
+**Haara**:
+Ajatuskartan laatikko, joka on nuolella yhdistetty yläpuoliseen aiheeseensa. Keskussolmusta lähtevät päähaarat, ja jokaisella päähaaralla on oma värinsä.
+_Avoid_: node, oksa
+
 **Laskuvihko**:
 Sivu, jolle ratkaistaan laskutehtäviä vaiheittain. Se on Mathbook-vihko: kirjoittaminen ja laskeminen tapahtuvat Mathbookissa, ja vihko kuuluu Pöllössä moduuliin kuten muutkin sivut.
 _Vältä_: oma laskueditori

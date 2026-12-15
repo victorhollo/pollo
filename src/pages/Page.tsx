@@ -23,10 +23,12 @@ import { autoTitle, pageTitle } from '../lib/title';
 import { clozeCards, exampleSentences, hasGap, isLangCode } from '../lib/cards';
 
 const Editor = lazy(() => import('../components/Editor'));
+const Kartta = lazy(() => import('../components/Kartta'));
 
 const TABS: Record<string, [string, string][]> = {
   muistiinpano: [['muistiinpano', 'Muistiinpano'], ['kortit', 'Kortit'], ['visa', 'Visa']],
   materiaali: [['teksti', 'Teksti'], ['kortit', 'Kortit'], ['visa', 'Visa']],
+  ajatuskartta: [['kartta', 'Kartta'], ['kortit', 'Kortit']],
   laskuvihko: [['tehtavat', 'Vihko'], ['kortit', 'Kortit']],
   harjoitus: [['harjoitus', 'Harjoitus'], ['kortit', 'Kompastuskivet']],
 };
@@ -113,7 +115,11 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
           onClose={() => setMoving(false)}
         />
       )}
-      {t === 'kortit' ? <Cards m={p} /> : t === 'visa' ? <Quiz m={p} /> : t === 'teksti' ? <Source m={p} /> : t === 'tehtavat' ? <Vihko key={'vihko-' + p.id} page={p} /> : t === 'harjoitus' ? <Harjoitus key={'hj-' + p.id} page={p} /> : <Notes m={p} />}
+      {t === 'kortit' ? <Cards m={p} /> : t === 'visa' ? <Quiz m={p} /> : t === 'teksti' ? <Source m={p} /> : t === 'tehtavat' ? <Vihko key={'vihko-' + p.id} page={p} /> : t === 'harjoitus' ? <Harjoitus key={'hj-' + p.id} page={p} /> : t === 'kartta' ? (
+        <Suspense fallback={<div className="progress"><div className="spin" /> Avataan karttaa…</div>}>
+          <Kartta key={'k-' + p.id} page={p} />
+        </Suspense>
+      ) : <Notes m={p} />}
     </>
   );
 }

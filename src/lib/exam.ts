@@ -78,7 +78,7 @@ export function examExtras(d: Data, u: Upcoming, filter: (c: Card) => boolean = 
 /** Valmiusmittari: arvioitu muistaminen koepäivänä (painotettu) ja kortitettujen sivujen osuus. */
 export function readiness(d: Data, m: Module, date: string) {
   const T = examMorning(date);
-  const pages = pagesOf(d, m.id).filter((p) => p.type !== 'ajatuskartta' && p.body.trim());
+  const pages = pagesOf(d, m.id).filter((p) => p.body.trim());
   const cards = cardsOfModule(d, m.id);
   const withCards = new Set(cards.map((c) => c.pageId));
   const bare = pages.filter((p) => !withCards.has(p.id) && p.type !== 'harjoitus');
