@@ -101,6 +101,12 @@ _Avoid_: Review, toisto
 Joukko kysymyksiä sivun sisällöstä, ja niihin annetut vastaukset saavat pisteet.
 _Avoid_: Testi, koe
 
+**Kysy materiaalista**:
+Kysymys, johon vastataan opiskelijan omien sivujen perusteella valitulla rajauksella (moduuli, oppiaine tai kaikki).
+
+**Lähdeviite**:
+Vastauksen numero, joka vie sivulle ja siihen kohtaan, josta tieto on.
+
 ## Tallessa pysyminen
 
 **Roskakori**:

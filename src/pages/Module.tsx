@@ -102,6 +102,7 @@ export function ModulePage({ id }: { id: string }) {
         </div>
         <div className="acts">
           <button className="btn ghost" aria-expanded={edit} onClick={() => setEdit(!edit)}>{edit ? 'Valmis' : 'Muokkaa'}</button>
+          {pages.length > 0 && <a className="btn ghost" href={href(`kysy?moduuli=${id}`)}>Kysy</a>}
           {pages.length > 0 && <Export doc={() => moduleDoc(d, id)} />}
         </div>
       </div>

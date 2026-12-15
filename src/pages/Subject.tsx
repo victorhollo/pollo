@@ -22,6 +22,7 @@ export function SubjectPage({ id }: { id: string }) {
           <h1 className="sr">{s.name}</h1>
           <input className="title-in" aria-label="Oppiaineen nimi" key={s.name} defaultValue={s.name} onBlur={(e) => e.target.value.trim() && updateSubject(id, { name: e.target.value.trim() })} />
         </div>
+        {mods.some((m) => pagesOf(d, m.id).length) && <a className="btn ghost" href={href(`kysy?aine=${id}`)}>Kysy materiaalista</a>}
       </div>
       {examsOf(s.code).length > 0 && (
         <p className="small">

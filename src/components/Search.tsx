@@ -34,6 +34,7 @@ export function Search({ onClose }: { onClose: () => void }) {
         .slice(0, 8)
     : [...livePages(d)].sort((a, b) => b.updated - a.updated).slice(0, 6).map((p) => ({ p, score: 0, snip: '' }));
   const open = (p: Page) => (onClose(), go(`sivu/${p.id}`));
+  const ask = () => (onClose(), go(`kysy${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`));
 
   useEffect(() => setSel(0), [q]);
   return (
@@ -47,9 +48,9 @@ export function Search({ onClose }: { onClose: () => void }) {
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Escape') onClose();
-            else if (e.key === 'ArrowDown') (e.preventDefault(), setSel((s) => Math.min(hits.length - 1, s + 1)));
+            else if (e.key === 'ArrowDown') (e.preventDefault(), setSel((s) => Math.min(hits.length, s + 1)));
             else if (e.key === 'ArrowUp') (e.preventDefault(), setSel((s) => Math.max(0, s - 1)));
-            else if (e.key === 'Enter' && hits[sel]) open(hits[sel].p);
+            else if (e.key === 'Enter') (hits[sel] ? open(hits[sel].p) : ask());
           }}
         />
         {!words.length && hits.length > 0 && <div className="small muted">Viimeksi muokatut</div>}
@@ -63,7 +64,11 @@ export function Search({ onClose }: { onClose: () => void }) {
             <span className="date">{where(p)}</span>
           </button>
         ))}
-        {words.length > 0 && hits.length === 0 && <div className="small muted">Ei osumia.</div>}
+        {words.length > 0 && hits.length === 0 && <div className="small muted">Ei osumia sivujen nimistä tai tekstistä.</div>}
+        <button className={'hit ask' + (sel === hits.length ? ' on' : '')} onMouseEnter={() => setSel(hits.length)} onClick={ask}>
+          <span className="ico" aria-hidden="true">?</span>
+          <span className="ell">{q.trim() ? <>Kysy materiaalista: <b>{q.trim()}</b></> : 'Kysy materiaalista…'}</span>
+        </button>
       </div>
     </div>
   );

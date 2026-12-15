@@ -18,8 +18,8 @@ Ei pushia eikä julkaisua ilman lupaa (kysytään lopuksi). Joka kohdan jälkeen
 - [x] B4 Vastausharjoitusten EN/reaali-pisteet oikeiksi (tarkista lähteestä)
 
 ## C. Kysy materiaalista (kierros 7)
-- [ ] C1 Haku omista sivuista (paikallinen, paloittain) + tekoälyvastaus lähteineen (linkki sivulle ja kohtaan)
-- [ ] C2 Rajaus: moduuli / oppiaine / kaikki; keskustelu jatkuu; "Tallenna muistiinpanoksi"
+- [x] C1 Haku omista sivuista (paikallinen, paloittain) + tekoälyvastaus lähteineen (linkki sivulle ja kohtaan)
+- [x] C2 Rajaus: moduuli / oppiaine / kaikki; keskustelu jatkuu; "Tallenna muistiinpanoksi"
 
 ## D. Editori 2 (kierros 8)
 - [ ] D1 Kappaleen siirto kahvasta vetämällä

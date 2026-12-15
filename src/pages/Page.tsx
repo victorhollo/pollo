@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { MathText } from '../components/MathText';
 import { toast } from '../App';
 import { hasKey } from '../lib/ai';
@@ -7,7 +7,8 @@ import {
   type Card, type Page,
 } from '../lib/db';
 import { cancelJob, clearJob, linkedMap, linkedNote, running, startJob, useJob, type JobKind } from '../lib/jobs';
-import { go, href } from '../lib/router';
+import { go, href, useRoute } from '../lib/router';
+import { findKohta } from '../lib/kysy';
 import { cardStatus, plural } from '../lib/stats';
 import { Missing } from './Module';
 import { ModulePicker } from '../components/ModulePicker';
@@ -34,11 +35,43 @@ const TABS: Record<string, [string, string][]> = {
   harjoitus: [['harjoitus', 'Harjoitus'], ['kortit', 'Kompastuskivet']],
 };
 
+/** Lähdeviitteestä tultaessa (?kohta=…) vieritetään kohtaan ja korostetaan se hetkeksi. */
+function useKohta(id?: string) {
+  const at = useRoute().query.get('kohta');
+  useEffect(() => {
+    if (!id || !at) return;
+    let tries = 0;
+    let el: HTMLElement | null = null;
+    const t = window.setInterval(() => {
+      const root = document.querySelector<HTMLElement>('main') ?? document.body;
+      el = findKohta(root, at);
+      if (!el && ++tries < 20) return;
+      window.clearInterval(t);
+      if (!el) return;
+      if (el instanceof HTMLTextAreaElement) {
+        const i = el.value.toLowerCase().indexOf(at.split(' ')[0].toLowerCase());
+        if (i > 0) el.scrollTop = (i / el.value.length) * el.scrollHeight - 40;
+      }
+      el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      // korostus erillisenä kerroksena, ettei editorin sisältöön kosketa
+      const r = el.getBoundingClientRect();
+      const mark = document.createElement('div');
+      mark.className = 'kohta';
+      Object.assign(mark.style, { top: `${r.top + scrollY - 6}px`, left: `${r.left + scrollX - 8}px`, width: `${r.width + 16}px`, height: `${Math.min(r.height, 400) + 12}px` });
+      document.body.append(mark);
+      window.setTimeout(() => mark.classList.add('pois'), 2600);
+      window.setTimeout(() => mark.remove(), 4000);
+    }, 150);
+    return () => window.clearInterval(t);
+  }, [id, at]);
+}
+
 export function PageView({ id, tab }: { id: string; tab?: string }) {
   const d = useData()!;
   const p = d.pages.find((x) => x.id === id);
   const [moving, setMoving] = useState(false);
   const [hist, setHist] = useState(false);
+  useKohta(p?.id);
   if (!p) return <Missing />;
   const nv = d.versions.filter((v) => v.pageId === id).length;
   const mod = moduleOfPage(d, id);

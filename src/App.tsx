@@ -16,6 +16,7 @@ import { Review } from './pages/Review';
 import { Settings } from './pages/Settings';
 import { SubjectPage } from './pages/Subject';
 import { Trash } from './pages/Trash';
+import { KysyPage } from './pages/Kysy';
 import { YoPage } from './pages/Yo';
 
 let showToast: (t: string) => void = () => {};
@@ -68,6 +69,7 @@ export function App() {
     else if (page === 'roskakori') body = <Trash />;
     else if (page === 'asetukset') body = <Settings />;
     else if (page === 'yo') body = <YoPage />;
+    else if (page === 'kysy') body = <KysyPage key={(query.get('moduuli') ?? '') + (query.get('aine') ?? '')} query={query} />;
     else body = <Home />;
   }
 
