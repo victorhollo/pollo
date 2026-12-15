@@ -2,7 +2,7 @@
 // jotta versiohistoria, synkka, roskakori ja vienti toimivat kuten muillakin sivuilla.
 import { ask, parseJson } from './ai';
 
-export type HKind = 'lukutaito' | 'kirjoitustaito' | 'en' | 'aloitus' | 'analyysi' | 'reaali';
+export type HKind = 'lukutaito' | 'lukutaito2' | 'kirjoitustaito' | 'en' | 'aloitus' | 'analyysi' | 'reaali';
 
 export interface Criterion {
   name: string;
@@ -33,15 +33,22 @@ export interface Harjoitus {
 }
 
 export const KINDS: Record<HKind, { label: string; max: number; time: number; criteria: string[] }> = {
+  // YO-kokeen lukutaidon osassa on kaksi vastausta: 36 p ja 24 p
   lukutaito: {
-    label: 'ÄI lukutaito',
-    max: 20,
+    label: 'ÄI lukutaito, laajempi (36 p)',
+    max: 36,
     time: 90,
     criteria: ['Tehtävänannon mukaisuus', 'Aineiston ymmärtäminen ja analyysi', 'Perustelut ja esimerkit aineistosta', 'Rakenne ja kielellinen ilmaisu'],
   },
+  lukutaito2: {
+    label: 'ÄI lukutaito, suppeampi (24 p)',
+    max: 24,
+    time: 60,
+    criteria: ['Tehtävänannon mukaisuus', 'Aineiston ymmärtäminen ja analyysi', 'Perustelut ja esimerkit aineistosta', 'Rakenne ja kielellinen ilmaisu'],
+  },
   kirjoitustaito: {
-    label: 'ÄI kirjoitustaito',
-    max: 20,
+    label: 'ÄI kirjoitustaito (60 p)',
+    max: 60,
     time: 120,
     criteria: ['Tehtävänannon mukaisuus ja sisältö', 'Aineiston käyttö ja perustelut', 'Rakenne ja kokonaisuus', 'Kieli ja tyyli'],
   },
@@ -112,7 +119,7 @@ export async function makeAnswerTask(kind: HKind, topic: string, signal?: AbortS
     system: `Teet lukiolaiselle ylioppilaskokeen tyylisen harjoitustehtävän: ${k.label}.
 ${en ? 'Tehtävänanto ja aineisto englanniksi.' : 'Kirjoita hyvää, luontevaa suomea.'}
 - Tehtävänanto on selkeä ja kertoo, mitä vastauksessa pitää tehdä. Loppuun pistemäärä muodossa (${k.max} p)${kind === 'kirjoitustaito' || kind === 'en' ? ' ja suositeltu pituus' : ''}.
-- ${kind === 'lukutaito' || kind === 'analyysi' ? 'Kirjoita tehtävälle oma aineisto (noin 250–400 sanaa: esim. kolumni, mielipidekirjoitus tai novellin ote). Aineisto on keksitty; älä esitä sitä oikean kirjoittajan tekstinä.' : kind === 'kirjoitustaito' ? 'Anna lyhyt virikeaineisto (2–4 lyhyttä katkelmaa tai faktaa), johon vastauksessa voi viitata. Keksityt katkelmat eivät saa esittäytyä oikeiden ihmisten sitaatteina.' : 'Aineisto saa olla tyhjä, jos tehtävä ei tarvitse sitä.'}
+- ${kind === 'lukutaito' || kind === 'lukutaito2' || kind === 'analyysi' ? 'Kirjoita tehtävälle oma aineisto (noin 250–400 sanaa: esim. kolumni, mielipidekirjoitus tai novellin ote). Aineisto on keksitty; älä esitä sitä oikean kirjoittajan tekstinä.' : kind === 'kirjoitustaito' ? 'Anna lyhyt virikeaineisto (2–4 lyhyttä katkelmaa tai faktaa), johon vastauksessa voi viitata. Keksityt katkelmat eivät saa esittäytyä oikeiden ihmisten sitaatteina.' : 'Aineisto saa olla tyhjä, jos tehtävä ei tarvitse sitä.'}
 Vastaa vain JSONina: {"task": "tehtävänanto", "material": "aineisto tai tyhjä"}`,
     user: topic.trim() ? `Aihe tai teema: ${topic}` : 'Valitse lukiolaiselle sopiva ajankohtainen aihe.',
   });
