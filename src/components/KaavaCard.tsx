@@ -1,47 +1,58 @@
-// Ajatuskartan kaavakortti: LaTeX, merkkinapit ja esikatselu. Esikatselu on sama kuva, joka karttaan tulee.
+// Ajatuskartan kaavakortti: sama kaavakenttä ja merkkinapit kuin muistiinpanossa (kuten Mathbookissa).
+// Karttaan kaava menee kuvana; virheellinen kaava näkyy tässä ennen lisäämistä.
 import { useEffect, useRef, useState } from 'react';
-import { SYMS } from '../lib/math';
 
 type Tx = typeof import('../lib/texsvg');
+type Mf = typeof import('../lib/mathfield');
 let tx: Tx | null = null;
-const loadTx = () => import('../lib/texsvg').then((m) => (tx = m));
+let mfLib: Mf | null = null;
+const load = () => Promise.all([tx ?? import('../lib/texsvg').then((m) => (tx = m)), mfLib ?? import('../lib/mathfield').then((m) => (mfLib = m))]);
 
 export default function KaavaCard({ start, editing, onDone, onClose }: { start: string; editing: boolean; onDone: (latex: string) => Promise<void>; onClose: () => void }) {
   const [latex, setLatex] = useState(start);
-  const [ready, setReady] = useState(!!tx);
+  const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
-  const ta = useRef<HTMLTextAreaElement>(null);
-  const caret = useRef<number | null>(null);
+  const host = useRef<HTMLDivElement>(null);
+  const keys = useRef({ save: () => {}, close: onClose });
 
   useEffect(() => {
-    if (!tx) void loadTx().then(() => setReady(true));
-    ta.current?.focus();
-    ta.current?.select();
-  }, []);
-  useEffect(() => {
-    if (caret.current === null || !ta.current) return;
-    ta.current.focus();
-    ta.current.setSelectionRange(caret.current, caret.current);
-    caret.current = null;
-  }, [latex]);
+    let dead = false;
+    let m: import('../lib/mathfield').Field | null = null;
+    void load().then(() => {
+      if (dead || !host.current || !mfLib) return;
+      m = mfLib.field(start, 'mf kk-mf');
+      const lib = mfLib;
+      host.current.append(m, lib.symBar(m, 'syms'));
+      m.addEventListener('input', () => setLatex(lib.valueOf(m!)));
+      m.addEventListener(
+        'keydown',
+        (e) => {
+          if (e.key === 'Escape') (e.preventDefault(), e.stopImmediatePropagation(), keys.current.close());
+          else if (e.key === 'Enter' && !e.shiftKey) (e.preventDefault(), e.stopImmediatePropagation(), keys.current.save());
+        },
+        true,
+      );
+      setReady(true);
+      requestAnimationFrame(() => {
+        m?.focus();
+        if (m) m.position = m.lastOffset;
+      });
+    });
+    return () => {
+      dead = true;
+      m?.remove();
+    };
+  }, [start]);
 
-  let prev = '', err = '';
+  let err = '';
   if (ready && tx && latex.trim()) {
     try {
-      prev = tx.texToSvg(latex).svg;
+      tx.texToSvg(latex);
     } catch (e) {
       err = (e as Error).message;
     }
   }
 
-  const put = (snip: string) => {
-    const t = ta.current;
-    if (!t) return;
-    const a = t.selectionStart, b = t.selectionEnd;
-    const brace = snip.indexOf('{}');
-    caret.current = a + (brace >= 0 ? brace + 1 : snip.length);
-    setLatex(latex.slice(0, a) + snip + latex.slice(b));
-  };
   const save = async () => {
     if (!latex.trim() || err || busy) return;
     setBusy(true);
@@ -51,6 +62,7 @@ export default function KaavaCard({ start, editing, onDone, onClose }: { start: 
       setBusy(false);
     }
   };
+  keys.current = { save: () => void save(), close: onClose };
 
   return (
     <div
@@ -59,24 +71,18 @@ export default function KaavaCard({ start, editing, onDone, onClose }: { start: 
       aria-label={editing ? 'Muokkaa kaavaa' : 'Lisää kaava'}
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (e.key === 'Escape') e.preventDefault(), onClose();
-        if (e.key === 'Enter' && !e.shiftKey) e.preventDefault(), void save();
+        if (e.key === 'Escape') (e.preventDefault(), onClose());
       }}
     >
-      <label>
-        <span className="small muted">Kaava (LaTeX)</span>
-        <textarea ref={ta} rows={2} spellCheck={false} value={latex} placeholder="esim. \frac{a}{b} tai x^2 + 1" onChange={(e) => setLatex(e.target.value)} />
-      </label>
-      <div className="syms" role="group" aria-label="Merkit">
-        {SYMS.map(([l, snip, name]) => (
-          <button key={name} className="tb" title={name} aria-label={`${l} ${name}`} onMouseDown={(e) => e.preventDefault()} onClick={() => put(snip)}>
-            {l}
-          </button>
-        ))}
+      <span className="small muted">Kaava</span>
+      <div className="kk-field" ref={host}>
+        {!ready && <div className="kk-load muted small">Ladataan…</div>}
       </div>
-      <div className={'prev' + (prev ? '' : ' muted small')} aria-live="polite" {...(prev ? { dangerouslySetInnerHTML: { __html: prev } } : {})}>
-        {prev ? undefined : err ? <span className="bad">{err}</span> : ready ? 'Esikatselu näkyy tässä.' : 'Ladataan…'}
-      </div>
+      {err && (
+        <p className="bad small" aria-live="polite">
+          {err}
+        </p>
+      )}
       <div className="row">
         <button className="btn main" onClick={() => void save()} disabled={!latex.trim() || !!err || busy}>
           {editing ? 'Valmis' : 'Lisää karttaan'}

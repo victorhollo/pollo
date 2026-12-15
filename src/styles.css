@@ -245,8 +245,8 @@ mark[data-color="punainen"] { background: #F3CACE; }
 /* kaavat */
 /* kaava muokattavana paikallaan (MathLive) */
 .tiptap-mathematics-render.editing { background: none; padding: 0; cursor: text; }
-.ed-doc math-field.mf { display: inline-block; vertical-align: middle; min-width: 3em; max-width: 100%; padding: 1px 6px; font-size: 1.12em; color: var(--text); border-radius: 8px; border: 1px solid color-mix(in srgb, var(--cyan) 55%, transparent); background: var(--card); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cyan) 14%, transparent); outline: 0; --caret-color: var(--accent); --selection-background-color: color-mix(in srgb, var(--cyan) 22%, transparent); --selection-color: var(--text); --contains-highlight-background-color: color-mix(in srgb, var(--cyan) 8%, transparent); --smart-fence-color: var(--muted); --placeholder-color: var(--muted); }
-.ed-doc math-field.mf.block { display: block; margin: 0 auto; width: fit-content; min-width: 8em; font-size: 1.25em; padding: 6px 14px; }
+math-field.mf { display: inline-block; vertical-align: middle; min-width: 3em; max-width: 100%; padding: 1px 6px; font-size: 1.12em; color: var(--text); border-radius: 8px; border: 1px solid color-mix(in srgb, var(--cyan) 55%, transparent); background: var(--card); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cyan) 14%, transparent); outline: 0; --caret-color: var(--accent); --selection-background-color: color-mix(in srgb, var(--cyan) 22%, transparent); --selection-color: var(--text); --contains-highlight-background-color: color-mix(in srgb, var(--cyan) 8%, transparent); --smart-fence-color: var(--muted); --placeholder-color: var(--muted); }
+math-field.mf.block { display: block; margin: 0 auto; width: fit-content; min-width: 8em; font-size: 1.25em; padding: 6px 14px; }
 math-field::part(menu-toggle) { display: none; }
 @media (pointer: fine) { math-field::part(virtual-keyboard-toggle) { display: none; } }
 .math-empty { color: var(--muted); font-style: italic; }
@@ -750,7 +750,9 @@ input.search { border: 0; border-bottom: 1px solid var(--line); border-radius: 0
 /* ajatuskartta */
 .kartta { display: flex; flex-direction: column; gap: 10px; position: relative; }
 .kartta .kk { position: absolute; z-index: 20; top: 62px; left: 12px; width: min(380px, calc(100% - 24px)); }
-.kk .prev svg { max-width: 100%; height: auto; }
+.kk .kk-field { display: flex; flex-direction: column; gap: 8px; min-height: 52px; }
+.kk math-field.kk-mf { display: block; width: 100%; box-sizing: border-box; font-size: 1.3em; padding: 8px 12px; }
+.kk .syms .tb { min-width: 36px; min-height: 36px; padding: 0 7px; font-size: 14px; }
 .kk .bad { color: var(--bad); }
 .kbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .kbar .btn kbd { font: inherit; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 6px; background: var(--card2); color: var(--muted); margin-left: 4px; }
