@@ -73,7 +73,7 @@ export function ModulePage({ id }: { id: string }) {
           <h1 className="h1">
             {m.code} <span className="g">{m.name}</span>
           </h1>
-          <div className="small muted">
+          <div className="small muted row" style={{ gap: 4 }}>
             {plural(pages.length, 'sivu', 'sivua')} · {plural(cc.total, 'kortti', 'korttia')} · muisti {pct(mem)}
             {ex ? ` · ${ex.toLowerCase()}` : exam ? ` · koe oli ${new Date(exam).toLocaleDateString('fi-FI')}` : ''}
             <button className="btn ghost" onClick={() => setEdit(!edit)}>Muokkaa</button>

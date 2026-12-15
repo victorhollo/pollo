@@ -137,7 +137,7 @@ export function Settings() {
             Avaimet eivät tule varmuuskopioon.
           </p>
           {GOOGLE_CLIENT_ID && <SyncBox />}
-          <div className="row">
+          <div className="btn-pair">
             <button className="btn main" onClick={backup}>
               Lataa varmuuskopio
             </button>
