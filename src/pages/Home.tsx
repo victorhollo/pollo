@@ -1,4 +1,5 @@
 // Päänäkymä B "Arkki": tänään-palsta + jakson moduulit numeroituna arkilla + muistiaikajana (koko lukio).
+import { BackupNudge } from '../components/BackupNudge';
 import { useEffect, useRef, useState } from 'react';
 import { ExamPlan } from '../components/ExamPlan';
 import { HomeLaksyt, LaksyDialog, type LaksyOpen } from '../components/Laksyt';
@@ -99,6 +100,7 @@ export function Home() {
 
   return (
     <>
+      <BackupNudge />
       {(over || nowMods.length === 0) && (
         <div className="card inset spread gap24">
           <span>{over ? `Jakso ${jn} on päättynyt.` : 'Tähän jaksoon ei ole vielä valittu moduuleja.'}</span>

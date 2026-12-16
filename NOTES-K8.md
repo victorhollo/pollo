@@ -24,7 +24,7 @@ Uusi osa: **Opinnot** (opintopisteet, suunnitelma, päättöarvosanat, YO-kokoon
 ## D. Jakaminen ja tallessa
 - [x] 13 Jaa linkkinä: sivu tai sivun kortit linkkiin (tiedot vain linkissä), vastaanottaja tallentaa omaan moduuliin
 - [x] 14 Kalenteriin (.ics): kokeet, YO-kokeet, läksyt
-- [ ] 15 Varmuuskopiomuistutus, kun synkka ei ole päällä
+- [x] 15 Varmuuskopiomuistutus, kun synkka ei ole päällä
 - [ ] 16 Versiohistoriassa näkyy, mitä muuttui
 
 ## E. Arki

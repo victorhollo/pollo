@@ -1560,3 +1560,9 @@ i.op-chip { min-height: 0; width: 14px; height: 14px; padding: 0; border-radius:
 .ics h3 { margin: 0; font-size: 16px; }
 .ics p { margin: 0; }
 .ics-opts { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+
+/* Varmuuskopiomuistutus */
+.bk { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin-bottom: 24px; }
+.bk-h { font-size: 16px; margin: 0 0 2px; }
+.bk p { margin: 0; }
+.bk-acts { gap: 8px; flex-wrap: wrap; }

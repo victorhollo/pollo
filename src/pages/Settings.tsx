@@ -1,4 +1,5 @@
 import { IcsBox } from '../components/IcsBox';
+import { downloadBackup } from '../lib/backup';
 import { useEffect, useState } from 'react';
 import { showKeys, toast } from '../App';
 import { href } from '../lib/router';
@@ -23,14 +24,7 @@ export function Settings() {
     setTest(null);
   };
 
-  const backup = async () => {
-    const blob = new Blob([await exportData()], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `pollo-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
+  const backup = () => void downloadBackup();
   const restore = async (f?: File) => {
     if (!f) return;
     try {
