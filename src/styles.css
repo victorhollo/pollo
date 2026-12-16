@@ -364,7 +364,7 @@ math-field::part(menu-toggle) { display: none; }
 .ed-gmenu { width: 220px; }
 .ed-menu.ed-gmenu button { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
 .ed-gmenu button.del b { color: var(--bad); }
-.ed-doc .ProseMirror-selectednode:not(.tiptap-mathematics-render):not(hr):not(.ed-fig) { outline: 2px solid color-mix(in srgb, var(--cyan) 55%, transparent); outline-offset: 4px; border-radius: 6px; }
+.ed-doc .ProseMirror-selectednode:not(.tiptap-mathematics-render):not(hr):not(.ed-fig):not(.node-drawing) { outline: 2px solid color-mix(in srgb, var(--cyan) 55%, transparent); outline-offset: 4px; border-radius: 6px; }
 .ProseMirror-dropcursor { pointer-events: none; }
 .ed-doc [data-type="columns"] { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin: 16px 0; }
 .ed-doc [data-type="columns"][data-layout="1-2"] { grid-template-columns: 1fr 2fr; }
@@ -1754,3 +1754,16 @@ i.op-chip { min-height: 0; width: 14px; height: 14px; padding: 0; border-radius:
 .tb.db-done { background: var(--text); color: #fff; padding: 0 18px; }
 @media (hover: hover) { .db-c:hover::before { transform: scale(1.12); } .tb.db-done:hover { background: #0A3F58; } }
 @media (max-width: 600px) { .db-l { display: none; } .db-c { width: 36px; } .db-s { width: 32px; } }
+.ed-draw { margin: 20px 0; }
+.ed-draw-area { position: relative; width: 100%; border-radius: var(--r2); background: var(--card) radial-gradient(circle, #C9CDD6 1px, transparent 1.3px) 0 0 / 24px 24px; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.ed-draw.on .ed-draw-area { box-shadow: inset 0 0 0 2px var(--text); }
+.ed-draw.sel:not(.on) .ed-draw-area { box-shadow: inset 0 0 0 2px #558C8C; }
+.ed-draw-open { position: absolute; inset: 0; width: 100%; border: 0; padding: 0; background: none; cursor: pointer; font: inherit; color: var(--muted); }
+.ed-draw-open:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: var(--r2); }
+.ed-draw-hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: var(--s); font-weight: 700; }
+.ed-draw-ui { margin-bottom: 8px; padding: 6px; border-radius: var(--r2); background: var(--card); box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgba(0, 50, 73, .08); }
+.ed-draw-foot { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.ed-draw.read { position: relative; }
+.ed-draw.read svg { display: block; width: 100%; height: auto; border-radius: var(--r2); box-shadow: inset 0 0 0 1px var(--line); }
+@media print { .ed-draw.read svg { box-shadow: none; border: 1px solid #ccc; } }
+.tb.danger { color: var(--bad); }

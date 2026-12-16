@@ -28,7 +28,8 @@ import { livePages } from '../lib/db';
 import { pageTitle, TYPE_LABEL } from '../lib/title';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Drop } from './Drop';
-import { DEFAULT_PEN, DrawBar, InkLayer, type Ink, type Pen } from './Ink';
+import { Drawing, insertDrawing } from './Drawing';
+import { DrawBar, loadPen, savePen, InkLayer, type Ink, type Pen } from './Ink';
 import { explainText, hasKey } from '../lib/ai';
 import { BlockGrip, Column, Columns, delBlock, dupBlock, inColumns, moveBlock, onGrip, PageEmbed, PageLink, TEMPLATES, twoColumns, unwrapColumns, type Grip } from './editorBlocks';
 
@@ -627,6 +628,7 @@ const ITEMS: Item[] = [
   { key: 'taulukko', label: 'Taulukko', hint: '3 × 3', run: (e, r) => e.chain().focus().deleteRange(r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
   { key: 'kaava', label: 'Kaava', hint: 'Myös $x^2$ kirjoittamalla', run: (e, r) => (e.chain().focus().deleteRange(r).run(), newMath(e, false)) },
   { key: 'kaavarivi', label: 'Kaavarivi', hint: 'Oma keskitetty rivi, myös $$…$$', run: (e, r) => (e.chain().focus().deleteRange(r).run(), newMath(e, true)) },
+  { key: 'piirros', label: 'Piirtoalue', hint: 'Piirrä kynällä tai sormella', run: (e, r) => (e.chain().focus().deleteRange(r).run(), insertDrawing(e)) },
   { key: 'kuva', label: 'Kuva', hint: 'Myös liittämällä tai raahaamalla', run: (e, r) => (e.chain().focus().deleteRange(r).run(), pickImage(e.view)) },
   { key: 'sarakkeet', label: 'Kaksi saraketta', hint: 'Asiat vierekkäin', run: (e, r) => {
     e.chain().focus().deleteRange(r).insertContent(twoColumns()).run();
@@ -733,6 +735,7 @@ const extensions = [
   TaskList,
   TaskItem.configure({ nested: true, a11y: { checkboxLabel: (n, on) => (on ? 'Tehty: ' : 'Tekemättä: ') + (n.textContent || 'tyhjä kohta') } }),
   Callout,
+  Drawing,
   Details.configure({ persist: true }),
   DetailsSummary,
   DetailsContent,
@@ -798,7 +801,7 @@ const bubbleShow = ({ editor, from, to }: { editor: TEditor; from: number; to: n
 /* ---------- työkalurivi ---------- */
 const STYLES: [string, string, string][] = [['p', 'Leipäteksti', 'Tavallinen teksti'], ['h2', 'Otsikko', 'Uusi osio'], ['h3', 'Väliotsikko', 'Pienempi otsikko'], ['q', 'Lainaus', 'Sitaatti tai lähteen teksti']];
 const LISTS: [string, string, string][] = [['ul', 'Luettelo', '- alussa tekee saman'], ['ol', 'Numeroitu lista', '1. alussa tekee saman'], ['task', 'Tehtävälista', 'Ruksattavat kohdat, [] alussa']];
-const MORE = ['taulukko', 'muista', 'maaritelma', 'esimerkki', 'huom', 'avattava', 'sarakkeet', 'kaavarivi', 'nettilinkki', 'linkki', 'upota', 'viiva'];
+const MORE = ['piirros', 'taulukko', 'muista', 'maaritelma', 'esimerkki', 'huom', 'avattava', 'sarakkeet', 'kaavarivi', 'nettilinkki', 'linkki', 'upota', 'viiva'];
 const MARKS: [string, string, string, string][] = [['strike', 'Yliviivaus', '<s>abc</s>', 'Ctrl+Shift+S'], ['superscript', 'Yläindeksi', 'x<sup>2</sup>', 'Ctrl+.'], ['subscript', 'Alaindeksi', 'x<sub>2</sub>', 'Ctrl+,'], ['code', 'Koodi', '&lt;/&gt;', 'Ctrl+E']];
 const keep = (e: React.MouseEvent) => e.preventDefault();
 /** Viimeksi käytetty korostusväri: maalausvalikon yksi napautus käyttää sitä. */
@@ -821,17 +824,9 @@ export default function Editor({ page }: { page: Page }) {
   const inkUndo = useRef<Ink[]>([]);
   const setPen = (p: Pen | null) => {
     setPenRaw(p);
-    if (p) localStorage.setItem('pollo.pen', JSON.stringify(p));
+    if (p) savePen(p);
   };
-  const startDraw = () => {
-    let p = DEFAULT_PEN;
-    try {
-      p = { ...DEFAULT_PEN, ...JSON.parse(localStorage.getItem('pollo.pen') ?? '{}') };
-    } catch {
-      /* oletus */
-    }
-    setPen(p);
-  };
+  const startDraw = () => setPen(loadPen());
   const setInk = (next: Ink, undoable = true) => {
     if (undoable) inkUndo.current = [...inkUndo.current.slice(-49), ink];
     setInkRaw(next);

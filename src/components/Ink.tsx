@@ -265,3 +265,43 @@ export function DrawBar({ pen, setPen, canUndo, undo, clear, done }: { pen: Pen;
     </div>
   );
 }
+
+/** Viimeksi käytetty kynä muistiin. */
+export function loadPen(): Pen {
+  try {
+    return { ...DEFAULT_PEN, ...JSON.parse(localStorage.getItem('pollo.pen') ?? '{}') };
+  } catch {
+    return DEFAULT_PEN;
+  }
+}
+export const savePen = (p: Pen) => localStorage.setItem('pollo.pen', JSON.stringify(p));
+
+/** Piirros tarkistettuna: vain numerot ja tunnetut värit kelpaavat (tieto voi tulla varmuuskopiosta). */
+export function parseInk(v: unknown): Ink {
+  let o: unknown = v;
+  if (typeof v === 'string') {
+    try {
+      o = JSON.parse(v);
+    } catch {
+      o = null;
+    }
+  }
+  const x = o as Partial<Ink> | null;
+  const strokes = Array.isArray(x?.strokes)
+    ? x.strokes.filter((s) => s && (s.t === 'kyna' || s.t === 'tussi') && typeof s.c === 'string' && typeof s.s === 'number' && Array.isArray(s.p) && s.p.every((n) => typeof n === 'number' && isFinite(n)))
+    : [];
+  const h = typeof x?.h === 'number' && x.h > 0.1 && x.h < 4 ? x.h : undefined;
+  return h ? { strokes, h } : { strokes };
+}
+
+/** Piirros valmiiksi SVG-tekstinä (luku- ja tulostusnäkymä). */
+export function inkSvgString(ink: Ink, w = 680): string {
+  const h = Math.round((ink.h ?? 0.5) * w);
+  const path = (s: Stroke) => `<path d="${strokePath(s, w)}" fill="${colorOf(s)}"/>`;
+  return (
+    `<svg class="ink-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Piirros">` +
+    `<g style="mix-blend-mode:multiply" opacity="0.55">${ink.strokes.filter((s) => s.t === 'tussi').map(path).join('')}</g>` +
+    ink.strokes.filter((s) => s.t === 'kyna').map(path).join('') +
+    '</svg>'
+  );
+}

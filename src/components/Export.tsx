@@ -137,7 +137,7 @@ function PrintDoc({ doc, imgs }: { doc: Doc; imgs: Record<string, string> }) {
           {imgs[page.id]
             ? <img className="print-map" src={imgs[page.id]} alt={'Ajatuskartta: ' + pageTitle(page)} />
             : page.type !== 'materiaali'
-            ? <NoteView body={page.body} />
+            ? <NoteView body={page.body} ink={page.ink} />
             : page.body.trim() && <p style={{ whiteSpace: 'pre-wrap' }}>{page.body.trim()}</p>}
           {cards.length > 0 && (
             <>

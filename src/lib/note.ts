@@ -184,7 +184,7 @@ const ALLOW: Record<string, string[]> = {
   H1: [], H2: [], H3: [], H4: [], P: [], BR: [], HR: [], UL: ['data-type'], OL: ['start'], LI: ['data-type', 'data-checked'], STRONG: [], B: [], EM: [], I: [], U: [], S: [], SUB: [], SUP: [],
   FIGURE: ['data-type', 'data-size'], FIGCAPTION: [],
   CODE: [], PRE: [], BLOCKQUOTE: [], MARK: ['data-color'], TABLE: [], THEAD: [], TBODY: [], TR: [], TH: ['colspan', 'rowspan'], TD: ['colspan', 'rowspan'],
-  DETAILS: ['open'], SUMMARY: [], DIV: ['data-type', 'data-latex', 'data-page', 'data-layout', 'data-kind'], A: ['data-page', 'href'], IMG: ['data-file', 'src', 'alt', 'width'], SPAN: ['data-latex', 'data-type', 'data-tc', 'data-u'],
+  DETAILS: ['open'], SUMMARY: [], DIV: ['data-type', 'data-latex', 'data-page', 'data-layout', 'data-kind', 'data-ink'], A: ['data-page', 'href'], IMG: ['data-file', 'src', 'alt', 'width'], SPAN: ['data-latex', 'data-type', 'data-tc', 'data-u'],
 };
 const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'TEMPLATE', 'svg', 'math', 'NOSCRIPT', 'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT']);
 
