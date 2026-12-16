@@ -132,15 +132,19 @@ export function Yhdista({ moduleId, subjectId }: { moduleId?: string; subjectId?
     const done = matched.has(id);
     const on = sel?.side === side && sel.id === id;
     const bad = wrong && wrong[side] === id;
+    const text = side === 'q' ? c.front : c.back;
+    // kaavan nimi ruudunlukijalle: kaavateksti ilman $-merkkejä
+    const label = text.includes('$') ? text.replace(/\$/g, '') + (done ? ' (löytyi)' : '') : undefined;
     return (
       <li key={id}>
         <button
           className={'yh-tile' + (done ? ' done' : '') + (on ? ' on' : '') + (bad ? ' bad' : '')}
           aria-pressed={on}
+          aria-label={label}
           disabled={done}
           onClick={() => pick(side, id)}
         >
-          <MathText text={side === 'q' ? c.front : c.back} />
+          <MathText text={text} />
           {done && <span className="sr"> (löytyi)</span>}
         </button>
       </li>
