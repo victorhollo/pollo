@@ -1,3 +1,4 @@
+import { IcsBox } from '../components/IcsBox';
 import { useEffect, useState } from 'react';
 import { showKeys, toast } from '../App';
 import { href } from '../lib/router';
@@ -189,6 +190,7 @@ export function Settings() {
               ))}
             </select>
           </div>
+          <IcsBox />
           {GOOGLE_CLIENT_ID && <SyncBox />}
           <div className="btn-pair">
             <button className="btn main" onClick={backup}>

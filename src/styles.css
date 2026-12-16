@@ -1554,3 +1554,9 @@ i.op-chip { min-height: 0; width: 14px; height: 14px; padding: 0; border-radius:
 .sh-row select { min-width: 0; max-width: 100%; flex: 1 1 220px; }
 .sh-text { white-space: pre-wrap; margin: 0; }
 .sh .tv-kortit { margin-top: 8px; }
+
+/* Kalenteriin (.ics) */
+.ics { background: var(--card2); border-radius: 16px; padding: 14px 16px 16px; margin: 4px 0; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.ics h3 { margin: 0; font-size: 16px; }
+.ics p { margin: 0; }
+.ics-opts { display: flex; flex-wrap: wrap; gap: 4px 16px; }
