@@ -28,6 +28,7 @@ import { Yhdista } from './pages/Yhdista';
 import { Jaettu } from './pages/Jaettu';
 import { Tiivistelma } from './pages/Tiivistelma';
 import { OpinnotPage } from './pages/Opinnot';
+import { NotesPage } from './pages/Notes';
 import { KeysDialog, type KeyGroup } from './components/Keys';
 import { applyUpdate, reloadSafely, startPwa } from './lib/pwa';
 
@@ -118,6 +119,7 @@ export function App() {
     else if (page === 'yhdista' && (query.get('moduuli') || query.get('aine'))) body = <Yhdista key={query.toString()} moduleId={query.get('moduuli') ?? undefined} subjectId={query.get('aine') ?? undefined} />;
     else if (page === 'kortit') body = <CardsPage key={query.toString()} query={query} />;
     else if (page === 'jaettu' && query.get('d')) body = <Jaettu key={query.get('d')!} code={query.get('d')!} />;
+    else if (page === 'muistiinpanot') body = <NotesPage />;
     else if (page === 'roskakori') body = <Trash />;
     else if (page === 'asetukset') body = <Settings />;
     else if (page === 'yo') body = <YoPage />;
@@ -147,6 +149,10 @@ export function App() {
             </button>
           )}
           <nav className="nav" aria-label="Päävalikko">
+            <a href={href('muistiinpanot')} className={page === 'muistiinpanot' ? 'on' : ''}>
+              <svg className="ico-s" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2.5h7l3 3v10H4z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /><path d="M6.5 8.5h5M6.5 11.5h5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
+              <span className="lbl">Muistiinpanot</span>
+            </a>
             <a href={href('kertaa')} className={page === 'kertaa' ? 'on' : ''}>
               Kertaus{due > 0 && <span className="badge">{due}</span>}
             </a>

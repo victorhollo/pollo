@@ -16,6 +16,7 @@ import { yoDays } from '../lib/yo';
 import { nextName } from '../lib/mbImport';
 import { newNext } from './Page';
 import { fmtTime, lessonNow } from '../lib/lukkari';
+import { NewNoteBar } from './Notes';
 
 const index = (d: Data, k?: string) => {
   if (!k || !d.settings.startYear) return -1;
@@ -200,6 +201,7 @@ export function Home() {
               <span className="hide-xs">{vuosi}. vuosi · </span><a href={href('jakso')}>muokkaa</a>
             </span>
           </div>
+          <NewNoteBar d={d} compact />
           <ol className="mlist">
             {nowMods.map((m, i) => {
               const ex = examDateOf(d, m);
