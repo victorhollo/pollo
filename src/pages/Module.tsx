@@ -1,3 +1,4 @@
+import { Kysymykset } from '../components/Kysymykset';
 import { startFocus } from '../lib/focus';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from '../App';
@@ -90,6 +91,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
   const [drag, setDrag] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [lk, setLk] = useState<LaksyOpen | null>(null);
+  const [ask, setAsk] = useState(0);
   if (!m) return <Missing />;
   const s = subjectOf(d, m);
   const pages = pagesOf(d, id);
@@ -156,6 +158,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
         <div className="acts">
           <button className="btn ghost" aria-expanded={edit} onClick={() => setEdit(!edit)}>{edit ? 'Valmis' : 'Muokkaa'}</button>
           <button className="btn ghost" onClick={() => setLk({ moduleId: id })}>＋ Läksy</button>
+          <button className="btn ghost" title="Kirjoita ylös, mitä haluat kysyä opettajalta" onClick={() => setAsk((n) => n + 1)}>＋ Kysymys</button>
           <button className="btn ghost" title="25 min keskittynyttä työtä ja 5 min tauko" onClick={() => (startFocus(id), toast('Keskity 25 minuuttia. Ajastin näkyy yläpalkissa.'))}>Keskity</button>
           {pages.length > 0 && <a className="btn ghost" href={href(`kysy?moduuli=${id}`)}>Kysy</a>}
           {allCards > 0 && <a className="btn ghost" href={href(`kortit?moduuli=${id}`)}>Kortit</a>}
@@ -210,6 +213,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
       {(m.koealue?.length || (daysTo(exam) ?? -1) >= 0) && <Koealue m={m} pages={pages} />}
       {(m.grade != null || (daysTo(exam) ?? 0) < 0) && <Arvosana m={m} subject={s} mods={d.modules.filter((x) => x.subjectId === m.subjectId)} exam={exam} />}
       <ModuleLaksyt moduleId={id} open={setLk} />
+      <Kysymykset key={id} moduleId={id} ask={ask} />
       {edit && (
         <div className="card stack" style={{ marginBottom: 20 }}>
           <div className="grid g2">

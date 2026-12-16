@@ -1643,3 +1643,25 @@ i.op-chip { min-height: 0; width: 14px; height: 14px; padding: 0; border-radius:
   .vk-days > li { grid-template-columns: 1fr; gap: 6px; }
   .vk-d { flex-direction: row; gap: 8px; align-items: baseline; }
 }
+
+/* Kysymykset opettajalle */
+.kq-row { display: flex; align-items: flex-start; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--card2); }
+.kq-row > input[type='checkbox'] { flex: none; width: 18px; height: 18px; margin: 11px 0 0; accent-color: var(--good); }
+.kq-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.kq-row textarea { width: 100%; min-height: 40px; padding: 9px 8px; border: 1px solid transparent; border-radius: 10px; background: transparent; font: inherit; line-height: 1.45; color: var(--text); resize: none; overflow: hidden; }
+@media (hover: hover) { .kq-row textarea:hover { background: var(--card2); } }
+.kq-row textarea:focus { background: var(--card); border-color: var(--text); }
+.kq-row.done textarea:not(.kq-ans) { font-weight: 600; }
+.kq-row textarea.kq-ans { min-height: 36px; margin-top: -2px; font-size: var(--s); color: var(--muted); }
+.kq-row textarea.kq-ans:focus { color: var(--text); }
+@media (hover: hover) { .kq-row:hover .ka-del { opacity: 1; } }
+.kq-done { margin-top: 14px; }
+.kq-done summary { cursor: pointer; font-weight: 600; color: var(--muted); padding: 6px 0; }
+.tn-q { margin-top: 10px; padding-top: 10px; border-top: 1px solid #FFFFFF26; }
+.tn-qh { margin: 0 0 4px; font-size: var(--s); font-weight: 700; color: #FFFFFFB3; }
+.tn-q ul { list-style: none; margin: 0; padding: 0; }
+.tn-q label { display: flex; align-items: flex-start; gap: 10px; padding: 5px 0; color: #fff; font-size: var(--s); line-height: 1.4; cursor: pointer; }
+.tn-q input[type='checkbox'] { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--accent); }
+.tn-qm { margin: 2px 0 0; font-size: var(--s); color: #FFFFFFB3; }
+.tn-qa { display: flex; gap: 8px; margin-top: 8px; }
+.tn-qa input { flex: 1; min-width: 0; min-height: 40px; padding: 0 14px; border: 0; border-radius: 99px; background: #fff; color: var(--text); font: inherit; font-size: var(--s); }

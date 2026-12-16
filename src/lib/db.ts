@@ -151,6 +151,16 @@ export interface Laksy {
   created: number;
 }
 
+/** Kysymys opettajalle; answered = milloin vastattu. */
+export interface Kysymys {
+  id: string;
+  moduleId: string;
+  text: string;
+  created: number;
+  answered?: number;
+  answer?: string;
+}
+
 /** Keskity-ajastimella opiskeltu aika. */
 export interface Opiskelu {
   id: string;
@@ -185,15 +195,16 @@ export interface Data {
   versions: Version[];
   laksyt: Laksy[];
   opiskelu: Opiskelu[];
+  kysymykset: Kysymys[];
   settings: Settings;
 }
 
-export const LISTS = ['subjects', 'modules', 'pages', 'cards', 'log', 'quizzes', 'folders', 'jaksot', 'versions', 'laksyt', 'opiskelu'] as const;
+export const LISTS = ['subjects', 'modules', 'pages', 'cards', 'log', 'quizzes', 'folders', 'jaksot', 'versions', 'laksyt', 'opiskelu', 'kysymykset'] as const;
 export type Key = (typeof LISTS)[number] | 'settings';
 export const KEYS: Key[] = [...LISTS, 'settings'];
 const VERSION = 2;
 
-const empty = (): Data => ({ subjects: [], modules: [], pages: [], cards: [], log: [], quizzes: [], folders: [], jaksot: [], versions: [], laksyt: [], opiskelu: [], settings: {} });
+const empty = (): Data => ({ subjects: [], modules: [], pages: [], cards: [], log: [], quizzes: [], folders: [], jaksot: [], versions: [], laksyt: [], opiskelu: [], kysymykset: [], settings: {} });
 let data: Data = empty();
 let ready = false;
 const subs = new Set<() => void>();
@@ -474,6 +485,34 @@ export function addOpiskelu(o: Omit<Opiskelu, 'id'>) {
   if (!x.moduleId) delete x.moduleId;
   data.opiskelu = [...data.opiskelu, x];
   save('opiskelu');
+}
+
+/* ---------- kysymykset opettajalle ---------- */
+
+export function addKysymys(moduleId: string, text: string): Kysymys {
+  const x: Kysymys = { id: uid(), moduleId, text, created: Date.now() };
+  data.kysymykset = [...data.kysymykset, x];
+  save('kysymykset');
+  return x;
+}
+/** Muutos; undefined-arvo poistaa kentän. */
+export function updateKysymys(id: string, patch: Partial<Omit<Kysymys, 'id' | 'created' | 'moduleId'>>) {
+  data.kysymykset = data.kysymykset.map((k) => {
+    if (k.id !== id) return k;
+    const n = { ...k, ...patch } as Record<string, unknown>;
+    for (const key of Object.keys(n)) if (n[key] === undefined) delete n[key];
+    return n as unknown as Kysymys;
+  });
+  save('kysymykset');
+}
+export function deleteKysymys(id: string) {
+  data.kysymykset = data.kysymykset.filter((k) => k.id !== id);
+  save('kysymykset');
+}
+export function restoreKysymys(k: Kysymys, at: number) {
+  if (data.kysymykset.some((x) => x.id === k.id)) return;
+  data.kysymykset = [...data.kysymykset.slice(0, at), k, ...data.kysymykset.slice(at)];
+  save('kysymykset');
 }
 
 /* ---------- läksyt ---------- */

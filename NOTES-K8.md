@@ -29,7 +29,7 @@ Uusi osa: **Opinnot** (opintopisteet, suunnitelma, päättöarvosanat, YO-kokoon
 
 ## E. Arki
 - [x] 17 Keskity-ajastin moduulille (25/5), opiskeluaika Tilastoihin
-- [ ] 18 Viikkokooste: mennyt viikko ja tuleva viikko
+- [x] 18 Viikkokooste: mennyt viikko ja tuleva viikko
 - [ ] 19 Kysymykset opettajalle: moduulissa ja "Nyt tunnilla"
 - [ ] 20 Viimeksi avatut haussa (Ctrl+K)
 

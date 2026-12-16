@@ -1,4 +1,5 @@
 // Päänäkymä B "Arkki": tänään-palsta + jakson moduulit numeroituna arkilla + muistiaikajana (koko lukio).
+import { TuntiKysymykset } from '../components/Kysymykset';
 import { BackupNudge } from '../components/BackupNudge';
 import { useEffect, useRef, useState } from 'react';
 import { ExamPlan } from '../components/ExamPlan';
@@ -282,6 +283,7 @@ export function Home() {
 function NowLesson({ laksy }: { laksy: (moduleId: string) => void }) {
   const d = useData()!;
   const [, tick] = useState(0);
+  const [asking, setAsking] = useState(false);
   useEffect(() => {
     const t = setInterval(() => tick((x) => x + 1), 30000);
     return () => clearInterval(t);
@@ -306,7 +308,11 @@ function NowLesson({ laksy }: { laksy: (moduleId: string) => void }) {
         <button className="tn-b ghost" aria-label={`Läksy: ${m.code}`} onClick={() => laksy(m.id)}>
           <span aria-hidden="true">＋</span> Läksy
         </button>
+        <button className="tn-b ghost" aria-label={`Kysymys opettajalle: ${m.code}`} aria-expanded={asking} onClick={() => setAsking(true)}>
+          <span aria-hidden="true">?</span> Kysymys
+        </button>
       </div>
+      <TuntiKysymykset key={m.id} moduleId={m.id} code={m.code} adding={asking} done={() => setAsking(false)} />
       {after && (
         <p className="tn-next">
           Seuraavaksi {fmtTime(after.t.start)} · <b>{after.m.code}</b> {after.m.name}
