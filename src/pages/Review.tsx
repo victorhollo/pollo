@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '../App';
 import { CardEdit } from '../components/CardEdit';
 import { CardImg } from '../components/CardImg';
+import { OccImg } from '../components/Occlusion';
 import { MathText } from '../components/MathText';
 import { explainCard, hasKey, sameTaskNewNumbers, type TaskVariant } from '../lib/ai';
 import { deleteCard, getData, liveCards, logReview, moduleOfPage, restoreCard, setPaused, subjectOf, undoReview, updatePage, useData, type Card } from '../lib/db';
@@ -76,7 +77,7 @@ export function Review({ query }: { query: URLSearchParams }) {
   const rev = !!cur?.rev && !!card?.rev;
   const srs = card && srsOf(card, rev);
   const times = useMemo(() => (srs && !cram ? preview(srs) : null), [srs, cram]);
-  const front = card ? (rev ? card.back : card.front) : '';
+  const front = card ? (rev ? card.back : card.occ ? `${card.occ.t ? card.occ.t + ': m' : 'M'}ikä on kysymysmerkin kohta?` : card.front) : '';
   const answer = card ? (rev ? card.front : card.back) : '';
   const mod = modId ? d.modules.find((m) => m.id === modId) : undefined;
   const sub = subId ? d.subjects.find((s) => s.id === subId) : undefined;
@@ -407,7 +408,7 @@ export function Review({ query }: { query: URLSearchParams }) {
         {card.kind === 'sana' && <span className="pill" style={{ marginBottom: 20 }}>{rev ? 'Käännä takaisin' : 'Sana'}</span>}
         {card.kind === 'kivi' && <span className="pill" style={{ marginBottom: 20 }}>Kompastuskivi</span>}
         {card.kind === 'aukko' && <span className="pill" style={{ marginBottom: 20 }}>Täydennä</span>}
-        {card.img && (!rev || shown) && <CardImg id={card.img} />}
+        {card.occ ? <OccImg card={card} reveal={shown} /> : card.img && (!rev || shown) && <CardImg id={card.img} />}
         <div className="q-row">
           <MathText className="q" text={front} />
           {sayBtn(sayQ)}

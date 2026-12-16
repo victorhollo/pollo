@@ -22,6 +22,7 @@ import { Harjoitus } from '../components/Harjoitus';
 import { newHarjoitus, readH } from '../lib/harjoitus';
 import { QuizRun } from '../components/QuizRun';
 import { CardImg, pasteImage, pickImage } from '../components/CardImg';
+import { OccEditor, OccImg } from '../components/Occlusion';
 import { CardEdit } from '../components/CardEdit';
 import { CardExport } from '../components/CardExport';
 import { FoundCards } from '../components/FoundCards';
@@ -407,6 +408,8 @@ function Cards({ m }: { m: Page }) {
   const [sana, setSana] = useState(lang);
   const [bulk, setBulk] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  /** peittokorttien editori: '' = uusi, muuten ryhmän tunniste */
+  const [occ, setOcc] = useState<string | null>(null);
   const [exBusy, setExBusy] = useState(false);
   const [found, setFound] = useState(false);
   const canFind = m.type === 'muistiinpano' || m.type === 'materiaali';
@@ -497,6 +500,9 @@ function Cards({ m }: { m: Page }) {
           <button className="btn ghost" onClick={() => setBulk(bulk === null ? '' : null)}>
             Tuo listana
           </button>
+          <button className="btn ghost" aria-expanded={occ !== null} onClick={() => setOcc(occ === null ? '' : null)}>
+            Kuvan peittokortit
+          </button>
           <CardExport cards={cards} name={pageTitle(m)} tags={[subjectOf(d, mod)?.code ?? '', mod?.code ?? ''].filter(Boolean)} />
         </div>
       </div>
@@ -527,6 +533,7 @@ function Cards({ m }: { m: Page }) {
           </div>
         </div>
       )}
+      {occ !== null && <OccEditor key={occ} pageId={m.id} g={occ || undefined} onClose={() => setOcc(null)} />}
       <div className="cards-tbl">
         <div className="ct add">
           <div className="stack" style={{ gap: 6 }}>
@@ -562,16 +569,23 @@ function Cards({ m }: { m: Page }) {
                 {c.paused ? <span className="pill tiny">Tauolla</span> : <i className={`dot ${cardStatus(c) === 'new' ? '' : cardStatus(c)}`} />}
                 {c.kind === 'sana' && <span className="pill tiny">Sana</span>}
                 {c.kind === 'aukko' && <span className="pill tiny">Täydennä</span>}
+                {c.occ && <span className="pill tiny">Kuva</span>}
                 <MathText text={c.front} />
-                {c.img && <CardImg id={c.img} className="card-img thumb" />}
+                {c.occ ? <OccImg card={c} thumb /> : c.img && <CardImg id={c.img} className="card-img thumb" />}
               </div>
               <div className="b">
                 <MathText text={c.back} />
                 {c.example && <div className="small muted" style={{ fontStyle: 'italic', marginTop: 4 }}>{c.example}</div>}
               </div>
-              <button className="btn ghost" onClick={() => setEditing(c.id)}>
-                Muokkaa
-              </button>
+              {c.occ ? (
+                <button className="btn ghost" onClick={() => setOcc(c.occ!.g)} aria-label={`Muokkaa peittoja: ${c.front}`}>
+                  Muokkaa peittoja
+                </button>
+              ) : (
+                <button className="btn ghost" onClick={() => setEditing(c.id)}>
+                  Muokkaa
+                </button>
+              )}
             </div>
           ),
         )}

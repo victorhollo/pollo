@@ -39,7 +39,9 @@ export function CardEdit({ card, onDone, onPause, onDelete }: { card: Card; onDo
     <div className="ct edit" onKeyDown={keys} onClick={(e) => e.stopPropagation()}>
       <div className="stack" style={{ gap: 6 }}>
         <textarea aria-label="Kysymys" autoFocus value={ef} onChange={(e) => setEf(e.target.value)} onPaste={pasteImage(setImg)} />
-        {img ? (
+        {card.occ ? (
+          <span className="small muted">Peittokortti. Laatikoita voi muokata sivun Kortit-välilehdellä.</span>
+        ) : img ? (
           <span className="row" style={{ gap: 8 }}>
             <CardImg id={img} className="card-img thumb" />
             <button className="btn ghost" onClick={() => setImg(null)}>Poista kuva</button>

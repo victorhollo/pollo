@@ -1469,3 +1469,39 @@ i.op-chip { min-height: 0; width: 14px; height: 14px; padding: 0; border-radius:
   .yh-col { gap: 8px; }
   .yh-tile { min-height: 56px; padding: 10px 12px; font-size: var(--s); }
 }
+
+/* ---------- Kuvan peittokortit ---------- */
+.occ-img { position: relative; display: inline-block; max-width: 100%; line-height: 0; vertical-align: top; }
+.occ-pic { display: block; max-width: 100%; max-height: 420px; border-radius: 10px; user-select: none; -webkit-user-select: none; }
+.occ-pic.wait { width: 320px; height: 200px; background: var(--card2); }
+.fc .occ-img { margin: 0 auto 16px; }
+.occ-img.thumb { margin-top: 4px; }
+.occ-img.thumb .occ-pic { max-height: 72px; max-width: 120px; border-radius: 6px; }
+.occ-img.thumb .occ-pic.wait { width: 120px; height: 72px; }
+.occ-box { position: absolute; box-sizing: border-box; background: var(--text); border-radius: 4px; }
+.occ-box.tgt { background: var(--accent); color: var(--text); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; line-height: 1; }
+.occ-box.tgt.open { background: transparent; box-shadow: 0 0 0 3px var(--accent), 0 0 0 5px #fff; }
+.occ-img.thumb .occ-box { border-radius: 2px; }
+.occ-img.thumb .occ-box.tgt.open { box-shadow: 0 0 0 2px var(--accent); }
+/* editori */
+.occ-wrap { background: var(--card2); border-radius: var(--r2); padding: 12px; text-align: center; }
+.occ-img.edit { touch-action: none; cursor: crosshair; }
+.occ-box.ed { padding: 0; margin: 0; border: 2px solid var(--text); background: rgba(85, 140, 140, .55); cursor: move; font: inherit; color: #fff; }
+.occ-box.ed.empty { border-style: dashed; }
+.occ-box.ed.sel { border-color: var(--accent); background: rgba(0, 50, 73, .6); }
+.occ-box.ed .occ-n { position: absolute; left: -2px; top: -2px; transform: translate(-40%, -40%); min-width: 20px; height: 20px; border-radius: 10px; background: var(--text); color: #fff; font-size: 12px; font-weight: 700; line-height: 20px; padding: 0 4px; box-sizing: border-box; }
+.occ-box.ed.sel .occ-n { background: var(--accent); color: var(--text); }
+.occ-h { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; border-radius: 4px; background: #fff; border: 2px solid var(--text); cursor: nwse-resize; box-sizing: border-box; }
+.occ-box.ed.sel .occ-h { border-color: var(--accent); }
+@media (pointer: coarse) { .occ-h { width: 22px; height: 22px; right: -11px; bottom: -11px; } }
+.occ-drop { border: 2px dashed var(--line); border-radius: var(--r2); padding: 28px 16px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.occ-drop p { margin: 0; }
+.occ-title { max-width: 360px; }
+.occ-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.occ-list li { display: flex; align-items: center; gap: 8px; }
+.occ-list li > .occ-n { flex: none; min-width: 24px; height: 24px; border-radius: 12px; background: var(--text); color: #fff; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.occ-list li.sel > .occ-n { background: var(--accent); color: var(--text); }
+.occ-list input { flex: 1; min-width: 0; }
+.occ-x { flex: none; width: 36px; padding: 0; font-size: 18px; }
+.occ-del { color: var(--bad); }
+@media (max-width: 600px) { .occ-wrap { padding: 0; background: none; } }

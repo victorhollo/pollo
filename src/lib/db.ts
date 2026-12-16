@@ -3,6 +3,8 @@
 import { get, set } from 'idb-keyval';
 import { useSyncExternalStore } from 'react';
 import { LOPS } from './lops';
+import type { Box, OccItem } from './occlusion';
+import { occFront } from './occlusion';
 import { newSrs, type Srs } from './srs';
 import { dropUnused, filesIn, putFiles, readFiles } from './files';
 
@@ -97,6 +99,8 @@ export interface Card {
   example?: string;
   /** Tauolla (milloin laitettu): ei tule kertaukseen eikä laske muistia. */
   paused?: number;
+  /** Kuvan peittokortti: ryhmä g, kuvan nimi t, kaikki laatikot ja tämän kortin laatikko i. Kuva on img. */
+  occ?: { g: string; t: string; boxes: Box[]; i: number };
 }
 
 export interface LogEntry {
@@ -733,6 +737,29 @@ export function addCardsUndo(list: Parameters<typeof addCards>[0]) {
   const n = addCards(list);
   const ids = n ? data.cards.slice(-n).map((c) => c.id) : [];
   return { n, undo: () => deleteCards(ids) };
+}
+/** Kuvan peittokorttien ryhmä talteen: laatikko = kortti. Säilyneiden laatikoiden kortit pitävät kertausaikataulunsa,
+ * poistettujen laatikoiden kortit poistuvat. Tyhjä lista poistaa koko ryhmän. Palauttaa Kumoa-toiminnon. */
+export function putOcclusion(pageId: string, img: string, title: string, items: OccItem[], g: string = uid()) {
+  const before = data.cards.filter((c) => c.occ?.g === g);
+  const boxes = items.map((x) => x.box);
+  const t = title.trim();
+  const now = Date.now();
+  const made: Card[] = items.map((x, i) => {
+    const old = before.find((c) => c.id === x.id);
+    const occ = { g, t, boxes, i };
+    const fields = { front: occFront(t, i), back: x.label.trim(), img, occ };
+    return old ? { ...old, ...fields } : { id: uid(), pageId, created: now + i, srs: newSrs(), ...fields };
+  });
+  const place = (list: Card[]) => {
+    const at = data.cards.findIndex((c) => c.occ?.g === g);
+    const rest = data.cards.filter((c) => c.occ?.g !== g);
+    data.cards = at < 0 ? [...rest, ...list] : [...rest.slice(0, at), ...list, ...rest.slice(at)];
+    save('cards');
+  };
+  place(made);
+  const kept = new Set(made.map((c) => c.id));
+  return { g, n: made.length, added: made.filter((c) => !before.some((b) => b.id === c.id)).length, removed: before.filter((c) => !kept.has(c.id)).length, undo: () => place(before) };
 }
 /** Kumoa poisto: kortti takaisin sellaisenaan (kertausaikataulu säilyy). */
 export function restoreCard(c: Card) {

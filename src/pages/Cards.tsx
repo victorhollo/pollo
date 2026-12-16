@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { CardEdit } from '../components/CardEdit';
 import { CardExport } from '../components/CardExport';
 import { CardImg } from '../components/CardImg';
+import { OccImg } from '../components/Occlusion';
 import { MathText } from '../components/MathText';
 import { useData, type Card, type Data } from '../lib/db';
 import { go, href } from '../lib/router';
@@ -190,7 +191,7 @@ export function CardsPage({ query }: { query: URLSearchParams }) {
                       {c.kind === 'sana' && <span className="pill tiny">Sana</span>}
                       {c.kind === 'aukko' && <span className="pill tiny">Täydennä</span>}
                       <MathText text={c.front} />
-                      {c.img && <CardImg id={c.img} className="card-img thumb" />}
+                      {c.occ ? <OccImg card={c} thumb /> : c.img && <CardImg id={c.img} className="card-img thumb" />}
                     </div>
                     <div className="b">
                       <MathText text={c.back} />

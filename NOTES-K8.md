@@ -10,7 +10,7 @@ Uusi osa: **Opinnot** (opintopisteet, suunnitelma, päättöarvosanat, YO-kokoon
 - [x] 4 YO-kokoonpanon tarkistus: vähintään 5 koetta, äidinkieli, muut vähintään kolmesta ryhmästä, yksi vaativampi (pitkä matikka tai A-kieli)
 
 ## B. Kortit
-- [ ] 5 Kuvan peittokortit: kuva, laatikot nimien päälle, laatikko = kortti
+- [x] 5 Kuvan peittokortit: kuva, laatikot nimien päälle, laatikko = kortti
 - [x] 6 Yhdistä-peli: parit kysymys–vastaus ajastettuna, ei vaikuta kertaukseen
 - [x] 7 Pyyhkäisy puhelimella kertauksessa (oikealle Osasin, vasemmalle Uudelleen)
 - [x] 8 Uusien korttien määrä päivässä asetuksiin + "Ota 10 uutta lisää" kertauksen lopussa
