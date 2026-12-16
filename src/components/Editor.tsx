@@ -28,6 +28,7 @@ import { livePages } from '../lib/db';
 import { pageTitle, TYPE_LABEL } from '../lib/title';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Drop } from './Drop';
+import { DEFAULT_PEN, DrawBar, InkLayer, type Ink, type Pen } from './Ink';
 import { explainText, hasKey } from '../lib/ai';
 import { BlockGrip, Column, Columns, delBlock, dupBlock, inColumns, moveBlock, onGrip, PageEmbed, PageLink, TEMPLATES, twoColumns, unwrapColumns, type Grip } from './editorBlocks';
 
@@ -814,6 +815,46 @@ type LinkDraft = { url: string; x: number; y: number; top: number; old: boolean;
 /* ---------- editori ---------- */
 
 export default function Editor({ page }: { page: Page }) {
+  // käsin piirtäminen tekstin päälle
+  const [pen, setPenRaw] = useState<Pen | null>(null);
+  const [ink, setInkRaw] = useState<Ink>(() => page.ink ?? { strokes: [] });
+  const inkUndo = useRef<Ink[]>([]);
+  const setPen = (p: Pen | null) => {
+    setPenRaw(p);
+    if (p) localStorage.setItem('pollo.pen', JSON.stringify(p));
+  };
+  const startDraw = () => {
+    let p = DEFAULT_PEN;
+    try {
+      p = { ...DEFAULT_PEN, ...JSON.parse(localStorage.getItem('pollo.pen') ?? '{}') };
+    } catch {
+      /* oletus */
+    }
+    setPen(p);
+  };
+  const setInk = (next: Ink, undoable = true) => {
+    if (undoable) inkUndo.current = [...inkUndo.current.slice(-49), ink];
+    setInkRaw(next);
+    updatePage(page.id, { ink: next.strokes.length ? next : undefined });
+  };
+  const undoInk = () => {
+    const prev = inkUndo.current.pop();
+    if (prev) setInk(prev, false);
+  };
+  const clearInk = () => {
+    const was = ink;
+    setInk({ strokes: [] });
+    toast('Piirrokset poistettiin.', { label: 'Kumoa', run: () => setInk(was, false) });
+  };
+  useEffect(() => {
+    if (!pen) return;
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPenRaw(null);
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) (e.preventDefault(), e.stopPropagation(), undoInk());
+    };
+    addEventListener('keydown', k, true);
+    return () => removeEventListener('keydown', k, true);
+  });
   const saved = useRef(page.body);
   const timer = useRef<number | undefined>(undefined);
   const [state, setState] = useState<'' | 'saving' | 'saved'>('');
@@ -1100,6 +1141,9 @@ export default function Editor({ page }: { page: Page }) {
     <div className={'ed' + (editor.isEmpty && !page.deleted ? ' ed-blank' : '')} onKeyDown={(e) => (e.ctrlKey || e.metaKey) && e.key === 's' && (e.preventDefault(), flush())}>
       {!page.deleted && (
         <div className="ed-bar" role="toolbar" aria-label="Muotoilu">
+          {pen ? (
+            <DrawBar pen={pen} setPen={setPen} canUndo={inkUndo.current.length > 0} undo={undoInk} clear={ink.strokes.length ? clearInk : undefined} done={() => setPenRaw(null)} />
+          ) : (
           <div className="ed-row">
             <Drop label={<span className="drop-l">{style}</span>} title="Tekstin tyyli" className="style" menuClass="ed-styles">
               {(close) => (
@@ -1207,6 +1251,11 @@ export default function Editor({ page }: { page: Page }) {
                 </>
               )}
             </Drop>
+            <i className="sep" />
+            <button className="tb draw-b" onMouseDown={keep} onClick={startDraw} title="Piirrä kynällä tai tussilla tekstin päälle" aria-label="Piirrä">
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16l1-4 8.5-8.5a2.1 2.1 0 0 1 3 3L8 15l-4 1z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /><path d="M2.5 18.5c2-1.2 3.6-1.2 5 0s3 1.2 5 0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+              <span className="drop-l">Piirrä</span>
+            </button>
             <i className="sep ur" />
             <button className="tb ic ur" onMouseDown={keep} onClick={() => c().undo().run()} disabled={!editor.can().undo()} aria-label="Kumoa" title="Kumoa (Ctrl+Z)">
               <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5 3.5 9l4 4M4 9h7.5a4.5 4.5 0 0 1 0 9H9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -1219,7 +1268,8 @@ export default function Editor({ page }: { page: Page }) {
               <span className="st-t">{state === 'saving' ? 'Tallennetaan…' : 'Tallennettu'}</span>
             </span>
           </div>
-          {img ? (
+          )}
+          {pen ? null : img ? (
             <div className="ed-sub">
               <span className="small muted">Kuvan koko:</span>
               {IMG_SIZES.map(([k, label]) => (
@@ -1334,7 +1384,10 @@ export default function Editor({ page }: { page: Page }) {
           </ol>
         </details>
       )}
-      <EditorContent editor={editor} />
+      <div className="ed-inkwrap">
+        <EditorContent editor={editor} />
+        {(pen || ink.strokes.length > 0) && <InkLayer ink={ink} pen={pen} onChange={setInk} />}
+      </div>
       {!editor.isEmpty && count.words > 0 && (
         <p className="ed-count small muted" aria-live="off">
           {selCount && selCount.words > 0 ? (

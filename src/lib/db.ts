@@ -76,6 +76,8 @@ export interface Page {
   deleted?: number; // roskakorissa
   pinned?: number; // kiinnitetty moduulin alkuun (milloin)
   quiz?: QuizQ[];
+  /** käsin piirretyt viivat muistiinpanon päällä */
+  ink?: import('../components/Ink').Ink;
 }
 
 export interface Card {
