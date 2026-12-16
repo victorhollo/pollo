@@ -11,7 +11,7 @@ Uusi osa: **Opinnot** (opintopisteet, suunnitelma, päättöarvosanat, YO-kokoon
 
 ## B. Kortit
 - [ ] 5 Kuvan peittokortit: kuva, laatikot nimien päälle, laatikko = kortti
-- [ ] 6 Yhdistä-peli: parit kysymys–vastaus ajastettuna, ei vaikuta kertaukseen
+- [x] 6 Yhdistä-peli: parit kysymys–vastaus ajastettuna, ei vaikuta kertaukseen
 - [x] 7 Pyyhkäisy puhelimella kertauksessa (oikealle Osasin, vasemmalle Uudelleen)
 - [x] 8 Uusien korttien määrä päivässä asetuksiin + "Ota 10 uutta lisää" kertauksen lopussa
 

@@ -182,6 +182,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
           <div className="row">
             <Ring v={mem} hue={s?.hue} />
             <a className="btn" href={href(`kertaa?moduuli=${id}`)}>Kertaa moduuli</a>
+            {cc.total >= 3 && <a className="btn ghost" href={href(`yhdista?moduuli=${id}`)}>Yhdistä</a>}
           </div>
         )}
       </div>
