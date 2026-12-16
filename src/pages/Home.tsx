@@ -5,6 +5,7 @@ import { HomeLaksyt, LaksyDialog, type LaksyOpen } from '../components/Laksyt';
 import { Ring, ICON, memClass, pct } from '../components/ui';
 import { cardsOfModule, examDateOf, folderOf, inJakso, jaksoEnd, jaksoKey, kestoLabel, nextJakso, pagesOf, parseJakso, subjectOf, useData, type Data, type Module } from '../lib/db';
 import { go, href } from '../lib/router';
+import { yhteensa } from '../lib/opinnot';
 import { daysTo, memory, plural, streak, todayQueue } from '../lib/stats';
 import { create, kindsFor, NEW_KINDS } from './Module';
 import { Drop } from '../components/Drop';
@@ -167,6 +168,12 @@ export function Home() {
                 <span>Merkitse YO-kokeet →</span>
               </a>
             )
+          )}
+          {d.modules.length > 0 && (
+            <a className="yo-line ti-line" href={href('opinnot')}>
+              <b>Opinnot</b>
+              <span>{yhteensa(d, d.settings.current).done} / 150 op →</span>
+            </a>
           )}
           {(d.log.length > 0 || d.quizzes.length > 0 || d.modules.some((m) => m.grade != null)) && (
             <a className="yo-line ti-line" href={href('tilastot')}>

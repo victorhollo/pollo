@@ -381,7 +381,7 @@ function Arvosanat({ d }: { d: Data }) {
     <section className="card ti-sec" aria-labelledby="ti-gr">
       <div className="ti-head">
         <h2 id="ti-gr">Arvosanat</h2>
-        {rows.length > 0 && <span className="small muted">aineiden keskiarvot</span>}
+        {rows.length > 0 && <a className="small" href={href('opinnot')}>Päättöarvosanojen arvio →</a>}
       </div>
       {rows.length ? (
         <ul className="ti-bars gr">

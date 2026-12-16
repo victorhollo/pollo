@@ -16,7 +16,7 @@ const schoolYear = () => {
   const t = new Date();
   return t.getMonth() >= 7 ? t.getFullYear() : t.getFullYear() - 1;
 };
-const guessJakso = () => {
+export const guessJakso = () => {
   const m = new Date().getMonth(); // syys–loka, marras–joulu, tammi–helmi, maalis–huhti, touko
   return jaksoKey(schoolYear(), m >= 7 && m <= 9 ? 1 : m >= 10 ? 2 : m <= 1 ? 3 : m <= 3 ? 4 : 5);
 };
