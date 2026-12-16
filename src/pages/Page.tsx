@@ -28,7 +28,8 @@ import { CardExport } from '../components/CardExport';
 import { FoundCards } from '../components/FoundCards';
 import { Drop } from '../components/Drop';
 import { autoTitle, pageTitle } from '../lib/title';
-import { noteMd } from '../lib/note';
+import { noteHtml, noteMd } from '../lib/note';
+import { writeKartta } from '../lib/kartta';
 import { langOf } from '../lib/speak';
 import { ReadAloud } from '../components/ReadAloud';
 import { clozeCards, exampleSentences, hasGap, isLangCode } from '../lib/cards';
@@ -360,10 +361,29 @@ function MapButton({ m }: { m: Page }) {
       </a>
     );
   const empty = !(m.type === 'materiaali' ? m.body : noteMd(m.body)).trim();
+  const fromHeads = async () => {
+    flushEditors();
+    const page = getData().pages.find((x) => x.id === m.id) ?? m;
+    const [{ outlineFromHtml, outlineOk }, { fromOutline }] = await Promise.all([import('../lib/outline'), import('../components/mindmap')]);
+    const o = outlineFromHtml(pageTitle(page), noteHtml(page.body));
+    if (!outlineOk(o)) return toast('Kartta tehdään otsikoista ja luetteloista. Lisää muistiinpanoon ainakin kaksi otsikkoa tai luettelon kohtaa.');
+    const body = writeKartta({ kartta: 1, elements: fromOutline(o) as never, files: {} });
+    const p = addPage({ moduleId: page.moduleId, type: 'ajatuskartta', title: pageTitle(page), body, sourceId: page.id });
+    go(`sivu/${p.id}`);
+    toast('Ajatuskartta tehty otsikoista. Voit muokata sitä vapaasti.');
+  };
+  const ai = hasKey();
   return (
-    <button className="btn" disabled={!hasKey() || running(job) || empty} title={empty ? 'Sivulla ei ole vielä tekstiä.' : hasKey() ? 'Tekoäly tekee sivusta ajatuskartan.' : 'Tähän tarvitaan tekoälyavain.'} onClick={() => void startJob(m.id, 'map')}>
-      Tee ajatuskartta
-    </button>
+    <>
+      <button className="btn" disabled={empty} title={empty ? 'Sivulla ei ole vielä tekstiä.' : 'Kartta otsikoista ja luetteloista, ilman tekoälyä.'} onClick={() => void fromHeads()}>
+        {ai ? 'Kartta otsikoista' : 'Tee ajatuskartta'}
+      </button>
+      {ai && (
+        <button className="btn" disabled={running(job) || empty} title={empty ? 'Sivulla ei ole vielä tekstiä.' : 'Tekoäly tekee sivusta ajatuskartan.'} onClick={() => void startJob(m.id, 'map')}>
+          Kartta tekoälyllä
+        </button>
+      )}
+    </>
   );
 }
 

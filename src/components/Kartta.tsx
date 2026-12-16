@@ -112,6 +112,15 @@ export default function Kartta({ page }: { page: Page }) {
   );
 
   // toiselta laitteelta tai historiasta palautettu kartta
+  // Excalidrawin valikkonapilla ei ole nimeä ruudunlukijalle
+  useEffect(() => {
+    const el = document.querySelector('.kcanvas');
+    const lab = () => el?.querySelectorAll('.main-menu-trigger:not([aria-label])').forEach((b) => b.setAttribute('aria-label', 'Valikko'));
+    const mo = new MutationObserver(lab);
+    if (el) mo.observe(el, { childList: true, subtree: true });
+    lab();
+    return () => mo.disconnect();
+  }, [init]);
   useEffect(() => {
     const a = api.current;
     if (!a || dirty.current || page.body === saved.current) return;

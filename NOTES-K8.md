@@ -19,7 +19,7 @@ Uusi osa: **Opinnot** (opintopisteet, suunnitelma, päättöarvosanat, YO-kokoon
 - [x] 9 Selitä tekoälyllä maalattu kohta: selitys, Lisää muistiinpanoon, Tee kortti
 - [x] 10 Tiivistelmä moduulista: Muista!-laatikot, korostukset ja korttirivit yhdelle sivulle
 - [x] 11 Lue ääneen muistiinpano (kohta korostuu, nopeus, tauko)
-- [ ] 12 Ajatuskartta otsikoista ilman tekoälyä
+- [x] 12 Ajatuskartta otsikoista ilman tekoälyä
 
 ## D. Jakaminen ja tallessa
 - [ ] 13 Jaa linkkinä: sivu tai sivun kortit linkkiin (tiedot vain linkissä), vastaanottaja tallentaa omaan moduuliin
