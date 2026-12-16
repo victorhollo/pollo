@@ -1795,3 +1795,26 @@ i.op-chip { min-height: 0; width: 14px; height: 14px; padding: 0; border-radius:
   .cadd-hint { display: none; }
   .cadd-go .btn { flex: 1; }
 }
+
+/* ---------- K9: koulutaso ja yleinen etusivu ---------- */
+.taso-list { display: flex; flex-direction: column; background: var(--card); border-radius: var(--r); padding: 8px 24px; }
+.taso { display: grid; grid-template-columns: 40px minmax(140px, auto) 1fr 24px; align-items: center; gap: 16px; min-height: 72px; padding: 0; border: 0; border-top: 1px solid var(--line); background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.taso:first-child { border-top: 0; }
+.taso .no { font-size: var(--s); color: var(--muted); font-variant-numeric: tabular-nums; }
+.taso b { font-size: 20px; }
+.taso i { font-style: normal; font-size: 20px; transition: transform .18s; }
+@media (hover: hover) { .taso:hover i { transform: translateX(4px); } .taso:hover b { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; } }
+.ak-sub { margin-top: 24px; }
+.ak-sub > .eyebrow { margin: 0 0 4px; }
+.ak-lead { margin: 8px 0 0; }
+.ak { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; margin-top: 24px; padding: 20px; background: var(--card2); border-radius: var(--r2); }
+.ak .field { margin: 0; }
+.ak-go { display: flex; gap: 4px; }
+.ak-open { margin-top: 16px; align-self: flex-start; }
+@media (max-width: 700px) {
+  .taso-list { padding: 4px 16px; }
+  .taso { grid-template-columns: 28px 1fr 20px; row-gap: 2px; padding: 14px 0; }
+  .taso .muted { grid-column: 2; grid-row: 2; font-size: var(--s); }
+  .taso i { grid-column: 3; grid-row: 1 / 3; }
+  .ak { grid-template-columns: 1fr; }
+}

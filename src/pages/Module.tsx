@@ -1,3 +1,4 @@
+import { isLukio } from '../lib/taso';
 import { Kysymykset } from '../components/Kysymykset';
 import { startFocus } from '../lib/focus';
 import { useEffect, useRef, useState } from 'react';
@@ -100,6 +101,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
   const pageIds = new Set(pages.map((p) => p.id));
   const allCards = d.cards.filter((c) => pageIds.has(c.pageId)).length; // myös tauolla olevat
   const exam = examDateOf(d, m);
+  const lukio = isLukio(d);
   const ex = examLabel(exam);
   const mem = memory(cards);
 
@@ -225,6 +227,8 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
               <span>Nimi</span>
               <input type="text" defaultValue={m.name} onBlur={(e) => updateModule(id, { name: e.target.value.trim() })} />
             </label>
+            {lukio && (
+              <>
             <label className="field">
               <span>Jakso</span>
               <select value={m.jakso ?? ''} onChange={(e) => updateModule(id, { jakso: e.target.value || undefined })}>
@@ -250,10 +254,12 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
                 ))}
               </select>
             </label>
+              </>
+            )}
             <div className="field">
-              <span>{ownExam(m) ? 'Koepäivä' : 'Oma koepäivä (jos eri kuin palkin)'}</span>
+              <span>{!lukio || ownExam(m) ? 'Koepäivä' : 'Oma koepäivä (jos eri kuin palkin)'}</span>
               <DatePick
-                label="Moduulin koepäivä"
+                label={lukio ? 'Moduulin koepäivä' : 'Kurssin koepäivä'}
                 value={m.examDate}
                 near={exam ?? examNear(d, m)}
                 placeholder={!m.examDate && exam ? `Palkin mukaan ${longDay(exam)}` : 'Valitse päivä'}

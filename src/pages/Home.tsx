@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ExamPlan } from '../components/ExamPlan';
 import { HomeLaksyt, LaksyDialog, type LaksyOpen } from '../components/Laksyt';
 import { Ring, ICON, memClass, pct } from '../components/ui';
-import { cardsOfModule, examDateOf, folderOf, inJakso, jaksoEnd, jaksoKey, kestoLabel, nextJakso, pagesOf, parseJakso, subjectOf, useData, type Data, type Module } from '../lib/db';
+import { updateSettings, cardsOfModule, examDateOf, folderOf, inJakso, jaksoEnd, jaksoKey, kestoLabel, nextJakso, pagesOf, parseJakso, subjectOf, useData, type Data, type Module } from '../lib/db';
 import { go, href } from '../lib/router';
 import { yhteensa } from '../lib/opinnot';
 import { daysTo, memory, plural, streak, todayQueue } from '../lib/stats';
@@ -17,6 +17,8 @@ import { nextName } from '../lib/mbImport';
 import { newNext } from './Page';
 import { fmtTime, lessonNow } from '../lib/lukkari';
 import { NewNoteBar } from './Notes';
+import { tasoOf } from '../lib/taso';
+import { GeneralHome, TasoPick } from './Yleinen';
 
 const index = (d: Data, k?: string) => {
   if (!k || !d.settings.startYear) return -1;
@@ -66,6 +68,9 @@ const groups = (xs: { m: Module; n: number | null; date: string }[]) => {
 export function Home() {
   const d = useData()!;
   const [lk, setLk] = useState<LaksyOpen | null>(null);
+  const taso = tasoOf(d);
+  if (!taso) return <TasoPick />;
+  if (taso !== 'lukio') return <GeneralHome />;
   if (!d.settings.startYear || !d.settings.current)
     return (
       <div className="narrow gap48">
@@ -74,7 +79,10 @@ export function Home() {
           Pöllö pitää kirjaa moduuleistasi ja ajoittaa kertauksen koeviikkoja varten.
         </h1>
         <p className="lead">Kerro ensin, milloin lukio alkoi ja mitkä moduulit tässä jaksossa on. Vie minuutin.</p>
-        <a className="btn go big" href={href('jakso')}>Aloita jakso</a>
+        <div className="row">
+          <a className="btn go big" href={href('jakso')}>Aloita jakso</a>
+          <button className="btn ghost" onClick={() => updateSettings({ taso: undefined })}>En ole lukiossa</button>
+        </div>
         {d.modules.length > 0 && <p className="small muted gap24">Aiemmat tietosi ({plural(d.modules.length, 'moduuli', 'moduulia')}) ovat tallessa ja näkyvät, kun jakso on valittu.</p>}
       </div>
     );
@@ -203,56 +211,9 @@ export function Home() {
           </div>
           <NewNoteBar d={d} compact />
           <ol className="mlist">
-            {nowMods.map((m, i) => {
-              const ex = examDateOf(d, m);
-              const n = daysTo(ex);
-              const last = pagesOf(d, m.id).sort((a, b) => b.updated - a.updated)[0];
-              const code = subjectOf(d, m)?.code;
-              return (
-                <li key={m.id} className="mrow">
-                  <span className="no">{String(i + 1).padStart(2, '0')}</span>
-                  <a className="mname" href={href(`moduuli/${m.id}`)}>
-                    <b>{m.code}</b>
-                    <span>{m.name}</span>
-                  </a>
-                  <span className={'exam' + (n !== null && n >= 0 && n <= 3 ? ' soon' : '')}>
-                    {ex && n !== null && n >= 0 ? `Koe ${isoDay(ex)}` : ex ? 'Koe pidetty' : kestoLabel(m) ? kestoLabel(m) : m.palkki ? `Palkki ${m.palkki}` : ''}
-                  </span>
-                  {last ? (
-                    <a className="last" href={href(`sivu/${last.id}`)}>
-                      <span className="ico">{ICON[last.type]}</span>
-                      {pageTitle(last)}
-                    </a>
-                  ) : (
-                    <span className="last">Ei vielä sivuja</span>
-                  )}
-                  {mem.get(m.id) != null ? <Ring v={mem.get(m.id)!} /> : <span aria-hidden="true" />}
-                  <Drop btnClass="add-c" caret={false} label={<i>+</i>} title="Uusi sivu tai läksy" ariaLabel={`Lisää: ${m.code}`} menuClass="kinds">
-                    {(close) => (
-                      <>
-                        {kindsFor(code).map((k) => (
-                          <button key={k} role="menuitem" className="mi kind" onClick={() => (close(), create(k, m.id, code))}>
-                            <span className="ki" aria-hidden="true">{NEW_KINDS[k].icon}</span>
-                            <span>
-                              <b>{NEW_KINDS[k].label}</b>
-                              <span className="small muted">{NEW_KINDS[k].hint}</span>
-                            </span>
-                          </button>
-                        ))}
-                        <div className="mi-sep" role="separator" />
-                        <button role="menuitem" className="mi kind" onClick={() => (close(), setLk({ moduleId: m.id }))}>
-                          <span className="ki" aria-hidden="true">✓</span>
-                          <span>
-                            <b>Läksy</b>
-                            <span className="small muted">Muista, mitä pitää tehdä ensi kerraksi</span>
-                          </span>
-                        </button>
-                      </>
-                    )}
-                  </Drop>
-                </li>
-              );
-            })}
+            {nowMods.map((m, i) => (
+              <ModRow key={m.id} d={d} m={m} i={i} mem={mem} laksy={(id) => setLk({ moduleId: id })} />
+            ))}
           </ol>
           {nowMods.length > 0 && <Jatka d={d} mods={nowMods} />}
         </section>
@@ -403,8 +364,60 @@ function Timeline({ d, now, mem }: { d: Data; now: number; mem: Map<string, numb
   );
 }
 
+/** Yksi kurssi tai moduuli listassa: nimi, koe, viimeisin sivu, muistirengas ja lisäysvalikko. */
+export function ModRow({ d, m, i, mem, laksy }: { d: Data; m: Module; i: number; mem: Map<string, number | null>; laksy: (moduleId: string) => void }) {
+  const ex = examDateOf(d, m);
+  const n = daysTo(ex);
+  const last = pagesOf(d, m.id).sort((a, b) => b.updated - a.updated)[0];
+  const code = subjectOf(d, m)?.code;
+  return (
+    <li className="mrow">
+      <span className="no">{String(i + 1).padStart(2, '0')}</span>
+      <a className="mname" href={href(`moduuli/${m.id}`)}>
+        {m.code ? <b>{m.code}</b> : <b>{m.name}</b>}
+        {m.code && <span>{m.name}</span>}
+      </a>
+      <span className={'exam' + (n !== null && n >= 0 && n <= 3 ? ' soon' : '')}>
+        {ex && n !== null && n >= 0 ? `Koe ${isoDay(ex)}` : ex ? 'Koe pidetty' : kestoLabel(m) ? kestoLabel(m) : m.palkki ? `Palkki ${m.palkki}` : ''}
+      </span>
+      {last ? (
+        <a className="last" href={href(`sivu/${last.id}`)}>
+          <span className="ico">{ICON[last.type]}</span>
+          {pageTitle(last)}
+        </a>
+      ) : (
+        <span className="last">Ei vielä sivuja</span>
+      )}
+      {mem.get(m.id) != null ? <Ring v={mem.get(m.id)!} /> : <span aria-hidden="true" />}
+      <Drop btnClass="add-c" caret={false} label={<i>+</i>} title="Uusi sivu tai läksy" ariaLabel={`Lisää: ${m.code || m.name}`} menuClass="kinds">
+        {(close) => (
+          <>
+            {kindsFor(code).map((k) => (
+              <button key={k} role="menuitem" className="mi kind" onClick={() => (close(), create(k, m.id, code))}>
+                <span className="ki" aria-hidden="true">{NEW_KINDS[k].icon}</span>
+                <span>
+                  <b>{NEW_KINDS[k].label}</b>
+                  <span className="small muted">{NEW_KINDS[k].hint}</span>
+                </span>
+              </button>
+            ))}
+            <div className="mi-sep" role="separator" />
+            <button role="menuitem" className="mi kind" onClick={() => (close(), laksy(m.id))}>
+              <span className="ki" aria-hidden="true">✓</span>
+              <span>
+                <b>Läksy</b>
+                <span className="small muted">Muista, mitä pitää tehdä ensi kerraksi</span>
+              </span>
+            </button>
+          </>
+        )}
+      </Drop>
+    </li>
+  );
+}
+
 /** Arkin alaosa: viimeksi muokatut sivut ja kansion seuraava tehtävä, niin työ jatkuu yhdellä painalluksella. */
-function Jatka({ d, mods }: { d: Data; mods: Module[] }) {
+export function Jatka({ d, mods }: { d: Data; mods: Module[] }) {
   const ids = new Set(mods.map((m) => m.id));
   const code = (id: string) => mods.find((m) => m.id === id)?.code ?? '';
   const recent = d.pages.filter((p) => ids.has(p.moduleId) && !p.deleted).sort((a, b) => b.updated - a.updated).slice(0, 3);

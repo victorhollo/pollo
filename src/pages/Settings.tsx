@@ -1,3 +1,4 @@
+import { isLukio, TASOT, tasoOf, type Taso } from '../lib/taso';
 import { IcsBox } from '../components/IcsBox';
 import { downloadBackup } from '../lib/backup';
 import { useEffect, useState } from 'react';
@@ -143,7 +144,7 @@ export function Settings() {
         <div className="card stack">
           <h2>Tiedot</h2>
           <p className="small muted" style={{ margin: 0 }}>
-            {d.modules.length} moduulia, {d.pages.filter((p) => !p.deleted).length} sivua, {d.cards.length} korttia.{' '}
+            {d.modules.length} {isLukio(d) ? 'moduulia' : 'kurssia'}, {d.pages.filter((p) => !p.deleted).length} sivua, {d.cards.length} korttia.{' '}
             {sync.on
               ? 'Tiedot ovat tämän selaimen muistissa ja synkattuina Driveesi. Varmuuskopio on lisäksi oma tiedosto talteen.'
               : 'Tiedot ovat vain tämän selaimen muistissa. Ota varmuuskopio, jos vaihdat laitetta tai tyhjennät selaimen.'}{' '}
@@ -162,13 +163,29 @@ export function Settings() {
               ›
             </span>
           </a>
-          <a className="pagerow soft" href={href('jakso?osa=lukujarjestys')}>
+          <div className="pagerow soft">
+            <span className="ico" aria-hidden="true">
+              ◇
+            </span>
+            <label className="ptitle" htmlFor="taso">
+              Koulutaso
+            </label>
+            <select id="taso" className="mini" value={tasoOf(d) ?? ''} onChange={(e) => updateSettings({ taso: (e.target.value || undefined) as Taso | undefined })}>
+              {!tasoOf(d) && <option value="">Valitse</option>}
+              {TASOT.map(([k, l]) => (
+                <option key={k} value={k}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </div>
+          {isLukio(d) && <a className="pagerow soft" href={href('jakso?osa=lukujarjestys')}>
             <span className="ico" aria-hidden="true">
               ▦
             </span>
             <span className="ptitle">Lukujärjestys</span>
             <span className="date">{d.settings.lukkari ? plural(Object.keys(d.settings.lukkari.cells).length, 'tunti', 'tuntia') + ' viikossa' : 'ei vielä'} ›</span>
-          </a>
+          </a>}
           <div className="pagerow soft">
             <span className="ico" aria-hidden="true">
               ✦

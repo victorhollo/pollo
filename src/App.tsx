@@ -1,3 +1,4 @@
+import { isLukio } from './lib/taso';
 import { Harjoituskoe } from './pages/Harjoituskoe';
 import { useEffect, useRef, useState } from 'react';
 import { ModulePicker } from './components/ModulePicker';
@@ -143,7 +144,7 @@ export function App() {
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M11 11l3.5 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
             <span className="lbl">Hae…</span> <kbd>Ctrl K</kbd>
           </button>
-          {data?.settings.current && (
+          {data && (data.settings.current || (data.settings.taso && data.settings.taso !== 'lukio' && data.modules.length > 0)) && (
             <button className="k go" onClick={() => setModal('new')}>
               +<span className="lbl"> Uusi</span> <kbd>N</kbd>
             </button>
@@ -170,7 +171,7 @@ export function App() {
       {data && modal === 'new' && (
         <ModulePicker
           title="Uusi sivu"
-          ask="Mihin moduuliin?"
+          ask={isLukio(data) ? 'Mihin moduuliin?' : 'Mihin kurssiin?'}
           {...newPrefer(data, page === 'moduuli' ? parts[1] : page === 'sivu' ? data.pages.find((x) => x.id === parts[1])?.moduleId : query.get('moduuli') ?? undefined)}
           top={
             <div className="seg" role="group" aria-label="Sivun tyyppi">

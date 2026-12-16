@@ -1,3 +1,4 @@
+import { isLukio } from '../lib/taso';
 // "Mihin?" – moduulin valinta: tämän jakson moduulit numeronäppäimillä, muut haulla.
 import { useEffect, useState } from 'react';
 import { foldersOf, inJakso, useData, type Module } from '../lib/db';
@@ -6,6 +7,7 @@ import { hueStyle, modHue } from './ui';
 
 export function ModulePicker({ title, onPick, onClose, top, ask, prefer, preferTag }: { title: string; onPick: (mid: string) => void; onClose: () => void; top?: React.ReactNode; ask?: string; /** moduuli, jossa ollaan nyt: listan ensimmäiseksi */ prefer?: string; /** merkintä ehdotetulle, oletus "tämä" */ preferTag?: string }) {
   const d = useData()!;
+  const lk = isLukio(d);
   const here = d.modules.find((m) => m.id === prefer);
   const now = [...(here ? [here] : []), ...d.modules.filter((m) => inJakso(m, d.settings.current) && m.id !== here?.id)];
   const [all, setAll] = useState(now.length === 0);
@@ -32,21 +34,22 @@ export function ModulePicker({ title, onPick, onClose, top, ask, prefer, preferT
         <h2 style={{ margin: 0 }}>{title}</h2>
         {top}
         {ask && <div className="small muted">{ask}</div>}
-        {all && <input autoFocus aria-label="Hae moduulia" className="search" placeholder="Hae moduulia… esim. bi2 tai ekologia" value={q} onChange={(e) => setQ(e.target.value)} />}
+        {all && <input autoFocus aria-label={lk ? 'Hae moduulia' : 'Hae kurssia'} className="search" placeholder={lk ? 'Hae moduulia… esim. bi2 tai ekologia' : 'Hae kurssia tai ainetta…'} value={q} onChange={(e) => setQ(e.target.value)} />}
         <div className="pick">
           {list.map((m, i) => (
             <button key={m.id} onClick={() => onPick(m.id)} style={hueStyle(modHue(d, m))}>
               {!all && <kbd>{i + 1}</kbd>}
-              <b>{m.code}</b>
+              {m.code ? <b>{m.code}</b> : null}
               <span>{m.name}</span>
+              {!m.code && (() => { const sn = d.subjects.find((x) => x.id === m.subjectId)?.name; return sn && sn !== m.name ? <span className="muted">{sn}</span> : null; })()}
               {!all && m.id === here?.id && <small className="here">{preferTag ?? 'tämä'}</small>}
             </button>
           ))}
-          {all && list.length === 0 && <div className="muted small">Ei moduulia. Lisää moduuleja jakson aloituksessa.</div>}
+          {all && list.length === 0 && <div className="muted small">{lk ? 'Ei moduulia. Lisää moduuleja jakson aloituksessa.' : 'Ei kurssia. Lisää kursseja etusivulla.'}</div>}
         </div>
         {!all && (
           <button className="btn ghost" onClick={() => setAll(true)}>
-            Muu moduuli…
+            {lk ? 'Muu moduuli…' : 'Muu kurssi…'}
           </button>
         )}
       </div>
