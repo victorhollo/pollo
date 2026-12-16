@@ -151,6 +151,14 @@ export interface Laksy {
   created: number;
 }
 
+/** Keskity-ajastimella opiskeltu aika. */
+export interface Opiskelu {
+  id: string;
+  moduleId?: string;
+  at: number; // alku
+  min: number;
+}
+
 export interface Settings {
   startYear?: number; // lukuvuosi, jona lukio alkoi (2025 = 2025–26)
   current?: string; // nykyinen jakso
@@ -176,15 +184,16 @@ export interface Data {
   jaksot: Jakso[];
   versions: Version[];
   laksyt: Laksy[];
+  opiskelu: Opiskelu[];
   settings: Settings;
 }
 
-export const LISTS = ['subjects', 'modules', 'pages', 'cards', 'log', 'quizzes', 'folders', 'jaksot', 'versions', 'laksyt'] as const;
+export const LISTS = ['subjects', 'modules', 'pages', 'cards', 'log', 'quizzes', 'folders', 'jaksot', 'versions', 'laksyt', 'opiskelu'] as const;
 export type Key = (typeof LISTS)[number] | 'settings';
 export const KEYS: Key[] = [...LISTS, 'settings'];
 const VERSION = 2;
 
-const empty = (): Data => ({ subjects: [], modules: [], pages: [], cards: [], log: [], quizzes: [], folders: [], jaksot: [], versions: [], laksyt: [], settings: {} });
+const empty = (): Data => ({ subjects: [], modules: [], pages: [], cards: [], log: [], quizzes: [], folders: [], jaksot: [], versions: [], laksyt: [], opiskelu: [], settings: {} });
 let data: Data = empty();
 let ready = false;
 const subs = new Set<() => void>();
@@ -456,6 +465,15 @@ export function deleteModuleIfEmpty(id: string) {
   data.modules = data.modules.filter((m) => m.id !== id);
   save('modules');
   return true;
+}
+
+/* ---------- opiskeluaika ---------- */
+
+export function addOpiskelu(o: Omit<Opiskelu, 'id'>) {
+  const x = { ...o, id: uid() } as Opiskelu;
+  if (!x.moduleId) delete x.moduleId;
+  data.opiskelu = [...data.opiskelu, x];
+  save('opiskelu');
 }
 
 /* ---------- läksyt ---------- */

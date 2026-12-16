@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type PointerEvent as PE, type ReactNode } 
 import { liveCards, livePages, useData, type Data } from '../lib/db';
 import { average, fmtAvg, overall } from '../lib/grades';
 import { href } from '../lib/router';
+import { hmin, studyStats } from '../lib/focus';
 import { activity, bestStreak, cardCounts, forecast, LEVELS, level, memory, minutesFor, plural, streak, subjectMemory, weekAnswers, type Day } from '../lib/stats';
 
 const DAY = ['su', 'ma', 'ti', 'ke', 'to', 'pe', 'la'];
@@ -410,6 +411,63 @@ function Arvosanat({ d }: { d: Data }) {
   );
 }
 
+function Opiskelu({ d }: { d: Data }) {
+  const st = studyStats(d);
+  const max = Math.max(1, ...st.days.map((x) => x.min));
+  const top = st.mods.slice(0, 5);
+  const mmax = Math.max(1, ...top.map((x) => x.min));
+  const tip = useTip();
+  return (
+    <section className="card ti-sec" aria-labelledby="ti-op">
+      <div className="ti-head">
+        <h2 id="ti-op">Opiskeluaika</h2>
+        {st.total > 0 && <span className="small muted">{`7 päivää ${hmin(st.week)} · yhteensä ${hmin(st.total)}`}</span>}
+      </div>
+      {!st.total ? (
+        <p className="muted">Paina moduulin sivulla Keskity, niin ajastin laskee 25 minuutin jaksot ja näet täällä, paljonko olet opiskellut.</p>
+      ) : (
+        <div className="ti-study">
+          <div className="ti-fc-w" ref={tip.box} onPointerLeave={tip.leave}>
+            <ol className="ti-fc">
+              {st.days.map((x) => (
+                <li
+                  key={x.t}
+                  className={x.today ? 'now' : ''}
+                  onPointerEnter={(e) => tip.show(e.currentTarget.querySelector('.bar') ?? e.currentTarget, <><b>{x.today ? 'Tänään' : wdm(x.t)}</b> · {hmin(x.min)}</>)}
+                >
+                  <span className="sr">{`${x.today ? 'Tänään' : wdm(x.t)}: ${hmin(x.min)}`}</span>
+                  <span className="plot" aria-hidden="true">
+                    {x.today && <b className="val">{x.min}</b>}
+                    {x.min > 0 && <span className="bar" style={{ height: `${Math.max(3, (x.min / max) * 100)}%` }} />}
+                  </span>
+                  <span className="lab" aria-hidden="true">{x.today ? 'tänään' : DAY[new Date(x.t).getDay()]}</span>
+                </li>
+              ))}
+            </ol>
+            {tip.view}
+          </div>
+          <div>
+            <h3 className="eyebrow">Moduulit, 30 päivää</h3>
+            {top.length ? (
+              <ul className="ti-mods">
+                {top.map((x) => (
+                  <li key={x.m?.id ?? '-'}>
+                    {x.m ? <a className="nm" href={href(`moduuli/${x.m.id}`)}>{x.m.code} {x.m.name}</a> : <span className="nm">Ilman moduulia</span>}
+                    <span className="bar" style={{ width: `${(x.min / mmax) * 100}%` }} aria-hidden="true" />
+                    <span className="v small">{hmin(x.min)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted small">Ei opiskelua viimeiseen 30 päivään.</p>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function TilastotPage() {
   const d = useData()!;
   return (
@@ -420,6 +478,7 @@ export function TilastotPage() {
       <h1 className="h1">Tilastot</h1>
       <Kpis d={d} />
       <Heat d={d} />
+      <Opiskelu d={d} />
       <div className="ti-two">
         <Forecast d={d} />
         <Status d={d} />

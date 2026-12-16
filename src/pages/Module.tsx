@@ -1,3 +1,4 @@
+import { startFocus } from '../lib/focus';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from '../App';
 import { Drop } from '../components/Drop';
@@ -155,6 +156,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
         <div className="acts">
           <button className="btn ghost" aria-expanded={edit} onClick={() => setEdit(!edit)}>{edit ? 'Valmis' : 'Muokkaa'}</button>
           <button className="btn ghost" onClick={() => setLk({ moduleId: id })}>＋ Läksy</button>
+          <button className="btn ghost" title="25 min keskittynyttä työtä ja 5 min tauko" onClick={() => (startFocus(id), toast('Keskity 25 minuuttia. Ajastin näkyy yläpalkissa.'))}>Keskity</button>
           {pages.length > 0 && <a className="btn ghost" href={href(`kysy?moduuli=${id}`)}>Kysy</a>}
           {allCards > 0 && <a className="btn ghost" href={href(`kortit?moduuli=${id}`)}>Kortit</a>}
           {pages.length > 0 && <a className="btn ghost" href={href(`tiivistelma?moduuli=${id}`)}>Tiivistelmä</a>}

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ModulePicker } from './components/ModulePicker';
 import { Search } from './components/Search';
 import { SyncBar } from './components/SyncBar';
+import { FocusChip } from './components/Focus';
 import { setSyncNote } from './lib/sync';
 import { useData, type Data } from './lib/db';
 import { lessonGuess } from './lib/lukkari';
@@ -129,6 +130,7 @@ export function App() {
             <img src="./favicon.svg" alt="" />
             <span>Pöllö</span>
           </a>
+          {data && <FocusChip />}
           <button className="k" onClick={() => setModal('search')}>
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M11 11l3.5 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
             <span className="lbl">Hae…</span> <kbd>Ctrl K</kbd>
