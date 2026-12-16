@@ -151,6 +151,7 @@ export interface Settings {
   startYear?: number; // lukuvuosi, jona lukio alkoi (2025 = 2025–26)
   current?: string; // nykyinen jakso
   budget?: number; // päivän opiskeluaika minuutteina (oletus 30)
+  newPerDay?: number; // uusia kortteja kertaukseen päivässä (oletus 20)
   lukkari?: Lukkari; // lukujärjestys palkeittain
 }
 

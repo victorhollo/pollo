@@ -3,7 +3,8 @@ import { showKeys, toast } from '../App';
 import { href } from '../lib/router';
 import { plural } from '../lib/stats';
 import { cleanKey, loadAi, PROVIDERS, saveAi, testConnection, type AiSettings, type Provider } from '../lib/ai';
-import { exportData, importData, useData, wipeData } from '../lib/db';
+import { exportData, importData, updateSettings, useData, wipeData } from '../lib/db';
+import { NEW_PER_DAY } from '../lib/srs';
 import { GOOGLE_CLIENT_ID, startSync, stopSync, syncNow, useSync } from '../lib/sync';
 import { applyUpdate, BUILD, checkUpdate, install, offlineStatus, usePwa } from '../lib/pwa';
 
@@ -173,6 +174,21 @@ export function Settings() {
             <span className="ptitle">Lukujärjestys</span>
             <span className="date">{d.settings.lukkari ? plural(Object.keys(d.settings.lukkari.cells).length, 'tunti', 'tuntia') + ' viikossa' : 'ei vielä'} ›</span>
           </a>
+          <div className="pagerow soft">
+            <span className="ico" aria-hidden="true">
+              ✦
+            </span>
+            <label className="ptitle" htmlFor="newPerDay">
+              Uusia kortteja päivässä
+            </label>
+            <select id="newPerDay" className="mini" value={d.settings.newPerDay ?? NEW_PER_DAY} onChange={(e) => updateSettings({ newPerDay: Number(e.target.value) })}>
+              {[5, 10, 15, 20, 30, 50].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </div>
           {GOOGLE_CLIENT_ID && <SyncBox />}
           <div className="btn-pair">
             <button className="btn main" onClick={backup}>

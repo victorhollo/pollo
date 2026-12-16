@@ -1436,3 +1436,13 @@ i.op-chip { min-height: 0; width: 14px; height: 14px; padding: 0; border-radius:
   .op-jh { flex-wrap: wrap; row-gap: 2px; }
   .op-jh b { margin-left: 0; flex-basis: 100%; }
 }
+
+/* ---------- Pyyhkäisy kertauksessa ---------- */
+.fc { position: relative; }
+.fc.swipeable { touch-action: pan-y; }
+.fc-swipe b { position: absolute; top: 16px; padding: 4px 12px; border-radius: 999px; font-size: var(--s); opacity: 0; transition: opacity .12s; pointer-events: none; }
+.fc-swipe .sw-ok { left: 16px; background: #DDE8E8; color: var(--good); }
+.fc-swipe .sw-no { right: 16px; background: #F4E1E3; color: var(--bad); }
+.fc[data-swipe='ok'] .fc-swipe .sw-ok, .fc[data-swipe='no'] .fc-swipe .sw-no { opacity: 1; }
+.swipe-hint { display: none; text-align: center; margin: 8px 0 0; }
+@media (pointer: coarse) { .swipe-hint { display: block; } }

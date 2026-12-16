@@ -13,7 +13,7 @@ import { appendTask, blocksToTask, readDoc, taskAround } from '../lib/vihko';
 import { href } from '../lib/router';
 import { itemKey, parseKey, sidesOf, srsOf } from '../lib/exam';
 import { fmtInterval, grade, GRADES, preview } from '../lib/srs';
-import { plural, todayQueue } from '../lib/stats';
+import { moreNew, plural, todayQueue } from '../lib/stats';
 import { pageTitle } from '../lib/title';
 import { nextYo, yoQueue } from '../lib/yo';
 
@@ -196,6 +196,48 @@ export function Review({ query }: { query: URLSearchParams }) {
     setShown(false);
   };
 
+  // Pyyhkäisy puhelimella, kun vastaus näkyy: oikealle Osasin, vasemmalle Uudelleen.
+  const fcRef = useRef<HTMLDivElement>(null);
+  const swipe = useRef<{ id: number; x: number; y: number; on: boolean } | null>(null);
+  const SWIPE = 90;
+  const setDrag = (dx: number, anim = false) => {
+    const el = fcRef.current;
+    if (!el) return;
+    el.style.transition = anim ? 'transform .18s ease-out' : '';
+    el.style.transform = dx ? `translateX(${dx}px) rotate(${dx / 40}deg)` : '';
+    el.dataset.swipe = dx > SWIPE / 2 ? 'ok' : dx < -SWIPE / 2 ? 'no' : '';
+  };
+  const swipeHandlers = {
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType !== 'touch' || !shown || (e.target as HTMLElement).closest('a,button,input,textarea,select,.alt,.leech')) return;
+      swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false };
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const s = swipe.current;
+      if (!s || s.id !== e.pointerId) return;
+      const dx = e.clientX - s.x, dy = e.clientY - s.y;
+      if (!s.on) {
+        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) return void (swipe.current = null); // vieritys
+        if (Math.abs(dx) < 12) return;
+        s.on = true;
+        fcRef.current?.setPointerCapture(e.pointerId);
+      }
+      setDrag(dx);
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      const s = swipe.current;
+      swipe.current = null;
+      if (!s?.on) return;
+      const dx = e.clientX - s.x;
+      if (Math.abs(dx) < SWIPE) return setDrag(0, true);
+      const g = dx > 0 ? 3 : 1;
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return (setDrag(0), rate(g));
+      setDrag(dx > 0 ? innerWidth : -innerWidth, true);
+      setTimeout(() => (setDrag(0), rate(g)), 180);
+    },
+    onPointerCancel: () => ((swipe.current = null), setDrag(0, true)),
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
@@ -261,6 +303,7 @@ export function Review({ query }: { query: URLSearchParams }) {
 
   if (!card) {
     const nothing = total.current === 0;
+    const fresh = moreNew(d, scope);
     return (
       <div className="fc-wrap gap48">
         <h1 className="sr">Kertaus{what ? ': ' + what : ''}</h1>
@@ -293,6 +336,11 @@ export function Review({ query }: { query: URLSearchParams }) {
             {!nothing && cram && (
               <button className="btn" onClick={() => (setQueue(build()), setDone(0), setAgain(0))}>
                 Harjoittele uudelleen
+              </button>
+            )}
+            {!cram && !yoMode && fresh.length > 0 && (
+              <button className="btn" onClick={() => ((total.current += fresh.length), setQueue(fresh))}>
+                Ota {fresh.length} uutta lisää
               </button>
             )}
             {!nothing && !cram && (
@@ -342,7 +390,19 @@ export function Review({ query }: { query: URLSearchParams }) {
           <CardEdit key={card.id} card={card} onDone={() => setEditing(false)} onPause={pause} onDelete={remove} />
         </div>
       ) : (
-      <div className="card fc" onClick={() => !shown && !(typing && typeable) && setShown(true)} style={{ cursor: shown || (typing && typeable) ? 'default' : 'pointer' }}>
+      <div
+        ref={fcRef}
+        className={'card fc' + (shown ? ' swipeable' : '')}
+        onClick={() => !shown && !(typing && typeable) && setShown(true)}
+        style={{ cursor: shown || (typing && typeable) ? 'default' : 'pointer' }}
+        {...swipeHandlers}
+      >
+        {shown && (
+          <span className="fc-swipe" aria-hidden="true">
+            <b className="sw-ok">Osasin</b>
+            <b className="sw-no">Uudelleen</b>
+          </span>
+        )}
         {srs?.state === 0 && !cram && <span className="pill hot" style={{ marginBottom: 20 }}>Uusi</span>}
         {card.kind === 'sana' && <span className="pill" style={{ marginBottom: 20 }}>{rev ? 'Käännä takaisin' : 'Sana'}</span>}
         {card.kind === 'kivi' && <span className="pill" style={{ marginBottom: 20 }}>Kompastuskivi</span>}
@@ -467,6 +527,7 @@ export function Review({ query }: { query: URLSearchParams }) {
               </button>
             ))}
           </div>
+          <p className="swipe-hint small muted">Pyyhkäise korttia: oikealle Osasin, vasemmalle Uudelleen.</p>
           <div className="row rv-more">
             <button className="btn ghost" onClick={() => setEditing(true)} title="E">
               Muokkaa

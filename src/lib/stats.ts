@@ -61,13 +61,28 @@ export function todayQueue(d: Data, filter: (c: Card) => boolean = () => true): 
   }
   due.forEach((x) => push(itemKey(x.c, x.rev)));
   const examMods = new Set(ups.map((u) => u.m.id));
-  const room = Math.max(0, NEW_PER_DAY - newStartedToday(d));
+  const room = Math.max(0, (d.settings.newPerDay ?? NEW_PER_DAY) - newStartedToday(d));
   sides
     .filter((x) => x.s.state === 0 && !examMods.has(modOf.get(x.c.pageId) ?? ''))
     .sort((a, b) => isYo(a.c) - isYo(b.c) || a.c.created - b.c.created)
     .slice(0, room)
     .forEach((x) => push(itemKey(x.c, x.rev)));
   return out;
+}
+
+/** Uudet, vielä näkemättömät kortit vanhimmasta alkaen (YO-aineet ensin): "Ota 10 uutta lisää". */
+export function moreNew(d: Data, filter: (c: Card) => boolean = () => true, n = 10): string[] {
+  const yo = yoSubjects(d);
+  const modOf = new Map(d.pages.map((p) => [p.id, p.moduleId]));
+  const subOf = new Map(d.modules.map((m) => [m.id, m.subjectId]));
+  const isYo = (c: Card) => (yo.has(subOf.get(modOf.get(c.pageId) ?? '') ?? '') ? 0 : 1);
+  return liveCards(d)
+    .filter(filter)
+    .flatMap((c) => sidesOf(c).map((rev) => ({ c, rev, s: srsOf(c, rev) })))
+    .filter((x) => x.s.state === 0)
+    .sort((a, b) => isYo(a.c) - isYo(b.c) || a.c.created - b.c.created)
+    .slice(0, n)
+    .map((x) => itemKey(x.c, x.rev));
 }
 
 /** Arvio minuuteista: noin 25 s korttia kohden. */
