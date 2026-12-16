@@ -22,6 +22,7 @@ import { KysyPage } from './pages/Kysy';
 import { YoPage } from './pages/Yo';
 import { TilastotPage } from './pages/Tilastot';
 import { Yhdista } from './pages/Yhdista';
+import { Jaettu } from './pages/Jaettu';
 import { Tiivistelma } from './pages/Tiivistelma';
 import { OpinnotPage } from './pages/Opinnot';
 import { KeysDialog, type KeyGroup } from './components/Keys';
@@ -110,6 +111,7 @@ export function App() {
     else if (page === 'tiivistelma' && query.get('moduuli')) body = <Tiivistelma key={query.get('moduuli')!} moduleId={query.get('moduuli')!} />;
     else if (page === 'yhdista' && (query.get('moduuli') || query.get('aine'))) body = <Yhdista key={query.toString()} moduleId={query.get('moduuli') ?? undefined} subjectId={query.get('aine') ?? undefined} />;
     else if (page === 'kortit') body = <CardsPage key={query.toString()} query={query} />;
+    else if (page === 'jaettu' && query.get('d')) body = <Jaettu key={query.get('d')!} code={query.get('d')!} />;
     else if (page === 'roskakori') body = <Trash />;
     else if (page === 'asetukset') body = <Settings />;
     else if (page === 'yo') body = <YoPage />;

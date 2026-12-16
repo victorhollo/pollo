@@ -29,6 +29,7 @@ import { FoundCards } from '../components/FoundCards';
 import { Drop } from '../components/Drop';
 import { autoTitle, pageTitle } from '../lib/title';
 import { noteHtml, noteMd } from '../lib/note';
+import { ShareDialog } from '../components/Share';
 import { writeKartta } from '../lib/kartta';
 import { langOf } from '../lib/speak';
 import { ReadAloud } from '../components/ReadAloud';
@@ -102,7 +103,8 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
   const [toMod, setToMod] = useState<string | null>(null);
   const [hist, setHist] = useState(false);
   const [reading, setReading] = useState(false);
-  useEffect(() => setReading(false), [id]);
+  const [sharing, setSharing] = useState(false);
+  useEffect(() => (setReading(false), setSharing(false)), [id]);
   const { query } = useRoute();
   useKohta(p?.id);
   if (!p) return <Missing />;
@@ -189,7 +191,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
           <button className="btn ghost" onClick={() => setHist(true)}>Historia{nv ? ` ${nv}` : ''}</button>
           <button className="btn ghost" onClick={() => setMoving(true)}>Siirrä…</button>
           <Export doc={() => pageDoc(d, p)} />
-          {!p.deleted && <MoreMenu p={p} onRead={(p.type === 'muistiinpano' || p.type === 'materiaali') && t === tabs[0][0] && typeof speechSynthesis !== 'undefined' ? () => setReading(true) : undefined} />}
+          {!p.deleted && <MoreMenu p={p} onShare={p.type === 'muistiinpano' || p.type === 'materiaali' ? () => (flushEditors(), setSharing(true)) : undefined} onRead={(p.type === 'muistiinpano' || p.type === 'materiaali') && t === tabs[0][0] && typeof speechSynthesis !== 'undefined' ? () => setReading(true) : undefined} />}
           {!p.deleted && (
             <button
               className="btn ghost"
@@ -205,6 +207,9 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
         </div>
       </div>
       {hist && <History page={p} onClose={() => setHist(false)} />}
+      {sharing && (
+        <ShareDialog p={p} cards={d.cards.filter((c) => c.pageId === p.id)} empty={!(p.type === 'materiaali' ? p.body : noteMd(p.body)).trim()} onClose={() => setSharing(false)} />
+      )}
       {reading && t === tabs[0][0] && <ReadAloud key={id} langs={[...new Set(['fi-FI', langOf(subj?.code)].filter(Boolean))]} onClose={() => setReading(false)} />}
       {moving && (
         <ModulePicker
@@ -244,7 +249,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
 }
 
 /** Sivun muut toiminnot: kiinnitys moduulin alkuun ja monistus. */
-function MoreMenu({ p, onRead }: { p: Page; onRead?: () => void }) {
+function MoreMenu({ p, onRead, onShare }: { p: Page; onRead?: () => void; onShare?: () => void }) {
   const dup = () => {
     const copy = duplicatePage(p.id, `${pageTitle(p)} (kopio)`);
     if (!copy) return;
@@ -273,6 +278,12 @@ function MoreMenu({ p, onRead }: { p: Page; onRead?: () => void }) {
             <button role="menuitem" className="mi" onClick={() => (close(), onRead())}>
               <b>Lue ääneen</b>
               <span className="small muted">Kappale kerrallaan, kohdasta jossa kursori on</span>
+            </button>
+          )}
+          {onShare && (
+            <button role="menuitem" className="mi" onClick={() => (close(), onShare())}>
+              <b>Jaa linkkinä</b>
+              <span className="small muted">Kaverille: sivu ja kortit linkissä</span>
             </button>
           )}
           <button role="menuitem" className="mi" onClick={() => (close(), dup())}>
