@@ -1,6 +1,7 @@
-// Ctrl+K: pikahaku sivuista (otsikko, teksti, moduuli, oppiaine).
+// Ctrl+K: pikahaku sivuista (otsikko, teksti, moduuli, oppiaine). Tyhjällä haulla viimeksi avatut sivut ja moduulit.
 import { useEffect, useState } from 'react';
-import { livePages, useData, type Page } from '../lib/db';
+import { livePages, useData, type Module, type Page } from '../lib/db';
+import { recentOpened } from '../lib/recent';
 import { noteText } from '../lib/note';
 import { go } from '../lib/router';
 import { ICON } from './ui';
@@ -19,8 +20,22 @@ export function Search({ onClose }: { onClose: () => void }) {
     const f = p.folderId ? folders.get(p.folderId) : undefined;
     return `${m ? subj.get(m.subjectId)?.name ?? '' : ''} › ${m?.code ?? ''}${f ? ` › ${f.name}` : ''}`;
   };
-  const hits = words.length
-    ? livePages(d)
+  type Hit = { key: string; p?: Page; m?: Module; snip: string };
+  const live = livePages(d);
+  const byId = new Map(live.map((p) => [p.id, p]));
+  const opened: Hit[] = words.length
+    ? []
+    : recentOpened()
+        .filter((r) => location.hash !== `#/${r.k}/${r.id}`) // nykyinen sivu ei ole hyödyllinen
+        .map((r): Hit | null => {
+          const p = r.k === 'sivu' ? byId.get(r.id) : undefined;
+          const m = r.k === 'moduuli' ? mods.get(r.id) : undefined;
+          return p || m ? { key: r.k + r.id, p, m, snip: '' } : null;
+        })
+        .filter((x): x is Hit => x !== null)
+        .slice(0, 7);
+  const hits: Hit[] = words.length
+    ? live
         .map((p) => {
           const head = `${mods.get(p.moduleId)?.code ?? ''} ${mods.get(p.moduleId)?.name ?? ''} ${where(p)} ${p.title}`.toLowerCase();
           const text = noteText(p.body);
@@ -34,8 +49,11 @@ export function Search({ onClose }: { onClose: () => void }) {
         .filter((x) => x !== null)
         .sort((a, b) => b.score - a.score || b.p.updated - a.p.updated)
         .slice(0, 8)
-    : [...livePages(d)].sort((a, b) => b.updated - a.updated).slice(0, 6).map((p) => ({ p, score: 0, snip: '' }));
-  const open = (p: Page) => (onClose(), go(`sivu/${p.id}`));
+        .map((x) => ({ key: x.p.id, p: x.p, snip: x.snip }))
+    : opened.length
+      ? opened
+      : [...live].sort((a, b) => b.updated - a.updated).slice(0, 6).map((p) => ({ key: p.id, p, snip: '' }));
+  const open = (h: Hit) => (onClose(), go(h.p ? `sivu/${h.p.id}` : `moduuli/${h.m!.id}`));
   const ask = () => (onClose(), go(`kysy${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`));
 
   useEffect(() => setSel(0), [q]);
@@ -52,18 +70,30 @@ export function Search({ onClose }: { onClose: () => void }) {
             if (e.key === 'Escape') onClose();
             else if (e.key === 'ArrowDown') (e.preventDefault(), setSel((s) => Math.min(hits.length, s + 1)));
             else if (e.key === 'ArrowUp') (e.preventDefault(), setSel((s) => Math.max(0, s - 1)));
-            else if (e.key === 'Enter') (hits[sel] ? open(hits[sel].p) : ask());
+            else if (e.key === 'Enter') (hits[sel] ? open(hits[sel]) : ask());
           }}
         />
-        {!words.length && hits.length > 0 && <div className="small muted">Viimeksi muokatut</div>}
-        {hits.map(({ p, snip }, i) => (
-          <button key={p.id} className={'hit' + (i === sel ? ' on' : '')} onMouseEnter={() => setSel(i)} onClick={() => open(p)}>
-            <span className="ico">{ICON[p.type]}</span>
-            <span className="ell">
-              {pageTitle(p)}
-              {snip && <span className="snip"> … {snip} …</span>}
-            </span>
-            <span className="date">{where(p)}</span>
+        {!words.length && hits.length > 0 && <div className="small muted">{opened.length ? 'Viimeksi avatut' : 'Viimeksi muokatut'}</div>}
+        {hits.map((h, i) => (
+          <button key={h.key} className={'hit' + (i === sel ? ' on' : '')} onMouseEnter={() => setSel(i)} onClick={() => open(h)}>
+            {h.p ? (
+              <>
+                <span className="ico">{ICON[h.p.type]}</span>
+                <span className="ell">
+                  {pageTitle(h.p)}
+                  {h.snip && <span className="snip"> … {h.snip} …</span>}
+                </span>
+                <span className="date">{where(h.p)}</span>
+              </>
+            ) : (
+              <>
+                <span className="ico hit-mod" aria-hidden="true">▦</span>
+                <span className="ell">
+                  <b>{h.m!.code}</b> {h.m!.name}
+                </span>
+                <span className="date">{subj.get(h.m!.subjectId)?.name ?? ''} › moduuli</span>
+              </>
+            )}
           </button>
         ))}
         {words.length > 0 && hits.length === 0 && <div className="small muted">Ei osumia sivujen nimistä tai tekstistä.</div>}

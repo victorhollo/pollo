@@ -9,6 +9,7 @@ import { setSyncNote } from './lib/sync';
 import { useData, type Data } from './lib/db';
 import { lessonGuess } from './lib/lukkari';
 import { href, useRoute } from './lib/router';
+import { noteOpened } from './lib/recent';
 import { todayQueue } from './lib/stats';
 import { Home } from './pages/Home';
 import { JaksoPage } from './pages/Jakso';
@@ -53,6 +54,9 @@ function keysHere(page: string, parts: string[], d: Data | null): KeyGroup | und
 export function App() {
   const data = useData();
   const { parts, query } = useRoute();
+  useEffect(() => {
+    if ((parts[0] === 'sivu' || parts[0] === 'moduuli') && parts[1]) noteOpened(parts[0], parts[1]);
+  }, [parts[0], parts[1]]); // eslint-disable-line react-hooks/exhaustive-deps
   const [msg, setMsg] = useState<{ t: string; act?: ToastAct } | null>(null);
   const timer = useRef(0);
   // ilmoitus pysyy, kun hiiri tai kohdistus on sen päällä (ehtii painaa Kumoa)
