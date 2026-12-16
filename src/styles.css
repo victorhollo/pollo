@@ -1508,3 +1508,28 @@ i.op-chip { min-height: 0; width: 14px; height: 14px; padding: 0; border-radius:
 .occ-x { flex: none; width: 36px; padding: 0; font-size: 18px; }
 .occ-del { color: var(--bad); }
 @media (max-width: 600px) { .occ-wrap { padding: 0; background: none; } }
+
+/* Tiivistelmä */
+.tv .tv-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 24px; }
+.tv .tv-osat { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 0; border: 0; }
+.tv .chk { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.tv .chk input { width: 18px; height: 18px; accent-color: var(--text); }
+.tv-sivu { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+.tv-sivu h2 { margin: 0; font-size: var(--l); }
+.tv-sivu h2 a { color: inherit; text-decoration: none; }
+.tv-sivu h2 a:hover { text-decoration: underline; }
+.tv-muista { padding: 12px 16px; background: #FFF1E8; border-left: 4px solid var(--accent); border-radius: 4px var(--r2) var(--r2) 4px; white-space: pre-line; }
+.tv-muista b { display: block; font-size: var(--s); letter-spacing: .06em; text-transform: uppercase; color: #A3400B; margin-bottom: 2px; }
+.tv-hl { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.tv-hl mark { padding: 0 2px; border-radius: 3px; color: inherit; }
+.tv-kortit { margin: 0; display: grid; border-top: 1px solid var(--line); }
+.tv-kortit > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.tv-kortit dt { font-weight: 700; }
+.tv-kortit dd { margin: 0; white-space: pre-line; }
+@media (max-width: 600px) { .tv-kortit > div { grid-template-columns: 1fr; gap: 2px; } }
+@media print {
+  body.tv-print { background: #fff; }
+  body.tv-print .top, body.tv-print .tv-tools, body.tv-print .crumb, body.tv-print .toast-at { display: none !important; }
+  body.tv-print .tv-sivu { box-shadow: none; padding: 0; margin: 0 0 14pt; break-inside: auto; background: none; }
+  body.tv-print .tv-kortit > div { break-inside: avoid; }
+}

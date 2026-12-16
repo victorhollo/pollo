@@ -157,6 +157,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
           <button className="btn ghost" onClick={() => setLk({ moduleId: id })}>＋ Läksy</button>
           {pages.length > 0 && <a className="btn ghost" href={href(`kysy?moduuli=${id}`)}>Kysy</a>}
           {allCards > 0 && <a className="btn ghost" href={href(`kortit?moduuli=${id}`)}>Kortit</a>}
+          {pages.length > 0 && <a className="btn ghost" href={href(`tiivistelma?moduuli=${id}`)}>Tiivistelmä</a>}
           {pages.length > 0 && <Export doc={() => moduleDoc(d, id)} />}
         </div>
       </div>
