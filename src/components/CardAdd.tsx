@@ -144,7 +144,7 @@ export function CardAdd({ page, lang }: { page: Page; lang: boolean }) {
         <h2>Uusi kortti</h2>
         <div className="seg" role="radiogroup" aria-label="Kortin tyyppi">
           {KINDS.map(([k, l]) => (
-            <button key={k} role="radio" aria-checked={kind === k} aria-pressed={kind === k} onClick={() => (setKind(k), fRef.current?.focus())}>
+            <button key={k} role="radio" aria-checked={kind === k} onClick={() => (setKind(k), fRef.current?.focus())}>
               {l}
             </button>
           ))}

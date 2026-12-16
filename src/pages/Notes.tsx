@@ -29,7 +29,7 @@ export function NewNoteBar({ d, compact }: { d: Data; compact?: boolean }) {
         <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16l1-4 8.5-8.5a2.1 2.1 0 0 1 3 3L8 15l-4 1z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><path d="M11.5 5.5l3 3" stroke="currentColor" strokeWidth="1.8" /></svg>
         <span>Uusi muistiinpano</span>
       </button>
-      <Drop btnClass="nnb-to" label={<><span className="muted">kohteeseen</span> <b>{modLabel(m)}</b></>} title="Mihin muistiinpano tallentuu" ariaLabel={`Muistiinpano menee: ${modLabel(m)}. Vaihda`} menuClass="nnb-menu">
+      <Drop btnClass="nnb-to" label={<><span className="muted">kohteeseen</span> <b>{modLabel(m)}</b></>} title="Mihin muistiinpano tallentuu" ariaLabel={`kohteeseen ${modLabel(m)}, vaihda`} menuClass="nnb-menu">
         {(close) =>
           subs.map((s) => (
             <div key={s.id} role="group" aria-label={s.name}>

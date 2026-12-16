@@ -224,10 +224,10 @@ export function DrawBar({ pen, setPen, canUndo, undo, clear, done }: { pen: Pen;
   return (
     <div className="drawbar" role="toolbar" aria-label="Piirtotyökalut">
       <div className="db-tools" role="group" aria-label="Työkalu">
-        {([['kyna', 'Kynä'], ['tussi', 'Korostustussi'], ['kumi', 'Kumi']] as const).map(([k, label]) => (
-          <button key={k} className={'tb db-t' + (pen.tool === k ? ' on' : '')} aria-pressed={pen.tool === k} onClick={() => setPen({ ...pen, tool: k })} title={label} aria-label={label}>
+        {([['kyna', 'Kynä'], ['tussi', 'Tussi'], ['kumi', 'Kumi']] as const).map(([k, label]) => (
+          <button key={k} className={'tb db-t' + (pen.tool === k ? ' on' : '')} aria-pressed={pen.tool === k} onClick={() => setPen({ ...pen, tool: k })} title={k === 'tussi' ? 'Korostustussi' : label} aria-label={label}>
             <PenIco tool={k} />
-            <span className="db-l">{label === 'Korostustussi' ? 'Tussi' : label}</span>
+            <span className="db-l">{label}</span>
           </button>
         ))}
       </div>
