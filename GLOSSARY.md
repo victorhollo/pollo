@@ -57,9 +57,22 @@ Moduulin kokeesta saatu arvosana: 4–10, S (suoritettu) tai H (hylätty). Keski
 Opiskelijan itse kirjaama tehtävä, jolla voi olla päivä ja moduuli. Päiväksi voi valita moduulin seuraavan tunnin ("ensi tunniksi"). Tehty läksy rastitaan ja jää talteen.
 _Avoid_: Kotitehtävä
 
+**Kysymys opettajalle**:
+Asia, jonka opiskelija haluaa kysyä tunnilla. Se kuuluu moduuliin, ja kun opettaja on vastannut, sen voi merkitä vastatuksi ja kirjoittaa vastauksen muistiin.
+
 **YO-koe**:
 Ylioppilastutkinnon koe yhdessä aineessa (äidinkielessä kaksi: lukutaito ja kirjoitustaito). Opiskelija valitsee kirjoituskerran, ja koko aineen kortit ajastetaan YO-päivään.
 _Avoid_: kirjoitukset (arkikieltä koko tutkinnolle)
+
+**Opintopiste** (op):
+Moduulin laajuus. Lukion oppimäärä on 150 op, ja siitä osa on pakollisia ja vähintään 20 op valtakunnallisia valinnaisia.
+_Avoid_: Kurssi
+
+**Opintosuunnitelma**:
+Kaikki lukion moduulit jaksoittain koko lukion ajalta: mitä on suoritettu, mikä on kesken ja mitä aikoo opiskella.
+
+**Päättöarvosanan arvio**:
+Oppiaineen moduulien arvosanoista opintopisteillä painotettu keskiarvo. Lopullisen arvosanan päättää opettaja.
 
 **Kertauskierros**:
 YO-kokeeseen valmistautuessa jokainen jo käyty moduuli kerrataan kerran viikkosuunnitelman mukaan. Moduuli on kerrattu, kun puolet sen korteista on käyty.
@@ -106,6 +119,9 @@ Muistiinpano voi viitata materiaaliin, josta se on tehty.
 Muistiinpanon korostettu kohta asialle, joka on ehdottomasti osattava kokeessa.
 _Avoid_: Huomiolaatikko, callout
 
+**Tiivistelmä**:
+Moduulin tärkeimmät kohdat yhdellä sivulla: Muista!-laatikot, korostukset ja korttirivit.
+
 **Avattava osio**:
 Muistiinpanon kohta, jonka sisältö on piilossa, kunnes sen avaa; yksityiskohdille ja esimerkeille.
 
@@ -137,6 +153,12 @@ _Avoid_: Pikakortti
 
 **Aukkokortti**:
 Kortti, jonka kysymys on lause, josta osa on piilotettu; vastaus on piilotettu osa.
+
+**Peittokortti**:
+Kortti kuvasta, jossa yksi kohta on peitetty; muistettava on peitetyn kohdan nimi.
+
+**Yhdistä-peli**:
+Ajastettu peli, jossa kortin kysymys ja vastaus yhdistetään pariksi. Ei vaikuta kertaukseen.
 
 **Kertaus**:
 Korttien läpikäynti FSRS-aikataulun mukaan.
@@ -184,8 +206,25 @@ Käyttäjän itse lataama tiedosto kaikista tiedoista, jonka voi palauttaa myöh
 Sivun tai moduulin tallennus PDF- tai Markdown-tiedostoksi muualla käytettäväksi.
 _Avoid_: Tulostus
 
+**Jaettu sivu**:
+Sivu tai sivun kortit linkkinä toiselle. Tiedot kulkevat vain linkissä, ja vastaanottaja tallentaa ne omaan moduuliinsa.
+
 **Ilman verkkoa**:
 Pöllö aukeaa ja toimii ilman yhteyttä, kun se on kerran avattu verkossa. Vain tekoäly ja synkka tarvitsevat verkon; synkka jatkuu, kun yhteys palaa.
 
 **Asennettu sovellus**:
 Pöllö lisättynä laitteen aloitusnäytölle tai sovelluksiin, jolloin se aukeaa omaan ikkunaansa.
+
+## Arki
+
+**Keskity**:
+25 minuutin keskittynyt työjakso ja sen jälkeen 5 minuutin tauko, valinnaisesti moduulille.
+
+**Opiskeluaika**:
+Keskity-jaksoissa kertynyt aika päivittäin ja moduuleittain.
+
+**Viikkokooste**:
+Mennyt viikko lukuina (kertaukset, muistiinpanot, opiskeluaika, läksyt) ja tulevan viikon kokeet ja läksyt päivittäin.
+
+**Viimeksi avatut**:
+Sivut ja moduulit, jotka käyttäjä on avannut viimeksi tällä laitteella; näkyvät pikahaussa ennen hakua.

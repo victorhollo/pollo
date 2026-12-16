@@ -31,7 +31,7 @@ Uusi osa: **Opinnot** (opintopisteet, suunnitelma, päättöarvosanat, YO-kokoon
 - [x] 17 Keskity-ajastin moduulille (25/5), opiskeluaika Tilastoihin
 - [x] 18 Viikkokooste: mennyt viikko ja tuleva viikko
 - [x] 19 Kysymykset opettajalle: moduulissa ja "Nyt tunnilla"
-- [ ] 20 Viimeksi avatut haussa (Ctrl+K)
+- [x] 20 Viimeksi avatut haussa (Ctrl+K)
 
 ## Lähteet
 - OPH: lukion oppimäärä 150 op, pakolliset 94–102 op, valtakunnallisia valinnaisia vähintään 20 op, oppiaineen arvosana op-painotettu keskiarvo
