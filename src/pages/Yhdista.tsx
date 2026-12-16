@@ -133,8 +133,8 @@ export function Yhdista({ moduleId, subjectId }: { moduleId?: string; subjectId?
     const on = sel?.side === side && sel.id === id;
     const bad = wrong && wrong[side] === id;
     const text = side === 'q' ? c.front : c.back;
-    // kaavan nimi ruudunlukijalle: kaavateksti ilman $-merkkejä
-    const label = text.includes('$') ? text.replace(/\$/g, '') + (done ? ' (löytyi)' : '') : undefined;
+    // pelkkä kaava saa nimen kaavatekstistä (sekatekstissä sanat riittävät nimeksi)
+    const label = text.includes('$') && !text.replace(/\$[^$]*\$/g, '').trim() ? text.replace(/\$/g, '') + (done ? ' (löytyi)' : '') : undefined;
     return (
       <li key={id}>
         <button
