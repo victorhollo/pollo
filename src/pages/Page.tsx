@@ -21,7 +21,8 @@ import { isVihko } from '../lib/vihko';
 import { Harjoitus } from '../components/Harjoitus';
 import { newHarjoitus, readH } from '../lib/harjoitus';
 import { QuizRun } from '../components/QuizRun';
-import { CardImg, pasteImage, pickImage } from '../components/CardImg';
+import { CardImg } from '../components/CardImg';
+import { CardAdd } from '../components/CardAdd';
 import { OccEditor, OccImg } from '../components/Occlusion';
 import { CardEdit } from '../components/CardEdit';
 import { CardExport } from '../components/CardExport';
@@ -444,10 +445,6 @@ function Cards({ m }: { m: Page }) {
   const d = useData()!;
   const cards = d.cards.filter((c) => c.pageId === m.id).sort((a, b) => a.created - b.created);
   const lang = isLangCode(subjectOf(d, moduleOfPage(d, m.id))?.code);
-  const [front, setFront] = useState('');
-  const [back, setBack] = useState('');
-  const [img, setImg] = useState<string | null>(null);
-  const [sana, setSana] = useState(lang);
   const [bulk, setBulk] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   /** peittokorttien editori: '' = uusi, muuten ryhmän tunniste */
@@ -458,29 +455,15 @@ function Cards({ m }: { m: Page }) {
   const mod = moduleOfPage(d, m.id);
   const job = useJob(m.id, 'cards');
   const ai = hasKey();
-  const gap = hasGap(front);
   const noEx = cards.filter((c) => c.kind === 'sana' && !c.example);
 
-  const add = () => {
-    if (!front.trim() || (!back.trim() && !gap)) return;
-    const extra = img ? { img } : {};
-    const n = gap
-      ? addCards(clozeCards(front).map((c) => ({ ...c, ...extra, pageId: m.id, kind: 'aukko' as const, back: back.trim() ? `${c.back}\n\n${back.trim()}` : c.back })))
-      : addCards([{ pageId: m.id, front, back, ...extra, ...(sana ? { kind: 'sana' as const } : {}) }]);
-    if (!n) toast('Sama kortti on jo olemassa.');
-    else if (gap && n > 1) toast(`${n} korttia lisätty, yksi jokaisesta aukosta.`);
-    setFront('');
-    setBack('');
-    setImg(null);
-    document.getElementById('nf')?.focus();
-  };
   const importBulk = () => {
     const rows = (bulk ?? '')
       .split('\n')
       .flatMap((l): Parameters<typeof addCards>[0] => {
         if (hasGap(l)) return clozeCards(l).map((c) => ({ ...c, pageId: m.id, kind: 'aukko' as const }));
         const p = l.split(/\t| [-–—=:;] |;/);
-        return p.length >= 2 ? [{ pageId: m.id, front: p[0], back: p.slice(1).join(' – '), ...(sana ? { kind: 'sana' as const } : {}) }] : [];
+        return p.length >= 2 ? [{ pageId: m.id, front: p[0], back: p.slice(1).join(' – '), ...(lang ? { kind: 'sana' as const } : {}) }] : [];
       });
     const { n, undo } = addCardsUndo(rows);
     const had = rows.filter((r) => r.front.trim() && r.back.trim()).length - n; // sama kysymys oli jo sivulla
@@ -502,8 +485,6 @@ function Cards({ m }: { m: Page }) {
       setExBusy(false);
     }
   };
-  const pickImg = pickImage;
-  const paste = pasteImage;
   const counts = { new: 0, due: 0, learn: 0, know: 0 };
   cards.forEach((c) => !c.paused && counts[cardStatus(c)]++);
   const paused = cards.filter((c) => c.paused).length;
@@ -511,6 +492,7 @@ function Cards({ m }: { m: Page }) {
   return (
     <div className="stack">
       <JobBox id={m.id} kind="cards" label="Tehdään kortteja" />
+      <CardAdd page={m} lang={lang} />
       <div className="card spread">
         <div>
           <h2 style={{ margin: 0 }}>{plural(cards.length, 'kortti', 'korttia')}</h2>
@@ -539,12 +521,18 @@ function Cards({ m }: { m: Page }) {
           <button className="btn" disabled={!ai || running(job)} onClick={() => void startJob(m.id, 'cards')}>
             {cards.length ? 'Tee lisää tekoälyllä' : 'Tee kortit tekoälyllä'}
           </button>
-          <button className="btn ghost" onClick={() => setBulk(bulk === null ? '' : null)}>
-            Tuo listana
-          </button>
-          <button className="btn ghost" aria-expanded={occ !== null} onClick={() => setOcc(occ === null ? '' : null)}>
-            Kuvan peittokortit
-          </button>
+          <Drop btnClass="btn ghost" label="Muut tavat" title="Muut tavat tehdä kortteja">
+            {(close) => (
+              <>
+                <button className="mi" onClick={() => (setBulk(''), close())}>
+                  <b>Tuo listana</b> <span className="muted">Monta korttia kerralla, myös Quizletista</span>
+                </button>
+                <button className="mi" onClick={() => (setOcc(''), close())}>
+                  <b>Kuvan peittokortit</b> <span className="muted">Peitä kuvasta kohtia, esim. kartta tai kaavio</span>
+                </button>
+              </>
+            )}
+          </Drop>
           <CardExport cards={cards} name={pageTitle(m)} tags={[subjectOf(d, mod)?.code ?? '', mod?.code ?? ''].filter(Boolean)} />
         </div>
       </div>
@@ -577,31 +565,6 @@ function Cards({ m }: { m: Page }) {
       )}
       {occ !== null && <OccEditor key={occ} pageId={m.id} g={occ || undefined} onClose={() => setOcc(null)} />}
       <div className="cards-tbl">
-        <div className="ct add">
-          <div className="stack" style={{ gap: 6 }}>
-            <input id="nf" aria-label="Kysymys" type="text" value={front} placeholder={sana ? 'Sana' : 'Kysymys, tai lause jossa [[aukko]]'} onChange={(e) => setFront(e.target.value)} onPaste={paste(setImg)} onKeyDown={(e) => e.key === 'Enter' && (gap ? add() : document.getElementById('nb')?.focus())} />
-            {img && (
-              <span className="row" style={{ gap: 8 }}>
-                <CardImg id={img} className="card-img thumb" />
-                <button className="btn ghost" onClick={() => setImg(null)}>Poista kuva</button>
-              </span>
-            )}
-          </div>
-          <input id="nb" aria-label="Vastaus" type="text" value={back} placeholder={gap ? 'Lisätieto (vapaaehtoinen)' : sana ? 'Käännös' : 'Vastaus'} onChange={(e) => setBack(e.target.value)} onPaste={paste(setImg)} onKeyDown={(e) => e.key === 'Enter' && add()} />
-          <button className="btn main" disabled={!front.trim() || (!back.trim() && !gap)} onClick={add}>
-            Lisää
-          </button>
-          <div className="row small muted ct-opts">
-            <button className="btn ghost" onClick={() => pickImg(setImg)}>{img ? 'Vaihda kuva' : 'Lisää kuva'}</button>
-            {gap ? (
-              <span>{plural(clozeCards(front).length, 'täydennettävä kortti', 'täydennettävää korttia')}</span>
-            ) : (
-              <label className="row" style={{ gap: 6 }}>
-                <input type="checkbox" checked={sana} onChange={(e) => setSana(e.target.checked)} /> Sanakortti, kerrataan molempiin suuntiin
-              </label>
-            )}
-          </div>
-        </div>
         {[...cards].reverse().map((c) =>
           editing === c.id ? (
             <CardEdit key={c.id} card={c} onDone={() => setEditing(null)} />
