@@ -1612,3 +1612,34 @@ i.op-chip { min-height: 0; width: 14px; height: 14px; padding: 0; border-radius:
 .ti-study { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; }
 .ti-study .eyebrow { margin: 0; }
 @media (max-width: 760px) { .ti-study { grid-template-columns: 1fr; gap: 16px; } }
+
+/* Viikkokooste */
+.vk-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
+.vk-stats > div { background: var(--card2); border-radius: 16px; padding: 14px 16px; min-width: 0; }
+.vk-stats dt { font-size: var(--s); color: var(--muted); }
+.vk-stats dd { margin: 4px 0 0; display: flex; flex-direction: column; gap: 2px; }
+.vk-stats .num { font-size: 32px; }
+.vk-h { margin: 24px 0 8px; }
+.vk-pages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.vk-pages .pagerow { justify-content: space-between; }
+.vk-pages .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.vk-late { background: #f6dcdc; color: #7d1f28; border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; font-size: var(--s); }
+.vk-late .muted { color: inherit; opacity: .8; }
+.vk-days { list-style: none; margin: 0; padding: 0; }
+.vk-days > li { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.vk-days > li:first-child { border-top: 0; }
+.vk-days > li.vk-none .vk-d b { color: var(--muted); font-weight: 600; }
+.vk-days > li.now .vk-d b { color: #c4501a; font-weight: 700; }
+.vk-d { display: flex; flex-direction: column; }
+.vk-d b::first-letter { text-transform: uppercase; }
+.vk-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.vk-items > li { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+.vk-tag { flex: none; font-size: 11px; font-weight: 700; letter-spacing: .04em; border-radius: 99px; padding: 1px 8px; background: var(--card2); }
+.vk-kokeet .vk-tag { background: var(--accent); color: var(--text); }
+.vk-yo .vk-tag { background: var(--text); color: #fff; }
+@media (max-width: 760px) {
+  .vk-stats { grid-template-columns: 1fr 1fr; }
+  .vk-pages { grid-template-columns: 1fr; }
+  .vk-days > li { grid-template-columns: 1fr; gap: 6px; }
+  .vk-d { flex-direction: row; gap: 8px; align-items: baseline; }
+}

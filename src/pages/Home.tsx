@@ -177,6 +177,12 @@ export function Home() {
               <span>{yhteensa(d, d.settings.current).done} / 150 op →</span>
             </a>
           )}
+          {d.modules.length > 0 && (
+            <a className="yo-line ti-line" href={href('viikko')}>
+              <b>Viikko</b>
+              <span>mennyt ja tuleva →</span>
+            </a>
+          )}
           {(d.log.length > 0 || d.quizzes.length > 0 || d.modules.some((m) => m.grade != null)) && (
             <a className="yo-line ti-line" href={href('tilastot')}>
               <b>Tilastot</b>

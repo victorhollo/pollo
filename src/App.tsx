@@ -4,6 +4,7 @@ import { ModulePicker } from './components/ModulePicker';
 import { Search } from './components/Search';
 import { SyncBar } from './components/SyncBar';
 import { FocusChip } from './components/Focus';
+import { ViikkoPage } from './pages/Viikko';
 import { setSyncNote } from './lib/sync';
 import { useData, type Data } from './lib/db';
 import { lessonGuess } from './lib/lukkari';
@@ -118,6 +119,7 @@ export function App() {
     else if (page === 'yo') body = <YoPage />;
     else if (page === 'tilastot') body = <TilastotPage />;
     else if (page === 'opinnot') body = <OpinnotPage />;
+    else if (page === 'viikko') body = <ViikkoPage />;
     else if (page === 'kysy') body = <KysyPage key={(query.get('moduuli') ?? '') + (query.get('aine') ?? '')} query={query} />;
     else body = <Home />;
   }
