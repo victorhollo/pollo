@@ -12,4 +12,4 @@ kortit: liikaa vaiheita, kentät kömpelöt, kuvat ja kaavat vaikeita · nykyine
 - [x] E Kortit: nopea korttirivi (Enter → seuraava), kuva liittämällä/raahaamalla, kaava, yhden klikkauksen kortti valinnasta
 - [x] F Koulutaso: Lukio / Peruskoulu / Ammattikoulu / Korkeakoulu / Muu; lukion osat vain lukiolaiselle, muilla "kurssi"
 - [x] G Tekoäly-valikko editoriin: selkeytä, tiivistä, selitä, tee kortit, tee visa, korjaa kieli
-- [ ] H Tarkistus: kuvat 1440/1000/816/puhelin, axe, regressio, esittely
+- [x] H Tarkistus: kuvat 1440/1000/816/puhelin, axe, regressio, esittely

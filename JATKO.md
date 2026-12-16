@@ -1,9 +1,9 @@
 # Pöllö – jatko-ohje uudelle sessiolle
 
-Tilanne 16.12.2026: kierrokset 1–8 valmiit ja julkaistu.
+Tilanne 16.12.2026: kierrokset 1–8 julkaistu. Kierros 9 (`NOTES-K9.md`) valmis mainissa, EI vielä julkaistu eikä pushattu – odottaa lupaa.
 - main `9f0575e` (GitHub victorhollo/pollo), gh-pages `c6af079`, live https://victorhollo.github.io/pollo/
 - Viimeisin esittely: https://claude.ai/artifact/E3fhkfKLuaSGjrwMvP3hTC
-- Kierrosten listat: `NOTES-K3.md` … `NOTES-K8.md` (kaikki rastitettu). Suunnitelma ja päätökset: `SUUNNITELMA.md`. Käsitteet: `GLOSSARY.md`. Tyyli: `design/style.md` (tyyli B "Arkki").
+- Kierrosten listat: `NOTES-K3.md` … `NOTES-K9.md` (kaikki rastitettu). Suunnitelma ja päätökset: `SUUNNITELMA.md`. Käsitteet: `GLOSSARY.md`. Tyyli: `design/style.md` (tyyli B "Arkki").
 
 ## Säännöt (käyttäjän toiveet)
 - Ei pushia eikä julkaisua ilman lupaa. Kysy aina ennen.
@@ -23,9 +23,13 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 - Saavutettavuus: `node axe-k7.cjs ./axe-k8o.cjs`.
 - Kuvakoot: 1440, 1000x650, 816 ja puhelin 390x844.
 - Koko regressio (näyttää vain virheet):
-  `cd ~/pollo-tests && for f in k7?.cjs k8?.cjs; do out=$(timeout 200 node $f 2>&1); echo "$out" | grep -q "^FAIL " && echo "== $f" && echo "$out" | grep -m3 "^FAIL"; done`
+  `cd ~/pollo-tests && for f in k7?.cjs k8?.cjs k9?.cjs; do out=$(timeout 200 node $f 2>&1); echo "$out" | grep -q "^FAIL " && echo "== $f" && echo "$out" | grep -m3 "^FAIL"; done`
   Tunnetut vanhat virheet: k7g (riippuu kellonajasta), k7m (Reactin flushSync-varoitus).
-- Esittelysivun pohja: `~/pollo-tests/k8.tpl.html` (`{{img:nimi}}` → kuva shots-kansiosta).
+  Koko ajo kestää yli tunnin: aja taustalla pitkällä aikarajalla tai osissa.
+- PWA-testit k7k, k7n, k7o tarvitsevat kansiot `site1` (= tuore `npm run build` → dist kopioituna) ja `site2` ("uusi versio": rakenna lähteestä, jossa Asetusten `<h2>Sovellus</h2>` → `Sovellus v2`, `npx vite build --outDir /tmp/site2b`, palauta lähde). Tee molemmat uudelleen, jos koodi muuttuu.
+- Kierros 9: `k9c`–`k9g`, saavutettavuus `axe-k9.cjs`. Tekoäly-napit ovat editorissa "Tekoäly"-valikossa (kuplassa `.ai-b`); vanhat testit klikkaavat sitä ennen Selitä-nappia. Kortin lisäyksessä kuva/teksti-tuonti on "Muut tavat" -napin takana.
+- Valinta testissä: `.ProseMirror` focus → Control+Home → Shift+End (klikkaus ei tee valintaa). Puhelimella kupla peittää työkalurivin, paina ensin End.
+- Esittelysivun pohja: `~/pollo-tests/k9.tpl.html`, rakennus `python3 ~/pollo-tests/mkshow.py` (kuvat JPEG-upotuksina).
 
 ## Julkaisu (vain luvalla)
 1. `git push origin main`, `npm run build`
@@ -37,7 +41,7 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
 ## Viimeisin muutos (16.12., ei julkaistu)
-- Etusivu: Koeviikko ja Muistiaikajana siirretty oikeaan sarakkeeseen Jakso-arkin alle (`.board-r`); arkki ja Tänään-paneeli eivät enää veny (`align-self: start`), joten tyhjää väliä ei jää. Odottaa käyttäjän lupaa julkaisuun.
+- Kierros 9: Muistiinpanot-sivu ja iso Uusi muistiinpano -nappi, editorin uudet laatikot/alleviivaukset/tussi, piirto tekstin päälle ja piirtoalue, nopeampi kortin lisäys (kaava, merkit, kuva liittämällä), koulutaso (lukio valintana), Tekoäly-valikko editoriin (selitä, selkeytä, tiivistä, korjaa kieli, kortit, visa, ajatuskartta, tiivistelmä alkuun). Lisäksi etusivun Koeviikko/Muistiaikajana oikeaan sarakkeeseen.
 
 ## Ideoita seuraavaksi (ei sovittu)
 - Drive-synkan testaus oikealla tilillä (käyttäjä testaa itse).
