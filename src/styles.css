@@ -312,11 +312,14 @@ mark[data-color="violetti"] { background: #E3D5F4; }
 .ed-fig.miss img { display: none; }
 .ed-fig.miss::after, .ed-doc .img-miss { content: 'Kuva ei ole vielä tällä laitteella. Se tulee synkan mukana.'; display: block; margin: 16px 0; padding: 32px 16px; line-height: 1.4; border-radius: 12px; background: var(--card2); color: var(--muted); font-size: var(--s); text-align: center; }
 
-.ed-bubble { display: flex; gap: 2px; padding: 4px; background: var(--card); border-radius: 16px; box-shadow: 0 8px 28px rgba(0,50,73,.18), 0 0 0 1px var(--line); }
+.ed-bubble { z-index: 20; display: flex; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 16px); gap: 2px; padding: 4px; background: var(--card); border-radius: 16px; box-shadow: 0 8px 28px rgba(0,50,73,.18), 0 0 0 1px var(--line); }
 .ed-bubble .sep { width: 1px; margin: 8px 4px; background: var(--line); }
 .ed-bubble .card-btn { padding: 0 14px; font-weight: 700; }
+@media (max-width: 600px) { .ed-bubble .card-btn { padding: 0 10px; } }
 .ed-bubble.off { visibility: hidden; }
 .ed-card { position: fixed; z-index: 60; display: flex; flex-direction: column; gap: 12px; padding: 16px; background: var(--card); border-radius: var(--r2); box-shadow: 0 12px 36px rgba(0,50,73,.22), 0 0 0 1px var(--line); }
+.ed-ex-q { margin: 0; font-style: italic; overflow-wrap: anywhere; }
+.ed-ex-t { margin: 0; line-height: 1.55; max-height: 40vh; overflow: auto; }
 .ed-card label { display: flex; flex-direction: column; gap: 4px; }
 .ed-card textarea { width: 100%; min-height: 0; resize: vertical; font: inherit; font-size: var(--m); }
 /* kaavat */

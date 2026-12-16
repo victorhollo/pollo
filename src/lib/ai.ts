@@ -412,6 +412,17 @@ Vastaa lyhyesti (enintään 90 sanaa): selitä asia toisin sanoin ja anna yksi m
   });
 }
 
+/** Maalattu kohta muistiinpanosta selitettynä selkokielellä. */
+export function explainText(text: string, context: string, title: string, signal?: AbortSignal): Promise<string> {
+  return ask({
+    signal,
+    maxTokens: 1500,
+    system: `Selität lukiolaiselle kohdan hänen muistiinpanoistaan. ${LANG}
+Vastaa lyhyesti (enintään 100 sanaa) ja selkeästi: mitä kohta tarkoittaa, ja yksi esimerkki tai muistisääntö. Ei otsikoita eikä luetteloita.`,
+    user: `Muistiinpano: ${title}\n\nSelitettävä kohta:\n${text.slice(0, 1500)}${context ? `\n\nYmpäröivä teksti:\n${context.slice(0, 3000)}` : ''}`,
+  });
+}
+
 /** Näkeekö valittu palvelu kuvia (Groqin mallit eivät). */
 export const canSee = (s = loadAi()) => hasKey(s) && s.provider !== 'groq';
 

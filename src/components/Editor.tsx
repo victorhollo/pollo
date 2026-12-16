@@ -28,6 +28,7 @@ import { livePages } from '../lib/db';
 import { pageTitle, TYPE_LABEL } from '../lib/title';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Drop } from './Drop';
+import { explainText, hasKey } from '../lib/ai';
 import { BlockGrip, Column, Columns, delBlock, dupBlock, inColumns, moveBlock, onGrip, PageEmbed, PageLink, TEMPLATES, twoColumns, unwrapColumns, type Grip } from './editorBlocks';
 
 /* ---------- omat palat ---------- */
@@ -792,6 +793,8 @@ export default function Editor({ page }: { page: Page }) {
   curPage = page.id;
   const [draft, setDraft] = useState<CardDraft>(null);
   const [link, setLink] = useState<LinkDraft>(null);
+  const [ex, setEx] = useState<{ quote: string; from: number; to: number; x: number; y: number; top: number; text?: string; err?: string } | null>(null);
+  const exAbort = useRef<AbortController | null>(null);
   const [pal, setPal] = useState(false);
   const palOn = useRef(false);
   palOn.current = pal;
@@ -952,6 +955,41 @@ export default function Editor({ page }: { page: Page }) {
     setDraft({ ...cardFrom(quote), quote, x: a.left, y: b.bottom, top: a.top });
   };
   const closeCard = () => (setDraft(null), editor.commands.focus());
+  // Selitä: maalattu kohta tekoälylle vain napin painalluksesta
+  const explain = async () => {
+    const { from, to } = editor.state.selection;
+    const d = editor.state.doc;
+    const quote = d.textBetween(from, to, '\n', leafText).trim();
+    if (!quote) return;
+    const a = editor.view.coordsAtPos(from), b = editor.view.coordsAtPos(to);
+    const ctx = d.textBetween(Math.max(0, from - 1500), from, '\n', leafText) + ' [' + quote + '] ' + d.textBetween(to, Math.min(d.content.size, to + 1500), '\n', leafText);
+    exAbort.current?.abort();
+    const ac = (exAbort.current = new AbortController());
+    setEx({ quote, from, to, x: a.left, y: b.bottom, top: a.top });
+    try {
+      const text = (await explainText(quote, ctx, pageTitle(page), ac.signal)).trim();
+      if (!ac.signal.aborted) setEx((e) => e && { ...e, text });
+    } catch (err) {
+      if (!ac.signal.aborted) setEx((e) => e && { ...e, err: err instanceof Error ? err.message : 'Selitys ei onnistunut.' });
+    }
+  };
+  const closeEx = () => (exAbort.current?.abort(), setEx(null), editor.commands.focus());
+  const exToNote = () => {
+    if (!ex?.text) return;
+    const at = Math.min(ex.to, editor.state.doc.content.size);
+    const $to = editor.state.doc.resolve(at);
+    const pos = $to.depth ? $to.after($to.depth) : at;
+    editor.chain().insertContentAt(pos, { type: 'paragraph', content: [{ type: 'text', marks: [{ type: 'bold' }], text: 'Selitys: ' }, { type: 'text', text: ex.text }] }).run();
+    toast('Selitys lisätty muistiinpanoon.', { label: 'Kumoa', run: () => editor.commands.undo() });
+    closeEx();
+  };
+  const exToCard = () => {
+    if (!ex?.text) return;
+    const q = ex.quote.slice(0, 1000);
+    setDraft({ front: q.length > 160 ? q.slice(0, 160) + '…' : q, back: ex.text, quote: q, x: ex.x, y: ex.y, top: ex.top });
+    exAbort.current?.abort();
+    setEx(null);
+  };
   const doc = editor.state.doc;
   const count = docCount(doc);
   const selCount = !sel.empty && !(sel instanceof NodeSelection) ? countRange(doc, sel.from, sel.to) : null;
@@ -1171,7 +1209,7 @@ export default function Editor({ page }: { page: Page }) {
           ) : null}
         </div>
       )}
-      <BubbleMenu editor={editor} className={'ed-bubble' + (draft || link ? ' off' : '')} shouldShow={showBubble}>
+      <BubbleMenu editor={editor} className={'ed-bubble' + (draft || link || ex ? ' off' : '')} shouldShow={showBubble}>
         {pal ? (
           <>
             <button className="tb ic" onMouseDown={keep} onClick={() => setPal(false)} aria-label="Takaisin" title="Takaisin">
@@ -1198,6 +1236,11 @@ export default function Editor({ page }: { page: Page }) {
             </button>
             <i className="sep" />
             <button className="tb card-btn" onMouseDown={keep} onClick={openCard}>Tee kortti</button>
+            {hasKey() && (
+              <button className="tb card-btn" onMouseDown={keep} onClick={explain} title="Tekoäly selittää maalatun kohdan omalla avaimellasi">
+                Selitä
+              </button>
+            )}
             {gapOk && (
               <button className="tb card-btn" onMouseDown={keep} onClick={gapCard} title="Valittu kohta piilotetaan lauseesta, ja kortissa se pitää muistaa">
                 Aukkokortti
@@ -1280,6 +1323,28 @@ export default function Editor({ page }: { page: Page }) {
             <button role="menuitem" onClick={gAct(() => unwrapColumns(editor.view, grip.from))}><b>Pura sarakkeet</b><span className="small muted">Takaisin allekkain</span></button>
           )}
           <button role="menuitem" className="del" onClick={gAct(() => delBlock(editor.view, grip.from))}><b>Poista</b><span className="small muted">Ctrl+Z palauttaa</span></button>
+        </div>
+      )}
+      {ex && (
+        <div className="ed-card ed-ex" role="dialog" aria-label="Selitys" style={cardPos(ex, 300)} onKeyDown={(e) => e.key === 'Escape' && (e.preventDefault(), closeEx())}>
+          <p className="small muted ed-ex-q">”{ex.quote.length > 140 ? ex.quote.slice(0, 140) + '…' : ex.quote}”</p>
+          {ex.err ? (
+            <p className="bad" role="alert">{ex.err}</p>
+          ) : ex.text ? (
+            <p className="ed-ex-t" aria-live="polite">{ex.text}</p>
+          ) : (
+            <p className="muted" role="status">Tekoäly selittää…</p>
+          )}
+          <div className="row">
+            {ex.text && (
+              <>
+                <button className="btn main" autoFocus onClick={exToNote}>Lisää muistiinpanoon</button>
+                <button className="btn" onClick={exToCard}>Tee kortti</button>
+              </>
+            )}
+            {ex.err && <button className="btn" autoFocus onClick={() => (editor.commands.setTextSelection({ from: ex.from, to: ex.to }), explain())}>Yritä uudelleen</button>}
+            <button className="btn ghost" onClick={closeEx}>{ex.text ? 'Sulje' : 'Peruuta'}</button>
+          </div>
         </div>
       )}
       {draft && (

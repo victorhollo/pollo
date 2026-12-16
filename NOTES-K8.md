@@ -16,7 +16,7 @@ Uusi osa: **Opinnot** (opintopisteet, suunnitelma, päättöarvosanat, YO-kokoon
 - [x] 8 Uusien korttien määrä päivässä asetuksiin + "Ota 10 uutta lisää" kertauksen lopussa
 
 ## C. Muistiinpanot
-- [ ] 9 Selitä tekoälyllä maalattu kohta: selitys, Lisää muistiinpanoon, Tee kortti
+- [x] 9 Selitä tekoälyllä maalattu kohta: selitys, Lisää muistiinpanoon, Tee kortti
 - [ ] 10 Tiivistelmä moduulista: Muista!-laatikot, korostukset ja korttirivit yhdelle sivulle
 - [ ] 11 Lue ääneen muistiinpano (kohta korostuu, nopeus, tauko)
 - [ ] 12 Ajatuskartta otsikoista ilman tekoälyä
