@@ -1533,3 +1533,13 @@ i.op-chip { min-height: 0; width: 14px; height: 14px; padding: 0; border-radius:
   body.tv-print .tv-sivu { box-shadow: none; padding: 0; margin: 0 0 14pt; break-inside: auto; background: none; }
   body.tv-print .tv-kortit > div { break-inside: avoid; }
 }
+
+/* Lue ääneen */
+.tts { position: fixed; z-index: 40; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; width: max-content; max-width: calc(100vw - 16px); padding: 8px 12px; background: var(--card); border-radius: 20px; box-shadow: 0 12px 36px rgba(0,50,73,.22), 0 0 0 1px var(--line); }
+.tts-pos { min-width: 110px; font-variant-numeric: tabular-nums; }
+.tts-btns { display: flex; gap: 4px; }
+.tts-btns .btn { min-width: 44px; }
+.tts-sel { display: inline-flex; align-items: center; gap: 6px; }
+.tts-sel select { min-height: 36px; }
+::highlight(tts) { background-color: #FFD9C2; color: var(--text); }
+@media print { .tts { display: none; } }

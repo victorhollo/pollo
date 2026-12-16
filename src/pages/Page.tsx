@@ -29,6 +29,8 @@ import { FoundCards } from '../components/FoundCards';
 import { Drop } from '../components/Drop';
 import { autoTitle, pageTitle } from '../lib/title';
 import { noteMd } from '../lib/note';
+import { langOf } from '../lib/speak';
+import { ReadAloud } from '../components/ReadAloud';
 import { clozeCards, exampleSentences, hasGap, isLangCode } from '../lib/cards';
 
 const Editor = lazy(() => import('../components/Editor'));
@@ -98,6 +100,8 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
   const [moving, setMoving] = useState(false);
   const [toMod, setToMod] = useState<string | null>(null);
   const [hist, setHist] = useState(false);
+  const [reading, setReading] = useState(false);
+  useEffect(() => setReading(false), [id]);
   const { query } = useRoute();
   useKohta(p?.id);
   if (!p) return <Missing />;
@@ -184,7 +188,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
           <button className="btn ghost" onClick={() => setHist(true)}>Historia{nv ? ` ${nv}` : ''}</button>
           <button className="btn ghost" onClick={() => setMoving(true)}>Siirrä…</button>
           <Export doc={() => pageDoc(d, p)} />
-          {!p.deleted && <MoreMenu p={p} />}
+          {!p.deleted && <MoreMenu p={p} onRead={(p.type === 'muistiinpano' || p.type === 'materiaali') && t === tabs[0][0] && typeof speechSynthesis !== 'undefined' ? () => setReading(true) : undefined} />}
           {!p.deleted && (
             <button
               className="btn ghost"
@@ -200,6 +204,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
         </div>
       </div>
       {hist && <History page={p} onClose={() => setHist(false)} />}
+      {reading && t === tabs[0][0] && <ReadAloud key={id} langs={[...new Set(['fi-FI', langOf(subj?.code)].filter(Boolean))]} onClose={() => setReading(false)} />}
       {moving && (
         <ModulePicker
           title="Siirrä sivu kortteineen"
@@ -238,7 +243,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
 }
 
 /** Sivun muut toiminnot: kiinnitys moduulin alkuun ja monistus. */
-function MoreMenu({ p }: { p: Page }) {
+function MoreMenu({ p, onRead }: { p: Page; onRead?: () => void }) {
   const dup = () => {
     const copy = duplicatePage(p.id, `${pageTitle(p)} (kopio)`);
     if (!copy) return;
@@ -263,6 +268,12 @@ function MoreMenu({ p }: { p: Page }) {
             <b>{p.pinned ? 'Poista kiinnitys' : 'Kiinnitä moduulin alkuun'}</b>
             <span className="small muted">{p.pinned ? 'Sivu jää paikalleen moduuliin' : 'Löytyy moduulin sivulta ensimmäisenä'}</span>
           </button>
+          {onRead && (
+            <button role="menuitem" className="mi" onClick={() => (close(), onRead())}>
+              <b>Lue ääneen</b>
+              <span className="small muted">Kappale kerrallaan, kohdasta jossa kursori on</span>
+            </button>
+          )}
           <button role="menuitem" className="mi" onClick={() => (close(), dup())}>
             <b>Monista sivu</b>
             <span className="small muted">Kopio samaan paikkaan, ilman kortteja</span>

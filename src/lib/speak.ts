@@ -19,7 +19,7 @@ export const langOf = (code = '') => (typeof speechSynthesis === 'undefined' ? '
 const plain = (t: string) => t.replace(/\$\$?([^$]*)\$\$?/g, '$1').replace(/[*_`#>[\]]/g, '').replace(/\s+/g, ' ').trim();
 
 /** Lukee tekstin ääneen. Palauttaa false, jos laitteessa ei ole kielen ääntä. */
-export function speak(text: string, lang: string): boolean {
+export function speak(text: string, lang: string, o: { rate?: number; onEnd?: () => void } = {}): boolean {
   const s = window.speechSynthesis;
   if (!s || !text.trim()) return false;
   const voices = s.getVoices();
@@ -29,7 +29,8 @@ export function speak(text: string, lang: string): boolean {
   const u = new SpeechSynthesisUtterance(plain(text));
   u.lang = lang;
   u.voice = fits.find((v) => v.lang.replace('_', '-').toLowerCase() === lang.toLowerCase()) ?? fits[0] ?? null;
-  u.rate = 0.9;
+  u.rate = o.rate ?? 0.9;
+  if (o.onEnd) u.onend = o.onEnd;
   s.cancel();
   s.speak(u);
   return true;
