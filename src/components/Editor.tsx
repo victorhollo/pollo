@@ -33,11 +33,31 @@ import { BlockGrip, Column, Columns, delBlock, dupBlock, inColumns, moveBlock, o
 
 /* ---------- omat palat ---------- */
 
+/** Laatikoiden tyypit: nimi näkyy laatikon kielekkeessä. */
+export const BOXES: [string, string, string][] = [
+  ['muista', 'Muista!', 'Tärkein asia näkyviin'],
+  ['maaritelma', 'Määritelmä', 'Käsite ja sen merkitys'],
+  ['esimerkki', 'Esimerkki', 'Esimerkki tai malliratkaisu'],
+  ['huom', 'Huom!', 'Yleinen virhe tai ansa'],
+];
+/** Laatikko valinnan ympärille; jos ollaan jo laatikossa, vaihdetaan sen tyyppi (sama tyyppi uudelleen purkaa laatikon). */
+const box = (e: TEditor, kind: string) => {
+  if (e.isActive('callout')) return e.isActive('callout', { kind }) ? e.chain().focus().lift('callout').run() : e.chain().focus().updateAttributes('callout', { kind }).run();
+  return e.chain().focus().wrapIn('callout', { kind }).run();
+};
+
 const Callout = Node.create({
   name: 'callout',
   group: 'block',
   content: 'block+',
   defining: true,
+  addAttributes: () => ({
+    kind: {
+      default: 'muista',
+      parseHTML: (el) => (BOXES.some(([k]) => k === el.getAttribute('data-kind')) ? el.getAttribute('data-kind') : 'muista'),
+      renderHTML: (a) => (a.kind === 'muista' ? {} : { 'data-kind': a.kind }),
+    },
+  }),
   parseHTML: () => [{ tag: 'div[data-type="callout"]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-type': 'callout' }), 0],
   addKeyboardShortcuts: () => ({
@@ -156,6 +176,16 @@ const TColor = TMark.create({
   name: 'tcolor',
   addAttributes: () => ({ c: { default: 'punainen', parseHTML: (el) => el.getAttribute('data-tc'), renderHTML: (a) => ({ 'data-tc': a.c }) } }),
   parseHTML: () => [{ tag: 'span[data-tc]', getAttrs: (el) => (TCOLORS.some(([k]) => k === el.getAttribute('data-tc')) ? null : false) }],
+  renderHTML: ({ HTMLAttributes }) => ['span', HTMLAttributes, 0],
+});
+/** Alleviivauksen tyylit kuin kynällä paperilla. Tavallinen alleviivaus on oma merkkinsä (Ctrl+U). */
+export const ULINES: [string, string][] = [['aalto', 'Aaltoviiva'], ['tupla', 'Kaksoisviiva'], ['tussi', 'Tussiviiva'], ['ympyra', 'Ympyröi'], ['yli', 'Yliviivaa']];
+const ULine = TMark.create({
+  name: 'uline',
+  excludes: 'uline',
+  inclusive: false,
+  addAttributes: () => ({ u: { default: 'aalto', parseHTML: (el) => el.getAttribute('data-u'), renderHTML: (a) => ({ 'data-u': a.u }) } }),
+  parseHTML: () => [{ tag: 'span[data-u]', getAttrs: (el) => (ULINES.some(([k]) => k === el.getAttribute('data-u')) ? null : false) }],
   renderHTML: ({ HTMLAttributes }) => ['span', HTMLAttributes, 0],
 });
 // ylä- ja alaindeksi (H₂O, m²) tekstin sekaan; Ctrl+. ja Ctrl+,
@@ -591,7 +621,7 @@ const ITEMS: Item[] = [
     if (t.trim()) e.chain().setTextSelection($from.end()).insertContent(/\s$/.test(t) ? ':: ' : ' :: ').run();
     else e.chain().insertContent(' :: ').setTextSelection($from.start()).run();
   } },
-  { key: 'muista', label: 'Muista!-laatikko', hint: 'Tärkein asia näkyviin', run: (e, r) => e.chain().focus().deleteRange(r).toggleWrap('callout').run() },
+  ...BOXES.map(([key, label, hint]) => ({ key, label: label.replace('!', '') + '-laatikko', hint, run: (e: TEditor, r: Range) => (e.chain().focus().deleteRange(r).run(), box(e, key)) })),
   { key: 'avattava', label: 'Avattava osio', hint: 'Piilota yksityiskohdat', run: (e, r) => e.chain().focus().deleteRange(r).setDetails().run() },
   { key: 'taulukko', label: 'Taulukko', hint: '3 × 3', run: (e, r) => e.chain().focus().deleteRange(r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
   { key: 'kaava', label: 'Kaava', hint: 'Myös $x^2$ kirjoittamalla', run: (e, r) => (e.chain().focus().deleteRange(r).run(), newMath(e, false)) },
@@ -696,6 +726,7 @@ const extensions = [
   StarterKit.configure({ heading: { levels: [2, 3] }, link: { openOnClick: false } }),
   Mark,
   TColor,
+  ULine,
   Sub,
   Sup,
   TaskList,
@@ -766,7 +797,7 @@ const bubbleShow = ({ editor, from, to }: { editor: TEditor; from: number; to: n
 /* ---------- työkalurivi ---------- */
 const STYLES: [string, string, string][] = [['p', 'Leipäteksti', 'Tavallinen teksti'], ['h2', 'Otsikko', 'Uusi osio'], ['h3', 'Väliotsikko', 'Pienempi otsikko'], ['q', 'Lainaus', 'Sitaatti tai lähteen teksti']];
 const LISTS: [string, string, string][] = [['ul', 'Luettelo', '- alussa tekee saman'], ['ol', 'Numeroitu lista', '1. alussa tekee saman'], ['task', 'Tehtävälista', 'Ruksattavat kohdat, [] alussa']];
-const MORE = ['taulukko', 'muista', 'avattava', 'sarakkeet', 'kaavarivi', 'nettilinkki', 'linkki', 'upota', 'viiva'];
+const MORE = ['taulukko', 'muista', 'maaritelma', 'esimerkki', 'huom', 'avattava', 'sarakkeet', 'kaavarivi', 'nettilinkki', 'linkki', 'upota', 'viiva'];
 const MARKS: [string, string, string, string][] = [['strike', 'Yliviivaus', '<s>abc</s>', 'Ctrl+Shift+S'], ['superscript', 'Yläindeksi', 'x<sup>2</sup>', 'Ctrl+.'], ['subscript', 'Alaindeksi', 'x<sub>2</sub>', 'Ctrl+,'], ['code', 'Koodi', '&lt;/&gt;', 'Ctrl+E']];
 const keep = (e: React.MouseEvent) => e.preventDefault();
 /** Viimeksi käytetty korostusväri: maalausvalikon yksi napautus käyttää sitä. */
@@ -916,6 +947,7 @@ export default function Editor({ page }: { page: Page }) {
   const toggleList = (k: string) => (k === 'task' ? c().toggleTaskList().run() : k === 'ol' ? c().toggleOrderedList().run() : c().toggleBulletList().run());
   const hl = COLORS.find(([k]) => editor.isActive('highlight', { color: k }))?.[0] ?? null;
   const tc = TCOLORS.find(([k]) => editor.isActive('tcolor', { c: k }))?.[0];
+  const ul = ULINES.find(([k]) => editor.isActive('uline', { u: k }))?.[0];
   const paint = (k: string) => {
     if (editor.isActive('highlight', { color: k })) c().unsetHighlight().run();
     else c().setHighlight({ color: k }).run();
@@ -1084,7 +1116,26 @@ export default function Editor({ page }: { page: Page }) {
             <i className="sep" />
             <button className={'tb b' + on('bold')} onMouseDown={keep} onClick={() => c().toggleBold().run()} aria-label="Lihavoi" title="Lihavoi (Ctrl+B)">B</button>
             <button className={'tb i' + on('italic')} onMouseDown={keep} onClick={() => c().toggleItalic().run()} aria-label="Kursiivi" title="Kursiivi (Ctrl+I)">I</button>
-            <button className={'tb u' + on('underline')} onMouseDown={keep} onClick={() => c().toggleUnderline().run()} aria-label="Alleviivaa" title="Alleviivaa (Ctrl+U)">U</button>
+            <Drop label={<span className="u-l" data-u={ul}>U</span>} title="Alleviivaus" ariaLabel="Alleviivaus" className={'ul' + (ul || editor.isActive('underline') ? ' on' : '')} menuClass="ed-colors ed-ul">
+              {(close) => (
+                <>
+                  <button role="menuitemradio" aria-checked={editor.isActive('underline')} className="mi col" onClick={() => (c().toggleUnderline().run(), close())}>
+                    <span className="ul-a"><u>Aa</u></span>
+                    Alleviivaus <kbd>Ctrl U</kbd>
+                  </button>
+                  {ULINES.map(([k, label]) => (
+                    <button key={k} role="menuitemradio" aria-checked={ul === k} className="mi col" onClick={() => (ul === k ? c().unsetMark('uline').run() : c().setMark('uline', { u: k }).run(), close())}>
+                      <span className="ul-a"><span data-u={k}>Aa</span></span>
+                      {label}
+                    </button>
+                  ))}
+                  <button role="menuitem" className="mi col none" disabled={!ul && !editor.isActive('underline')} onClick={() => (c().unsetMark('uline').unsetUnderline().run(), close())}>
+                    <span className="nil" aria-hidden="true" />
+                    Ei viivaa
+                  </button>
+                </>
+              )}
+            </Drop>
             <Drop label={<mark className="hl-l" data-color={hl ?? lastHl}>Korosta</mark>} title="Korostusväri" className={'hl' + (hl ? ' on' : '')} menuClass="ed-colors">
               {(close) => (
                 <>

@@ -249,11 +249,13 @@ code { background: var(--card2); padding: 0px 4px; border-radius: 6px; font-size
 .ed-doc li p { margin: 0; }
 .ed-doc li::marker { color: var(--cyan); }
 .ed-doc li li { color: var(--muted); }
-.ed-doc blockquote { margin: 16px 0; padding-left: 16px; border-left: 3px solid var(--line); color: var(--muted); }
+.ed-doc blockquote { position: relative; margin: 20px 0; padding: 0 0 0 36px; border: 0; color: var(--muted); }
+.ed-doc blockquote::before { content: '\201C'; position: absolute; left: 2px; top: -4px; font-size: 44px; font-weight: 800; line-height: 1; color: var(--card3); }
 .ed-doc hr { border: 0; border-top: 2px solid var(--line); margin: 32px 0; }
 .ed-doc hr.ProseMirror-selectednode { border-top-color: var(--cyan); }
 .ed-doc strong { font-weight: 700; }
-mark { color: inherit; border-radius: 4px; padding: 0 2px; background: #FFE38C; }
+/* korostus kuin tussilla: epätasaiset päät, jatkuu rivinvaihdon yli */
+mark { color: inherit; background: #FFE38C; padding: .04em .22em; margin: 0 -.08em; border-radius: .4em .18em .45em .22em / .7em .3em .6em .35em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 mark[data-color="syaani"] { background: var(--mid); }
 mark[data-color="punainen"] { background: #F3CACE; }
 mark[data-color="vihrea"] { background: #CDEBC1; }
@@ -276,8 +278,16 @@ mark[data-color="violetti"] { background: #E3D5F4; }
 .ed-doc ul[data-type="taskList"] > li[data-checked="true"] > div { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
 .ed-doc.read ul[data-type="taskList"] > li::before { content: ''; flex: none; width: 18px; height: 18px; margin-top: 4px; border-radius: 5px; box-shadow: inset 0 0 0 1.5px var(--muted); }
 .ed-doc.read ul[data-type="taskList"] > li[data-checked="true"]::before { box-shadow: none; background: var(--cyan) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='m4.5 9.5 3 3 6-7' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 18px no-repeat; }
-.ed-doc [data-type="callout"] { margin: 16px 0; padding: 16px 20px; background: #FFF1E8; border-left: 4px solid var(--accent); border-radius: 4px var(--r2) var(--r2) 4px; }
-.ed-doc [data-type="callout"]::before { content: 'Muista!'; display: block; font-size: var(--s); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #A3400B; margin-bottom: 4px; }
+/* laatikko on pieni arkki kielekkeineen, kuten etusivun Jakso-arkki */
+.ed-doc [data-type="callout"] { --bx: var(--card2); --bt: #A3400B; position: relative; margin: 40px 0 16px; padding: 18px 24px 16px; background: var(--bx); border-radius: 0 var(--r2) var(--r2) var(--r2); }
+.ed-doc [data-type="callout"]::before { content: 'Muista!'; position: absolute; left: 0; bottom: 100%; padding: 6px 16px 0 24px; min-height: 24px; box-sizing: border-box; background: var(--bx); border-radius: 12px 12px 0 0; font-size: 11px; font-weight: 700; letter-spacing: .08em; line-height: 18px; text-transform: uppercase; color: var(--bt); }
+.ed-doc [data-type="callout"][data-kind="maaritelma"] { --bt: var(--good); }
+.ed-doc [data-type="callout"][data-kind="maaritelma"]::before { content: 'Määritelmä'; }
+.ed-doc [data-type="callout"][data-kind="esimerkki"] { --bt: var(--muted); }
+.ed-doc [data-type="callout"][data-kind="esimerkki"]::before { content: 'Esimerkki'; }
+.ed-doc [data-type="callout"][data-kind="huom"] { --bx: #F8ECED; --bt: var(--bad); }
+.ed-doc [data-type="callout"][data-kind="huom"]::before { content: 'Huom!'; }
+.ed-doc [data-type="callout"] > :first-child { margin-top: 0; }
 .ed-doc [data-type="callout"] > :last-child { margin-bottom: 0; }
 .ed-doc details, .ed-doc [data-type="details"] { margin: 16px 0; padding: 8px 16px; background: var(--card2); border-radius: var(--r2); }
 .ed-doc [data-type="details"] { display: flex; gap: 4px; }
@@ -1536,7 +1546,7 @@ i.op-chip { min-height: 0; width: 14px; height: 14px; padding: 0; border-radius:
 .tv-sivu h2 { margin: 0; font-size: var(--l); }
 .tv-sivu h2 a { color: inherit; text-decoration: none; }
 .tv-sivu h2 a:hover { text-decoration: underline; }
-.tv-muista { padding: 12px 16px; background: #FFF1E8; border-left: 4px solid var(--accent); border-radius: 4px var(--r2) var(--r2) 4px; white-space: pre-line; }
+.tv-muista { padding: 12px 16px; background: var(--card2); border-radius: var(--r2); white-space: pre-line; }
 .tv-muista b { display: block; font-size: var(--s); letter-spacing: .06em; text-transform: uppercase; color: #A3400B; margin-bottom: 2px; }
 .tv-hl { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
 .tv-hl mark { padding: 0 2px; border-radius: 3px; color: inherit; }
@@ -1709,3 +1719,14 @@ i.op-chip { min-height: 0; width: 14px; height: 14px; padding: 0; border-radius:
   .nnb-go { flex: 1; justify-content: center; }
   .nnb { margin-bottom: 16px; }
 }
+
+/* alleviivaukset kuin kynällä */
+[data-u="aalto"] { text-decoration: underline wavy var(--bad); text-decoration-thickness: 1.5px; text-underline-offset: 4px; text-decoration-skip-ink: none; }
+[data-u="tupla"] { text-decoration: underline double currentColor; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+[data-u="yli"] { text-decoration: line-through var(--bad); text-decoration-thickness: 2px; }
+[data-u="tussi"] { padding-bottom: .12em; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M1 6.5C18 4.6 39 5.2 58 4.4S88 4.2 99 3.6' fill='none' stroke='%23AD343E' stroke-width='3.2' stroke-linecap='round' vector-effect='non-scaling-stroke' opacity='.85'/%3E%3C/svg%3E") 0 100% / 100% .42em no-repeat; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+[data-u="ympyra"] { padding: .3em .5em; margin: 0 -.25em; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 40' preserveAspectRatio='none'%3E%3Cpath d='M58 4.5C32 2.4 6 7.5 3.2 19.5 1 30 26 37.6 54 36.2 79 35 98 28 96.6 17.4 95.4 8.6 74 3.2 44 5.8' fill='none' stroke='%23AD343E' stroke-width='1.8' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.tb.ul .u-l { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.tb.ul .u-l[data-u] { text-decoration: none; }
+.ed-ul .ul-a { width: 32px; text-align: center; font-weight: 700; font-size: 16px; }
+.ed-ul kbd { margin-left: auto; font-size: 11px; color: var(--muted); }
