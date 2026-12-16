@@ -36,6 +36,9 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
+## Viimeisin muutos (16.12., ei julkaistu)
+- Etusivu: Koeviikko ja Muistiaikajana siirretty oikeaan sarakkeeseen Jakso-arkin alle (`.board-r`); arkki ja Tänään-paneeli eivät enää veny (`align-self: start`), joten tyhjää väliä ei jää. Odottaa käyttäjän lupaa julkaisuun.
+
 ## Ideoita seuraavaksi (ei sovittu)
 - Drive-synkan testaus oikealla tilillä (käyttäjä testaa itse).
 - Koeviikon iso "Koeviikko N pv" -otsikko (tarjottu, ei tehty).

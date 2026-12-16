@@ -192,6 +192,7 @@ export function Home() {
           )}
         </aside>
 
+        <div className="board-r">
         <section className="sheet-t">
           <div className="tab">
             <h1>Jakso {jn}</h1>
@@ -253,9 +254,7 @@ export function Home() {
           </ol>
           {nowMods.length > 0 && <Jatka d={d} mods={nowMods} />}
         </section>
-      </div>
-
-      <ExamPlan d={d} />
+        <ExamPlan d={d} />
 
       <section className="sheet">
         <div className="sec-h">
@@ -274,6 +273,8 @@ export function Home() {
         </div>
         <Timeline d={d} now={now} mem={mem} />
       </section>
+        </div>
+      </div>
       {lk && <LaksyDialog {...lk} onClose={() => setLk(null)} />}
     </>
   );
