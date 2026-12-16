@@ -230,6 +230,11 @@ code { background: var(--card2); padding: 0px 4px; border-radius: 6px; font-size
 .ed-more { display: grid; grid-template-columns: repeat(3, 1fr); width: min(690px, calc(100vw - 16px)); }
 @media (max-width: 760px) { .ed-more { grid-template-columns: 1fr 1fr; } }
 .ed-more .mh, .ed-more .mi-row { grid-column: 1 / -1; }
+.ed-ai { grid-template-columns: 1fr; width: min(340px, calc(100vw - 16px)); }
+.ed-ai .ai-tip { grid-column: 1 / -1; margin: 0; padding: 4px 12px 8px; }
+div.ai-tip { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px; max-width: 340px; }
+div.ai-tip p { margin: 0; line-height: 1.5; }
+.ed-bubble .ai-b { display: inline-flex; align-items: center; gap: 6px; }
 .ed-more .mi-row { display: flex; gap: 4px; padding: 0 6px 2px; }
 .ed-more .mi-row .tb { min-width: 52px; font-weight: 500; font-size: var(--m); }
 .ed-more .mi-row .tb.on { background: var(--text); color: var(--card); }
@@ -326,10 +331,16 @@ mark[data-color="violetti"] { background: #E3D5F4; }
 .ed-bubble .sep { width: 1px; margin: 8px 4px; background: var(--line); }
 .ed-bubble .card-btn { padding: 0 14px; font-weight: 700; }
 @media (max-width: 600px) { .ed-bubble .card-btn { padding: 0 10px; } }
-.ed-bubble.off { visibility: hidden; }
+.ed-bubble.off, body.ed-pop .ed-bubble { visibility: hidden !important; }
 .ed-card { position: fixed; z-index: 60; display: flex; flex-direction: column; gap: 12px; padding: 16px; background: var(--card); border-radius: var(--r2); box-shadow: 0 12px 36px rgba(0,50,73,.22), 0 0 0 1px var(--line); }
+.ed-ex-h { display: flex; flex-direction: column; gap: 2px; }
+.ed-ex-h .eyebrow { margin: 0; }
 .ed-ex-q { margin: 0; font-style: italic; overflow-wrap: anywhere; }
-.ed-ex-t { margin: 0; line-height: 1.55; max-height: 40vh; overflow: auto; }
+.ed-ex-t { margin: 0; line-height: 1.55; max-height: 40vh; overflow: auto; white-space: pre-wrap; }
+.ed-ex-wait { margin: 0; }
+.ed-ex-cards { margin: 0; padding: 0; list-style: none; max-height: 34vh; overflow: auto; border-top: 1px solid var(--line); }
+.ed-ex-cards li { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: var(--m); }
+.ed-ex-cards li > :first-child { font-weight: 700; }
 .ed-card label { display: flex; flex-direction: column; gap: 4px; }
 .ed-card textarea { width: 100%; min-height: 0; resize: vertical; font: inherit; font-size: var(--m); }
 /* kaavat */

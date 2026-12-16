@@ -28,9 +28,14 @@ import { livePages } from '../lib/db';
 import { pageTitle, TYPE_LABEL } from '../lib/title';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Drop } from './Drop';
+import { MathText } from './MathText';
 import { Drawing, insertDrawing } from './Drawing';
 import { DrawBar, loadPen, savePen, InkLayer, type Ink, type Pen } from './Ink';
-import { explainText, hasKey } from '../lib/ai';
+import { explainText, hasKey, makeCards, rewriteText, type Rewrite } from '../lib/ai';
+import { getHTMLFromFragment } from '@tiptap/core';
+import { mdToHtml, noteMd } from '../lib/note';
+import { startJob } from '../lib/jobs';
+import { go, href as routeHref } from '../lib/router';
 import { BlockGrip, Column, Columns, delBlock, dupBlock, inColumns, moveBlock, onGrip, PageEmbed, PageLink, TEMPLATES, twoColumns, unwrapColumns, type Grip } from './editorBlocks';
 
 /* ---------- omat palat ---------- */
@@ -767,6 +772,15 @@ const cardFrom = (t: string) => {
   const m = /^([^\n:–—=]{2,60}?)\s*(?::|\s[–—-]\s|\s=\s)\s*([\s\S]{2,})$/.exec(t);
   return m ? { front: m[1].trim(), back: m[2].trim() } : { front: '', back: t };
 };
+type AiMode = 'selita' | 'kortit' | Rewrite;
+const AI_SEL: [AiMode, string, string][] = [
+  ['selita', 'Selitä', 'Mitä tämä tarkoittaa, esimerkin kanssa'],
+  ['selkeyta', 'Selkeytä', 'Sama asia selkeämmin kirjoitettuna'],
+  ['tiivista', 'Tiivistä', 'Tärkeimmät asiat lyhyesti'],
+  ['korjaa', 'Korjaa kieli', 'Kirjoitusvirheet pois, muu ennallaan'],
+  ['kortit', 'Tee kortit', 'Kertauskortit tästä kohdasta'],
+];
+const AI_TITLE: Record<AiMode, string> = { selita: 'Selitys', selkeyta: 'Selkeämmin', tiivista: 'Tiivistelmä', korjaa: 'Korjattu kieli', kortit: 'Kortit' };
 type CardDraft = { front: string; back: string; quote: string; x: number; y: number; top: number } | null;
 const cardPos = (c: { x: number; y: number; top: number }, h = 350) => {
   const w = Math.min(360, innerWidth - 16);
@@ -860,10 +874,10 @@ export default function Editor({ page }: { page: Page }) {
   curPage = page.id;
   const [draft, setDraft] = useState<CardDraft>(null);
   const [link, setLink] = useState<LinkDraft>(null);
-  const [ex, setEx] = useState<{ quote: string; from: number; to: number; x: number; y: number; top: number; text?: string; err?: string } | null>(null);
+  const [ex, setEx] = useState<{ mode: AiMode; quote: string; md: string; from: number; to: number; x: number; y: number; top: number; text?: string; err?: string; cards?: { front: string; back: string }[]; undo?: () => void; whole?: boolean } | null>(null);
   const exAbort = useRef<AbortController | null>(null);
-  const [pal, setPal] = useState(false);
-  const palOn = useRef(false);
+  const [pal, setPal] = useState<boolean | 'ai'>(false);
+  const palOn = useRef<boolean | 'ai'>(false);
   palOn.current = pal;
   const showBubble = useRef((p: Parameters<typeof bubbleShow>[0]) => {
     const v = bubbleShow(p);
@@ -965,6 +979,12 @@ export default function Editor({ page }: { page: Page }) {
     return () => (clearTimeout(t), removeEventListener('pointerdown', off), removeEventListener('scroll', off, true), removeEventListener('keydown', key));
   }, [grip, editor]);
 
+  // valintapalkki pois, kun tekoälyn, kortin tai linkin ikkuna on auki (BubbleMenu ei päivitä luokkaansa)
+  useEffect(() => {
+    const on = !!(draft || link || ex);
+    document.body.classList.toggle('ed-pop', on);
+    return () => document.body.classList.remove('ed-pop');
+  }, [draft, link, ex]);
   if (!editor) return null;
   const on = (name: string, attrs?: Record<string, unknown>) => (editor.isActive(name, attrs) ? ' on' : '');
   const c = () => editor.chain().focus();
@@ -1023,23 +1043,49 @@ export default function Editor({ page }: { page: Page }) {
     setDraft({ ...cardFrom(quote), quote, x: a.left, y: b.bottom, top: a.top });
   };
   const closeCard = () => (setDraft(null), editor.commands.focus());
-  // Selitä: maalattu kohta tekoälylle vain napin painalluksesta
-  const explain = async () => {
-    const { from, to } = editor.state.selection;
+  // Tekoäly: maalattu kohta (tai koko muistiinpano) tekoälylle vain napin painalluksesta, käyttäjän omalla avaimella
+  const runAi = async (mode: AiMode, whole = false) => {
     const d = editor.state.doc;
+    const { from, to } = whole ? { from: 0, to: d.content.size } : editor.state.selection;
     const quote = d.textBetween(from, to, '\n', leafText).trim();
-    if (!quote) return;
-    const a = editor.view.coordsAtPos(from), b = editor.view.coordsAtPos(to);
-    const ctx = d.textBetween(Math.max(0, from - 1500), from, '\n', leafText) + ' [' + quote + '] ' + d.textBetween(to, Math.min(d.content.size, to + 1500), '\n', leafText);
+    if (!quote) return toast(whole ? 'Muistiinpanossa ei ole vielä tekstiä.' : 'Maalaa ensin kohta tekstistä.');
+    const md = noteMd(getHTMLFromFragment(d.slice(from, to).content, editor.schema)).trim() || quote;
+    const a = editor.view.coordsAtPos(whole ? 1 : from), b = editor.view.coordsAtPos(whole ? 1 : to);
     exAbort.current?.abort();
     const ac = (exAbort.current = new AbortController());
-    setEx({ quote, from, to, x: a.left, y: b.bottom, top: a.top });
+    setPal(false);
+    setEx({ mode, quote, md, from, to, x: a.left, y: b.bottom, top: a.top, ...(whole ? { whole: true } : {}) });
     try {
-      const text = (await explainText(quote, ctx, pageTitle(page), ac.signal)).trim();
-      if (!ac.signal.aborted) setEx((e) => e && { ...e, text });
+      if (mode === 'selita') {
+        const ctx = d.textBetween(Math.max(0, from - 1500), from, '\n', leafText) + ' [' + quote + '] ' + d.textBetween(to, Math.min(d.content.size, to + 1500), '\n', leafText);
+        const text = (await explainText(quote, ctx, pageTitle(page), ac.signal)).trim();
+        if (!ac.signal.aborted) setEx((e) => e && { ...e, text });
+      } else if (mode === 'kortit') {
+        const cards = (await makeCards(pageTitle(page), md, () => {}, ac.signal)).slice(0, 30);
+        if (ac.signal.aborted) return;
+        const r = addCardsUndo(cards.map((c) => ({ ...c, pageId: page.id, quote: quote.slice(0, 300) })));
+        setEx((e) => e && { ...e, cards, text: r.n ? `${plural(r.n, 'kortti', 'korttia')} lisätty kertaukseen.` : 'Uusia kortteja ei tullut: samat ovat jo olemassa.', undo: r.n ? r.undo : undefined });
+      } else {
+        const text = await rewriteText(mode, md, pageTitle(page), ac.signal);
+        if (!ac.signal.aborted) setEx((e) => e && { ...e, text });
+      }
     } catch (err) {
-      if (!ac.signal.aborted) setEx((e) => e && { ...e, err: err instanceof Error ? err.message : 'Selitys ei onnistunut.' });
+      if (!ac.signal.aborted) setEx((e) => e && { ...e, err: err instanceof Error ? err.message : 'Tekoäly ei vastannut.' });
     }
+  };
+  /** Uusi teksti maalatun kohdan tilalle tai sen perään. Kumoa palauttaa entisen. */
+  const exPut = (how: 'korvaa' | 'alle' | 'alkuun') => {
+    if (!ex?.text) return;
+    const html = mdToHtml(ex.text);
+    const size = editor.state.doc.content.size;
+    if (how === 'korvaa') editor.chain().insertContentAt({ from: ex.from, to: Math.min(ex.to, size) }, html).run();
+    else if (how === 'alkuun') editor.chain().insertContentAt(0, `<div data-type="callout"><p><strong>Tiivistelmä</strong></p>${html}</div>`).run();
+    else {
+      const $to = editor.state.doc.resolve(Math.min(ex.to, size));
+      editor.chain().insertContentAt($to.depth ? $to.after(1) : $to.pos, html).run();
+    }
+    toast(how === 'korvaa' ? 'Teksti vaihdettu.' : 'Teksti lisätty.', { label: 'Kumoa', run: () => editor.commands.undo() });
+    closeEx();
   };
   const closeEx = () => (exAbort.current?.abort(), setEx(null), editor.commands.focus());
   const exToNote = () => {
@@ -1057,6 +1103,11 @@ export default function Editor({ page }: { page: Page }) {
     setDraft({ front: q.length > 160 ? q.slice(0, 160) + '…' : q, back: ex.text, quote: q, x: ex.x, y: ex.y, top: ex.top });
     exAbort.current?.abort();
     setEx(null);
+  };
+  const pageAi = (kind: 'cards' | 'quiz' | 'map') => {
+    void startJob(page.id, kind);
+    const where = kind === 'cards' ? 'kortit' : kind === 'quiz' ? 'visa' : '';
+    toast(kind === 'map' ? 'Tekoäly tekee ajatuskarttaa. Se tulee omaksi sivukseen.' : `Tekoäly tekee ${kind === 'cards' ? 'kortteja' : 'visaa'} taustalla.`, where ? { label: 'Näytä', run: () => go(`sivu/${page.id}/${where}`) } : undefined);
   };
   const doc = editor.state.doc;
   const count = docCount(doc);
@@ -1246,6 +1297,33 @@ export default function Editor({ page }: { page: Page }) {
                 </>
               )}
             </Drop>
+            <Drop label={<span className="drop-l">Tekoäly</span>} title="Tekoäly omalla avaimellasi" className="ai-dd" menuClass="ed-more ed-ai">
+              {(close) =>
+                hasKey() ? (
+                  <>
+                    <span className="mh small muted">Koko muistiinpanosta</span>
+                    {([
+                      ['Tiivistelmä alkuun', 'Tärkeimmät asiat laatikkoon sivun alkuun', () => void runAi('tiivista', true)],
+                      ['Tee kortit', 'Kertauskortit koko sivusta', () => pageAi('cards')],
+                      ['Tee visa', '10 kysymystä, joilla testaat itsesi', () => pageAi('quiz')],
+                      ['Tee ajatuskartta', 'Sivun asiat kartaksi', () => pageAi('map')],
+                    ] as const).map(([l, h, run]) => (
+                      <button key={l} role="menuitem" className="mi" onClick={() => (close(), run())}>
+                        <b>{l}</b>
+                        <span className="small muted">{h}</span>
+                      </button>
+                    ))}
+                    <span className="mh small muted">Tekstin kohdasta</span>
+                    <p className="ai-tip small muted">Maalaa kohta, niin saat sen selitettynä, selkeämpänä tai tiivistettynä.</p>
+                  </>
+                ) : (
+                  <div className="ai-tip">
+                    <p className="small">Tekoäly selittää, tiivistää ja tekee kortteja muistiinpanoistasi. Se toimii omalla ilmaisella avaimellasi, eikä mitään lähetetä ilman että painat nappia.</p>
+                    <a className="btn" href={routeHref('asetukset')} onClick={close}>Ota käyttöön asetuksista</a>
+                  </div>
+                )
+              }
+            </Drop>
             <i className="sep" />
             <button className="tb draw-b" onMouseDown={keep} onClick={startDraw} title="Piirrä kynällä tai tussilla tekstin päälle" aria-label="Piirrä">
               <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16l1-4 8.5-8.5a2.1 2.1 0 0 1 3 3L8 15l-4 1z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /><path d="M2.5 18.5c2-1.2 3.6-1.2 5 0s3 1.2 5 0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
@@ -1306,7 +1384,18 @@ export default function Editor({ page }: { page: Page }) {
         </div>
       )}
       <BubbleMenu editor={editor} className={'ed-bubble' + (draft || link || ex ? ' off' : '')} shouldShow={showBubble}>
-        {pal ? (
+        {pal === 'ai' ? (
+          <>
+            <button className="tb ic" onMouseDown={keep} onClick={() => setPal(false)} aria-label="Takaisin" title="Takaisin">
+              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 4 6 9l5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>
+            {AI_SEL.map(([k, label, hint]) => (
+              <button key={k} className="tb card-btn" onMouseDown={keep} onClick={() => void runAi(k)} title={hint}>
+                {label}
+              </button>
+            ))}
+          </>
+        ) : pal ? (
           <>
             <button className="tb ic" onMouseDown={keep} onClick={() => setPal(false)} aria-label="Takaisin" title="Takaisin">
               <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 4 6 9l5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -1333,8 +1422,9 @@ export default function Editor({ page }: { page: Page }) {
             <i className="sep" />
             <button className="tb card-btn" onMouseDown={keep} onClick={openCard}>Tee kortti</button>
             {hasKey() && (
-              <button className="tb card-btn" onMouseDown={keep} onClick={explain} title="Tekoäly selittää maalatun kohdan omalla avaimellasi">
-                Selitä
+              <button className="tb card-btn ai-b" onMouseDown={keep} onClick={() => setPal('ai')} title="Selitä, selkeytä, tiivistä, korjaa kieli tai tee kortit – omalla avaimellasi">
+                Tekoäly
+                <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3.5 2 6.5 5 3.5 8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </button>
             )}
             {gapOk && (
@@ -1425,23 +1515,54 @@ export default function Editor({ page }: { page: Page }) {
         </div>
       )}
       {ex && (
-        <div className="ed-card ed-ex" role="dialog" aria-label="Selitys" style={cardPos(ex, 300)} onKeyDown={(e) => e.key === 'Escape' && (e.preventDefault(), closeEx())}>
-          <p className="small muted ed-ex-q">”{ex.quote.length > 140 ? ex.quote.slice(0, 140) + '…' : ex.quote}”</p>
+        <div className={'ed-card ed-ex' + (ex.whole ? ' whole' : '')} role="dialog" aria-label={AI_TITLE[ex.mode]} style={cardPos(ex, 300)} onKeyDown={(e) => e.key === 'Escape' && (e.preventDefault(), closeEx())}>
+          <div className="ed-ex-h">
+            <span className="eyebrow">{AI_TITLE[ex.mode]}</span>
+            {!ex.whole && <span className="small muted ed-ex-q">”{ex.quote.length > 90 ? ex.quote.slice(0, 90) + '…' : ex.quote}”</span>}
+          </div>
           {ex.err ? (
             <p className="bad" role="alert">{ex.err}</p>
+          ) : ex.cards ? (
+            <>
+              <p className="ed-ex-t" aria-live="polite">{ex.text}</p>
+              {ex.cards.length > 0 && (
+                <ol className="ed-ex-cards">
+                  {ex.cards.map((c, i) => (
+                    <li key={i}>
+                      <MathText text={c.front} />
+                      <MathText className="muted" text={c.back} />
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </>
           ) : ex.text ? (
-            <p className="ed-ex-t" aria-live="polite">{ex.text}</p>
+            <MathText className="ed-ex-t" text={ex.text.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/^(\s*)[-*] /gm, '$1• ')} />
           ) : (
-            <p className="muted" role="status">Tekoäly selittää…</p>
+            <p className="muted ed-ex-wait" role="status">
+              {ex.mode === 'selita' ? 'Tekoäly selittää…' : ex.mode === 'kortit' ? 'Tekoäly tekee kortteja…' : ex.mode === 'korjaa' ? 'Tekoäly tarkistaa kielen…' : ex.mode === 'tiivista' ? 'Tekoäly tiivistää…' : 'Tekoäly kirjoittaa selkeämmin…'}
+            </p>
           )}
           <div className="row">
-            {ex.text && (
+            {ex.text && !ex.err && (ex.mode === 'selita' ? (
               <>
                 <button className="btn main" autoFocus onClick={exToNote}>Lisää muistiinpanoon</button>
                 <button className="btn" onClick={exToCard}>Tee kortti</button>
               </>
-            )}
-            {ex.err && <button className="btn" autoFocus onClick={() => (editor.commands.setTextSelection({ from: ex.from, to: ex.to }), explain())}>Yritä uudelleen</button>}
+            ) : ex.mode === 'kortit' ? (
+              <>
+                <button className="btn main" autoFocus onClick={() => (closeEx(), go(`sivu/${page.id}/kortit`))}>Näytä kortit</button>
+                {ex.undo && <button className="btn" onClick={() => (ex.undo!(), toast('Kortit poistettu.'), closeEx())}>Kumoa</button>}
+              </>
+            ) : ex.whole ? (
+              <button className="btn main" autoFocus onClick={() => exPut('alkuun')}>Lisää sivun alkuun</button>
+            ) : (
+              <>
+                <button className="btn main" autoFocus onClick={() => exPut('korvaa')}>Korvaa teksti</button>
+                <button className="btn" onClick={() => exPut('alle')}>Lisää alle</button>
+              </>
+            ))}
+            {ex.err && <button className="btn" autoFocus onClick={() => (ex.whole ? runAi(ex.mode, true) : (editor.commands.setTextSelection({ from: ex.from, to: ex.to }), runAi(ex.mode)))}>Yritä uudelleen</button>}
             <button className="btn ghost" onClick={closeEx}>{ex.text ? 'Sulje' : 'Peruuta'}</button>
           </div>
         </div>

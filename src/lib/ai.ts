@@ -423,6 +423,24 @@ Vastaa lyhyesti (enintään 100 sanaa) ja selkeästi: mitä kohta tarkoittaa, ja
   });
 }
 
+export type Rewrite = 'selkeyta' | 'tiivista' | 'korjaa';
+const REWRITE: Record<Rewrite, string> = {
+  selkeyta: 'Kirjoita kohta selkeämmin: lyhyet virkkeet, looginen järjestys, vaikeat sanat auki. Säilytä kaikki tiedot ja kaavat. Saat käyttää luetteloa, jos asia on luettelomainen.',
+  tiivista: 'Tiivistä kohta muistiinpanoksi: tärkeimmät asiat lyhyinä ranskalaisina viivoina (- alkuun), avainsanat **lihavoituna**. Enintään kolmannes alkuperäisen pituudesta.',
+  korjaa: 'Korjaa vain kirjoitus-, kielioppi- ja välimerkkivirheet. Älä muuta sisältöä, sanavalintoja tai rakennetta muuten. Jos virheitä ei ole, palauta teksti sellaisenaan.',
+
+};
+/** Maalattu kohta kirjoitettuna uudelleen (selkeämmin, tiivistettynä tai kieli korjattuna). Palauttaa Markdownia. */
+export function rewriteText(mode: Rewrite, text: string, title: string, signal?: AbortSignal): Promise<string> {
+  return ask({
+    signal,
+    maxTokens: 4000,
+    system: `Muokkaat opiskelijan muistiinpanoa. ${REWRITE[mode]} ${LANG} ${ONLY}
+Kaavat $…$-merkkien väliin LaTeXina. Palauta pelkkä teksti Markdownina, ilman johdantoa, otsikkoa tai lainausmerkkejä.`,
+    user: `Muistiinpano: ${title}\n\nKohta:\n${text.slice(0, 12000)}`,
+  }).then((t) => t.trim().replace(/^```(?:markdown|md)?\n?|\n?```$/g, '').trim());
+}
+
 /** Näkeekö valittu palvelu kuvia (Groqin mallit eivät). */
 export const canSee = (s = loadAi()) => hasKey(s) && s.provider !== 'groq';
 
