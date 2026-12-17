@@ -1835,3 +1835,5 @@ i.op-chip { min-height: 0; width: 14px; height: 14px; padding: 0; border-radius:
 @media (min-width: 1001px) and (min-height: 820px) {
   .today { position: sticky; top: 92px; height: calc(100vh - 116px); height: calc(100dvh - 116px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #FFFFFF33 transparent; }
 }
+/* Laskuvihko saa leveämmän näkymän */
+main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
