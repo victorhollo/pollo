@@ -25,6 +25,18 @@ export function field(latex: string, cls = ''): Field {
   mf.placeholder = '\\text{kaava}';
   mf.value = latex;
 
+  let dead = false;
+  mf.addEventListener(
+    'compositionend',
+    (e) => {
+      if (!dead) return;
+      dead = false;
+      if (!e.data || e.data[0] !== '^') return;
+      e.stopImmediatePropagation();
+      e.composedPath()[0].dispatchEvent(new CompositionEvent('compositionend', { data: e.data.slice(1), bubbles: true, composed: true }));
+    },
+    true,
+  );
   mf.addEventListener(
     'keydown',
     (e) => {
@@ -34,8 +46,17 @@ export function field(latex: string, cls = ''): Field {
         e.preventDefault();
         e.stopImmediatePropagation();
         mf.executeCommand('moveToSuperscript');
+        dead = true;
         return;
       }
+      // selain lähettää ^-merkin vielä perään: pudotetaan se, ettei potenssi tuplaannu
+      if (dead && e.key === '^') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        dead = false;
+        return;
+      }
+      if (!['Shift', 'Dead', 'Process', 'Unidentified'].includes(e.key)) dead = false;
       // / maalatun kohdan kanssa: kasvatetaan valintaa kokonaisiin paloihin, ettei ^ katoa murtolukuun
       if (e.key !== '/' || mf.selectionIsCollapsed) return;
       const v0 = mf.value;
