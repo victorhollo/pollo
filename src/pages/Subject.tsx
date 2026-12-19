@@ -1,7 +1,7 @@
 import { Ring, hueStyle } from '../components/ui';
 import { cardsOfModule, jaksoLabel, pagesOf, updateSubject, useData } from '../lib/db';
 import { href } from '../lib/router';
-import { readH } from '../lib/harjoitus';
+import { kindSummary, KINDS, readH, type HKind, type HResult } from '../lib/harjoitus';
 import { daysTo, memory, plural } from '../lib/stats';
 import { examsOf, nextYo } from '../lib/yo';
 import { longDay } from '../components/DatePick';
@@ -64,10 +64,22 @@ export function SubjectPage({ id }: { id: string }) {
         return (
           <section className="gap24" aria-label="Vastausharjoitusten pisteet">
             <h2>Vastausharjoitukset</h2>
+            <ul className="hj-sum">
+              {[...rs.reduce((m, x) => m.set(x.h.kind, [...(m.get(x.h.kind) ?? []), x.r]), new Map<HKind, HResult[]>())].map(([kind, list]) => {
+                const k = kindSummary(list);
+                return (
+                  <li key={kind} className="small">
+                    <b>{KINDS[kind].label.replace(/ \(\d+ p\)/, '')}</b>: viimeisimmät {k.now} % pisteistä
+                    {k.change != null && <span className={'hj-d' + (k.change > 0 ? ' up' : k.change < 0 ? ' down' : '')}> ({k.change > 0 ? '+' : k.change < 0 ? '−' : '±'}{Math.abs(k.change)} %-yks.)</span>}
+                    {k.weakest && <> · heikoin osa-alue: {k.weakest.name} ({k.weakest.pct} %)</>}
+                  </li>
+                );
+              })}
+            </ul>
             <ol className="hj-hist">
               {rs.map(({ p, r }) => (
                 <li key={p.id + r.at}>
-                  <span className="date">{new Date(r.at).toLocaleDateString('fi-FI')}</span>
+                  <span className="date">{new Date(r.at).toLocaleDateString('fi-FI')}{r.rev ? ' · korjattu' : ''}</span>
                   <a className="ell" href={href(`sivu/${p.id}`)}>{pageTitle(p)}</a>
                   <span className="bar"><i style={{ width: `${(100 * r.points) / r.max}%` }} /></span>
                   <b>{r.points.toLocaleString('fi-FI')}/{r.max}</b>

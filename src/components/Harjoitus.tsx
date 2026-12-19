@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from '../App';
 import { hasKey } from '../lib/ai';
 import { addCardsUndo, getData, moduleOfPage, subjectOf, updatePage, useData, type Data, type Page } from '../lib/db';
-import { countChars, gradeAnswer, kindFor, KINDS, newHarjoitus, makeAnswerTask, pointsIn, readH, type Graded, type Harjoitus as H, type HKind } from '../lib/harjoitus';
+import { countChars, gradeAnswer, kindFor, KINDS, makeModel, newHarjoitus, makeAnswerTask, pointsIn, readH, type Graded, type Harjoitus as H, type HKind } from '../lib/harjoitus';
 import { href } from '../lib/router';
 import { retrievability } from '../lib/srs';
 
@@ -30,13 +30,14 @@ const mmss = (ms: number) => {
 export function Harjoitus({ page }: { page: Page }) {
   const d = useData()!;
   const [h, setH] = useState<H>(() => readH(page.body) ?? newHarjoitus(kindFor(subjectOf(d, moduleOfPage(d, page.id))?.code)));
-  const [busy, setBusy] = useState<'task' | 'grade' | null>(null);
+  const [busy, setBusy] = useState<'task' | 'grade' | 'model' | null>(null);
   const [topic, setTopic] = useState('');
   const [err, setErr] = useState('');
   const [fresh, setFresh] = useState<Graded | null>(null);
   const [pick, setPick] = useState<boolean[]>([]);
   const [now, setNow] = useState(Date.now());
   const abort = useRef<AbortController | null>(null);
+  const answerRef = useRef<HTMLTextAreaElement>(null);
   const timer = useRef<number | undefined>(undefined);
 
   // tallennus: pieni viive kirjoittaessa, heti sivulta poistuttaessa
@@ -72,8 +73,12 @@ export function Harjoitus({ page }: { page: Page }) {
   const kivet = kivetOf(d, page);
   const { chars, bare, words } = countChars(h.answer);
   const last = h.results.at(-1);
+  const prevR = last?.rev ? h.results.at(-2) : undefined;
+  const baseR = h.base != null ? h.results.find((r) => r.at === h.base) : undefined;
+  const improving = !!baseR && h.answer !== baseR.answer;
+  const delta = (a: number, b: number) => (a > b ? `+${fmt(a - b)}` : a < b ? `−${fmt(b - a)}` : '±0');
 
-  const run = async <T,>(what: 'task' | 'grade', f: (s: AbortSignal) => Promise<T>) => {
+  const run = async <T,>(what: 'task' | 'grade' | 'model', f: (s: AbortSignal) => Promise<T>) => {
     setErr('');
     setBusy(what);
     abort.current = new AbortController();
@@ -93,12 +98,13 @@ export function Harjoitus({ page }: { page: Page }) {
 
   const grade = async () => {
     flush();
-    const g = await run('grade', (s) => gradeAnswer(latest.current, s));
+    const base = latest.current.base != null ? latest.current.results.find((r) => r.at === latest.current.base) : undefined;
+    const g = await run('grade', (s) => gradeAnswer(latest.current, s, base));
     if (!g) return;
     const { kivet: _k, ...r } = g;
     // tallennetaan suoraan sivulle, vaikka käyttäjä olisi jo siirtynyt muualle
     const cur = readH(getData().pages.find((p) => p.id === page.id)?.body ?? '') ?? latest.current;
-    const next = { ...cur, results: [...cur.results, { ...r, at: Date.now(), answer: cur.answer }] };
+    const next = { ...cur, results: [...cur.results, { ...r, at: Date.now(), answer: cur.answer, ...(base ? { rev: true } : {}) }], base: undefined };
     latest.current = next;
     setH(next);
     updatePage(page.id, { body: JSON.stringify(next) });
@@ -114,8 +120,21 @@ export function Harjoitus({ page }: { page: Page }) {
     setFresh({ ...fresh, kivet: [] });
   };
 
+  const model = async () => {
+    flush();
+    const m = await run('model', (s) => makeModel(latest.current, s));
+    if (m) set({ model: m }, true);
+  };
+
+  const improve = () => {
+    if (!last) return;
+    set({ base: last.at }, true);
+    answerRef.current?.focus();
+    answerRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  };
+
   const again = () => {
-    set({ answer: '', started: undefined }, true);
+    set({ answer: '', started: undefined, base: undefined }, true);
     setFresh(null);
     toast('Edellinen vastaus on tallessa arvion kanssa.');
   };
@@ -187,7 +206,15 @@ export function Harjoitus({ page }: { page: Page }) {
             <button className="btn go" onClick={() => set({ started: Date.now() }, true)}>Aloita {h.timeLimit} min</button>
           ))}
       </div>
+      {baseR && (
+        <div className="card inset hj-imp" aria-label="Korjattava versio">
+          <b>Parannat vastausta, joka sai {fmt(baseR.points)}/{baseR.max} p</b>
+          {baseR.fix.length > 0 && <ul>{baseR.fix.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+          <span className="small muted">Muokkaa vastausta alla ja arvioi uudelleen. Alkuperäinen versio on tallessa.</span>
+        </div>
+      )}
       <textarea
+        ref={answerRef}
         className="hj-answer"
         aria-label="Vastaus"
         rows={14}
@@ -211,20 +238,29 @@ export function Harjoitus({ page }: { page: Page }) {
       <div className="row gap24">
         {ai ? (
           <button className="btn main" disabled={busy !== null || h.answer.trim().length < 40} onClick={grade}>
-            {busy === 'grade' ? 'Arvioidaan…' : 'Arvioi tekoälyllä'}
+            {busy === 'grade' ? 'Arvioidaan…' : improving ? 'Arvioi korjattu versio' : 'Arvioi tekoälyllä'}
           </button>
         ) : (
           <span className="small muted">Lisää tekoälyavain <a href={href('asetukset')}>asetuksista</a>, niin saat pisteet ja palautteen.</span>
         )}
         {busy && <button className="btn ghost" onClick={() => abort.current?.abort()}>Keskeytä</button>}
-        {last && h.answer.trim() && h.answer === last.answer && <button className="btn" onClick={again}>Uusi yritys</button>}
+        {last && h.answer.trim() && h.answer === last.answer && h.base == null && (
+          <>
+            <button className="btn" onClick={improve}>Paranna tätä vastausta</button>
+            <button className="btn ghost" onClick={again}>Aloita alusta</button>
+          </>
+        )}
+        {baseR && !improving && <button className="btn ghost" onClick={() => set({ base: undefined }, true)}>Peru korjaus</button>}
       </div>
 
       {last && (
         <section className="card hj-res" aria-label="Arvio">
           <div className="spread">
             <h2 className="hj-h">Arvio</h2>
-            <span className="hj-pts"><b>{fmt(last.points)}</b> / {last.max} p</span>
+            <span className="hj-pts">
+              <b>{fmt(last.points)}</b> / {last.max} p
+              {prevR && <span className={'hj-d' + (last.points > prevR.points ? ' up' : last.points < prevR.points ? ' down' : '')}> {delta(last.points, prevR.points)} edelliseen versioon</span>}
+            </span>
           </div>
           {last.feedback && <p>{last.feedback}</p>}
           <table className="hj-crit">
@@ -232,7 +268,13 @@ export function Harjoitus({ page }: { page: Page }) {
               {last.criteria.map((c) => (
                 <tr key={c.name}>
                   <th scope="row">{c.name}</th>
-                  <td className="nowrap">{fmt(c.points)}/{c.max}</td>
+                  <td className="nowrap">
+                    {fmt(c.points)}/{c.max}
+                    {(() => {
+                      const o = prevR?.criteria.find((x) => x.name === c.name);
+                      return o && o.points !== c.points ? <span className={'hj-d ' + (c.points > o.points ? 'up' : 'down')}> {delta(c.points, o.points)}</span> : null;
+                    })()}
+                  </td>
                   <td>{c.comment}</td>
                 </tr>
               ))}
@@ -256,13 +298,35 @@ export function Harjoitus({ page }: { page: Page }) {
         </section>
       )}
 
+      {last && ai && (
+        <section className="card hj-model" aria-label="Mallivastaus">
+          <div className="spread">
+            <h2 className="hj-h">Mallivastaus</h2>
+            <button className="btn ghost" disabled={busy !== null} onClick={model}>
+              {busy === 'model' ? 'Kirjoitetaan…' : h.model ? 'Kirjoita uusi' : 'Näytä mallivastaus'}
+            </button>
+          </div>
+          {!h.model && <p className="small muted">Tekoäly kirjoittaa samaan tehtävään täysiin pisteisiin tähtäävän vastauksen ja kertoo, mitä se tekee toisin kuin sinä.</p>}
+          {h.model && (
+            <>
+              {h.model.notes.length > 0 && (<><b>Mitä mallivastaus tekee toisin</b><ul>{h.model.notes.map((x, i) => <li key={i}>{x}</li>)}</ul></>)}
+              <details className="hj-mtext">
+                <summary>Lue mallivastaus ({fmt(countChars(h.model.text).chars)} merkkiä)</summary>
+                {h.model.text.split(/\n+/).filter((l) => l.trim()).map((l, i) => <p key={i}>{l}</p>)}
+              </details>
+              <span className="small muted">Mallivastaus on yksi hyvä tapa vastata, ei ainoa oikea.</span>
+            </>
+          )}
+        </section>
+      )}
+
       {h.results.length > 1 && (
         <section className="gap24" aria-label="Aiemmat yritykset">
           <h2 className="hj-h">Kehitys</h2>
           <ol className="hj-hist">
             {h.results.map((r) => (
               <li key={r.at}>
-                <span className="date">{new Date(r.at).toLocaleDateString('fi-FI')}</span>
+                <span className="date">{new Date(r.at).toLocaleDateString('fi-FI')}{r.rev ? ' · korjattu' : ''}</span>
                 <span className="bar"><i style={{ width: `${(100 * r.points) / r.max}%` }} /></span>
                 <b>{fmt(r.points)}/{r.max}</b>
               </li>

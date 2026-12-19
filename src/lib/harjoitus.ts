@@ -19,6 +19,12 @@ export interface HResult {
   good: string[];
   fix: string[];
   answer: string; // vastaus sellaisena kuin se arvioitiin, ettei mitään katoa uutta yritystä aloittaessa
+  rev?: boolean; // korjattu versio edellisestä arvioidusta vastauksesta
+}
+export interface Model {
+  text: string;
+  notes: string[]; // mitä mallivastaus tekee toisin kuin opiskelijan vastaus
+  at: number;
 }
 export interface Harjoitus {
   harjoitus: 1;
@@ -30,6 +36,8 @@ export interface Harjoitus {
   timeLimit: number; // min, 0 = ei aikaa
   started?: number;
   results: HResult[];
+  base?: number; // korjattavan arvion aika (at), kun vastausta parannetaan palautteen perusteella
+  model?: Model;
 }
 
 /** len = sallittu pituus merkkeinä ilman välilyöntejä ja rivinvaihtoja, over = YO-kokeen vähennys ylityksestä. */
@@ -113,6 +121,7 @@ export function harjoitusHtml(body: string) {
     h.material && `<h3>Aineisto</h3>${paras(h.material)}`,
     h.answer && `<h3>Vastaus</h3>${paras(h.answer)}`,
     last && `<h3>Arvio ${last.points.toLocaleString('fi-FI')}/${last.max} p</h3>${paras(last.feedback)}${last.criteria.map((c) => `<p><strong>${esc(c.name)}</strong> ${c.points}/${c.max}: ${esc(c.comment)}</p>`).join('')}`,
+    h.model && `<h3>Mallivastaus</h3>${paras(h.model.text)}${h.model.notes.map((n) => `<p>• ${esc(n)}</p>`).join('')}`,
     ...h.results.slice(0, -1).reverse().map((r) => `<h3>Aiempi yritys ${new Date(r.at).toLocaleDateString('fi-FI')}: ${r.points.toLocaleString('fi-FI')}/${r.max} p</h3>${paras(r.answer)}`),
   ]
     .filter(Boolean)
@@ -144,8 +153,12 @@ export interface Graded extends Omit<HResult, 'at' | 'answer'> {
   kivet: { front: string; back: string }[];
 }
 
-export async function gradeAnswer(h: Harjoitus, signal?: AbortSignal): Promise<Graded> {
+export async function gradeAnswer(h: Harjoitus, signal?: AbortSignal, prev?: HResult): Promise<Graded> {
   const k = KINDS[h.kind];
+  const before = prev
+    ? `\n\nTämä on korjattu versio. Edellinen versio sai ${prev.points}/${prev.max} p (${prev.criteria.map((c) => `${c.name} ${c.points}/${c.max}`).join(', ')}), ja palautteessa pyydettiin: ${prev.fix.join(' ') || '–'}
+Arvioi samalla asteikolla kuin edellinen: nosta pisteitä vain, jos vastaus oikeasti parani. Kerro "feedback"-kentän alussa, mikä parani ja mikä ei.\n\nEdellinen versio:\n${prev.answer.slice(0, 12000)}`
+    : '';
   const out = await ask({
     signal,
     json: true,
@@ -157,7 +170,7 @@ ${k.len ? `Sallittu pituus on ${k.len[0]}–${k.len[1]} merkkiä ilman välilyö
 "good": 1–3 asiaa, jotka onnistuivat. "fix": 1–3 tärkeintä parannusta seuraavaan kertaan.
 "kivet" = kompastuskivet kertauskorteiksi (0–4 kpl): toistuvia tai periaatteellisia virheitä (esim. rakenne, väite ilman perustelua, kielioppivirhe, puuttuva analyysikäsite). Kortin etupuoli on kysymys, jonka opiskelija voi kysyä itseltään ennen seuraavaa vastausta, takapuoli lyhyt oikea tapa esimerkin kanssa. Älä tee kortteja yksittäisistä kirjoitusvirheistä.
 Vastaa vain JSONina: {"points": n, "criteria": [{"name": "osa-alue", "points": n, "max": n, "comment": "lyhyt perustelu"}], "feedback": "2–4 virkkeen yleisarvio", "good": ["…"], "fix": ["…"], "kivet": [{"front": "…", "back": "…"}]}`,
-    user: `Tehtävä:\n${h.task || '(ei tehtävänantoa)'}${h.material ? `\n\nAineisto:\n${h.material.slice(0, 12000)}` : ''}\n\nOpiskelijan vastaus (${countChars(h.answer).bare} merkkiä ilman välilyöntejä):\n${h.answer}`,
+    user: `Tehtävä:\n${h.task || '(ei tehtävänantoa)'}${h.material ? `\n\nAineisto:\n${h.material.slice(0, 12000)}` : ''}\n\nOpiskelijan vastaus (${countChars(h.answer).bare} merkkiä ilman välilyöntejä):\n${h.answer}${before}`,
   });
   const j = parseJson<Partial<Graded>>(out);
   const num = (x: unknown, hi: number) => Math.max(0, Math.min(hi, Math.round(Number(x) * 2) / 2 || 0));
@@ -175,5 +188,57 @@ Vastaa vain JSONina: {"points": n, "criteria": [{"name": "osa-alue", "points": n
     good: list(j.good),
     fix: list(j.fix),
     kivet: (Array.isArray(j.kivet) ? j.kivet : []).filter((c) => c && String(c.front ?? '').trim() && String(c.back ?? '').trim()).map((c) => ({ front: String(c.front), back: String(c.back) })),
+  };
+}
+
+/** Tyypillinen pituus mallivastaukselle merkkeinä (ei YTL:n sääntö, vaan suunta tekoälylle). */
+const MODEL_LEN: Partial<Record<HKind, string>> = {
+  lukutaito: 'noin 3000–4500 merkkiä',
+  lukutaito2: 'noin 2000–3000 merkkiä',
+  kirjoitustaito: 'noin 4000–6000 merkkiä',
+  aloitus: 'yksi kappale, noin 500–800 merkkiä',
+  analyysi: 'yksi kappale, noin 600–1000 merkkiä',
+  reaali: 'noin 2000–3000 merkkiä',
+  reaali30: 'noin 3000–4500 merkkiä',
+};
+
+/** Täysiin pisteisiin tähtäävä mallivastaus samaan tehtävään ja vertailu opiskelijan viimeisimpään vastaukseen. */
+export async function makeModel(h: Harjoitus, signal?: AbortSignal): Promise<Model> {
+  const k = KINDS[h.kind];
+  const mine = h.results.at(-1)?.answer || h.answer;
+  const out = await ask({
+    signal,
+    json: true,
+    maxTokens: 9000,
+    system: `Olet kokenut äidinkielen ja ylioppilaskokeiden opettaja. Kirjoita mallivastaus, joka saisi täydet tai lähes täydet pisteet: ${k.label}.
+Osa-alueet, joilla vastaus arvioidaan: ${k.criteria.join('; ')}.
+- Noudata tehtävänantoa tarkasti.${h.material ? ' Käytä aineistoa: viittaa siihen ja lainaa lyhyesti, ja tulkitse lainaukset.' : ''}
+- Pituus: ${k.len ? `${k.len[0]}–${k.len[1]} merkkiä ilman välilyöntejä` : MODEL_LEN[h.kind] ?? 'YO-vastauksen tavallinen pituus'}.${h.kind === 'kirjoitustaito' ? ' Anna vastaukselle otsikko ensimmäiselle riville.' : ''}
+- Kirjoita kuin taitava lukiolainen, ei kuin tutkija: selkeä, luonteva ${k.lang ? 'englanti' : 'suomi'}, kappaleet erotettu tyhjällä rivillä.
+${mine.trim() ? '"notes": 3–5 konkreettista asiaa, jotka mallivastaus tekee toisin tai paremmin kuin opiskelijan vastaus (suomeksi, sinä-muodossa, viittaa mallivastauksen kohtaan).' : '"notes": 3–5 asiaa, joihin kannattaa kiinnittää huomiota mallivastauksessa (suomeksi).'}
+Vastaa vain JSONina: {"text": "mallivastaus", "notes": ["…"]}`,
+    user: `Tehtävä:\n${h.task || '(ei tehtävänantoa)'}${h.material ? `\n\nAineisto:\n${h.material.slice(0, 12000)}` : ''}${mine.trim() ? `\n\nOpiskelijan vastaus:\n${mine.slice(0, 12000)}` : ''}`,
+  });
+  const j = parseJson<{ text?: string; notes?: unknown }>(out);
+  if (!j.text?.trim()) throw new Error('Tekoäly ei kirjoittanut mallivastausta. Yritä uudelleen.');
+  return { text: String(j.text).trim(), notes: Array.isArray(j.notes) ? j.notes.map(String).filter((x) => x.trim()) : [], at: Date.now() };
+}
+
+/** Lajeittain: viimeisimmät tulokset prosentteina, muutos ja heikoin osa-alue. */
+export function kindSummary(rs: HResult[]) {
+  const pct = (r: HResult) => (100 * r.points) / (r.max || 1);
+  const recent = rs.slice(-3);
+  const older = rs.slice(-6, -3);
+  const avg = (a: HResult[]) => a.reduce((s, r) => s + pct(r), 0) / a.length;
+  const crit = new Map<string, { p: number; m: number }>();
+  for (const r of rs.slice(-5)) for (const c of r.criteria) {
+    const x = crit.get(c.name) ?? { p: 0, m: 0 };
+    crit.set(c.name, { p: x.p + c.points, m: x.m + c.max });
+  }
+  const weakest = [...crit].filter(([, x]) => x.m > 0).sort((a, b) => a[1].p / a[1].m - b[1].p / b[1].m)[0];
+  return {
+    now: Math.round(avg(recent)),
+    change: older.length ? Math.round(avg(recent) - avg(older)) : null,
+    weakest: weakest ? { name: weakest[0], pct: Math.round((100 * weakest[1].p) / weakest[1].m) } : null,
   };
 }
