@@ -15,7 +15,6 @@ import { yoDays } from '../lib/yo';
 import { nextName } from '../lib/mbImport';
 import { newNext } from './Page';
 import { fmtTime, lessonNow } from '../lib/lukkari';
-import { NewNoteBar } from './Notes';
 import { tasoOf } from '../lib/taso';
 import { GeneralHome, TasoPick } from './Yleinen';
 import { Ensiaskeleet } from '../components/Ensiaskeleet';
@@ -69,7 +68,7 @@ const groups = (xs: { m: Module; n: number | null; date: string }[]) => {
 function ExamBanner({ exams }: { exams: { m: Module; n: number | null; date: string }[] }) {
   const [a, ...rest] = groups(exams);
   return (
-    <section className="exb" aria-label="Seuraava koe">
+    <div className="exb" role="group" aria-label="Seuraava koe">
       {a.n > 1 && <span className="num">{a.n}</span>}
       <div className="exb-t">
         <h2>{a.n === 0 ? 'Koe tänään' : a.n === 1 ? 'Koe huomenna' : 'päivää kokeeseen'}</h2>
@@ -92,7 +91,7 @@ function ExamBanner({ exams }: { exams: { m: Module; n: number | null; date: str
           ))}
         </ul>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -121,7 +120,6 @@ export function Home() {
   const cur = d.settings.current;
   const { year, n: jn } = parseJakso(cur);
   const vuosi = year - d.settings.startYear + 1;
-  const now = index(d, cur);
   const mem = new Map(d.modules.map((m) => [m.id, memory(cardsOfModule(d, m.id))]));
   const nowMods = d.modules.filter((m) => inJakso(m, cur)).sort((a, b) => (a.palkki ?? 9) - (b.palkki ?? 9));
   const due = todayQueue(d).length;
@@ -134,10 +132,6 @@ export function Home() {
   const over = days.length > 0 && (daysTo(days[days.length - 1]) ?? 0) < 0;
   const soon = exams.length > 0 && exams[0].n! <= 14;
   const yo = yoDays(d)[0];
-  const weakest = d.modules
-    .filter((m) => mem.get(m.id) != null && index(d, jaksoEnd(m)) < now && mem.get(m.id)! < 0.75)
-    .sort((a, b) => mem.get(a.id)! - mem.get(b.id)!)
-    .slice(0, 3);
 
   return (
     <>
@@ -151,7 +145,7 @@ export function Home() {
         </div>
       )}
       <Ensiaskeleet mods={nowMods} />
-      {soon && <ExamBanner exams={exams} />}
+      {soon && <ExamPlan d={d} head={<ExamBanner exams={exams} />} />}
       <div className="board">
         <aside className="today">
           <div className="eyebrow">Tänään · {dayFmt(new Date())}</div>
@@ -221,7 +215,6 @@ export function Home() {
               <span className="hide-xs">{vuosi}. vuosi · </span><a href={href('jakso')}>muokkaa</a>
             </span>
           </div>
-          <NewNoteBar d={d} compact />
           <ol className="mlist">
             {nowMods.map((m, i) => (
               <ModRow key={m.id} d={d} m={m} i={i} mem={mem} laksy={(id) => setLk({ moduleId: id })} />
@@ -229,25 +222,8 @@ export function Home() {
           </ol>
           {nowMods.length > 0 && <Jatka d={d} mods={nowMods} />}
         </section>
-        <ExamPlan d={d} />
+        {!soon && <ExamPlan d={d} />}
 
-      <section className="sheet">
-        <div className="sec-h">
-          <h2>Muistiaikajana</h2>
-          <p className="muted">Kaikki moduulisi ja kuinka hyvin muistat ne nyt.</p>
-          {weakest.length > 0 && (
-            <div className="weak">
-              Haalistumassa
-              {weakest.map((m) => (
-                <a key={m.id} href={href(`kertaa?moduuli=${m.id}`)}>
-                  {m.code} {pct(mem.get(m.id)!)}
-                </a>
-              ))}
-            </div>
-          )}
-        </div>
-        <Timeline d={d} now={now} mem={mem} />
-      </section>
         </div>
       </div>
       {lk && <LaksyDialog {...lk} onClose={() => setLk(null)} />}
@@ -467,5 +443,37 @@ export function Jatka({ d, mods }: { d: Data; mods: Module[] }) {
         <p className="jt-empty muted small">Viimeksi muokatut sivut tulevat tähän, niin pääset jatkamaan yhdellä painalluksella.</p>
       )}
     </div>
+  );
+}
+
+/** Muistiaikajana: kaikki moduulit ja kuinka hyvin ne muistaa nyt (Tilastot-sivulla). */
+export function MuistiAikajana() {
+  const d = useData()!;
+  const cur = d.settings.current;
+  if (tasoOf(d) !== 'lukio' || !d.settings.startYear || !cur) return null;
+  const now = index(d, cur);
+  const mem = new Map(d.modules.map((m) => [m.id, memory(cardsOfModule(d, m.id))]));
+  const weakest = d.modules
+    .filter((m) => mem.get(m.id) != null && index(d, jaksoEnd(m)) < now && mem.get(m.id)! < 0.75)
+    .sort((a, b) => mem.get(a.id)! - mem.get(b.id)!)
+    .slice(0, 3);
+  return (
+    <section className="sheet">
+      <div className="sec-h">
+        <h2>Muistiaikajana</h2>
+        <p className="muted">Kaikki moduulisi ja kuinka hyvin muistat ne nyt.</p>
+        {weakest.length > 0 && (
+          <div className="weak">
+            Haalistumassa
+            {weakest.map((m) => (
+              <a key={m.id} href={href(`kertaa?moduuli=${m.id}`)}>
+                {m.code} {pct(mem.get(m.id)!)}
+              </a>
+            ))}
+          </div>
+        )}
+      </div>
+      <Timeline d={d} now={now} mem={mem} />
+    </section>
   );
 }

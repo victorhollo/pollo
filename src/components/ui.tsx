@@ -2,6 +2,7 @@
 import type { CSSProperties } from 'react';
 import type { Data, Module, PageType } from '../lib/db';
 import { subjectOf } from '../lib/db';
+import { href } from '../lib/router';
 
 // Ei aihekohtaisia sävyjä (design/style.md): sävy säilyy tiedoissa, mutta väri on aina muste.
 export const hueColor = (_h?: number) => 'var(--text)';
@@ -24,5 +25,18 @@ export function Ring({ v }: { v: number | null; hue?: number }) {
       {v !== null && <circle cx="22" cy="22" r={r} fill="none" stroke={v < 0.5 ? 'var(--bad)' : 'var(--cyan)'} strokeWidth="4" strokeDasharray={`${c * v} ${c}`} strokeLinecap="round" transform="rotate(-90 22 22)" />}
       <text x="22" y="26.5" textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--text)">{v === null ? '–' : Math.round(v * 100)}</text>
     </svg>
+  );
+}
+
+/** Yhteen kuuluvien sivujen välilehdet (esim. Tilastot | Viikko). */
+export function SubTabs({ items, on, label }: { items: [string, string][]; on: string; label: string }) {
+  return (
+    <nav className="tabs" aria-label={label}>
+      {items.map(([to, l]) => (
+        <a key={to} href={href(to)} className={to === on ? 'on' : ''} aria-current={to === on ? 'page' : undefined}>
+          {l}
+        </a>
+      ))}
+    </nav>
   );
 }

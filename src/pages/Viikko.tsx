@@ -3,6 +3,7 @@ import { useData } from '../lib/db';
 import { hmin } from '../lib/focus';
 import { shortDay } from '../lib/laksyt';
 import { href } from '../lib/router';
+import { SubTabs } from '../components/ui';
 import { minutesFor, plural } from '../lib/stats';
 import { pageTitle } from '../lib/title';
 import { viikko } from '../lib/viikko';
@@ -31,6 +32,7 @@ export function ViikkoPage() {
         <a href={href('')}>Etusivu</a>
       </div>
       <h1 className="h1">Viikkokooste</h1>
+      <SubTabs items={[['tilastot', 'Tilastot'], ['viikko', 'Viikko']]} on="viikko" label="Tilastot" />
       <section className="card ti-sec" aria-labelledby="vk-m">
         <div className="ti-head">
           <h2 id="vk-m">Mennyt viikko</h2>

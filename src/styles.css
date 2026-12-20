@@ -1888,3 +1888,5 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
 .ea-list li.done .ea-n { background: var(--good); border-color: var(--good); color: #fff; }
 .ea-list li.done b { color: var(--muted); font-weight: 500; }
 .ea-act { margin-top: 10px; }
+.ep-top { margin-top: 16px; }
+.ep-top .exb { padding: 0; margin: 0; background: none; }

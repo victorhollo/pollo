@@ -36,10 +36,10 @@ export function Meter({ v, label }: { v: number; label?: string }) {
   );
 }
 
-export function ExamPlan({ d }: { d: Data }) {
+export function ExamPlan({ d, head }: { d: Data; head?: React.ReactNode }) {
   const ups = upcoming(d);
   const [making, setMaking] = useState<string | null>(null);
-  if (!ups.length) return null;
+  if (!ups.length) return head ? <section className="sheet ep-top">{head}</section> : null;
   const q = todayQueue(d);
   const budget = d.settings.budget ?? 30;
   const total = minutesFor(q.length);
@@ -137,9 +137,9 @@ export function ExamPlan({ d }: { d: Data }) {
   };
 
   return (
-    <section className="sheet">
+    <section className={'sheet' + (head ? ' ep-top' : '')}>
       <div className="sec-h">
-        <h2>Koeviikko</h2>
+        {head ?? <h2>Koeviikko</h2>}
         <p className="muted" style={{ margin: 0 }}>
           Tänään noin <b>{total} min</b>
           {total > budget ? `, eli enemmän kuin aikasi ${budget} min. Tee ensin ylimmät, työ on jaettu tasaisesti kokeisiin asti.` : ` · aikasi ${budget} min.`}{' '}

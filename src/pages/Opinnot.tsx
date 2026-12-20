@@ -3,6 +3,7 @@ import { useData, type Data } from '../lib/db';
 import { fmtAvg } from '../lib/grades';
 import { aineittain, OPPIMAARA, PAIKALLINEN_OP, ryhmaOf, suunnitelma, VALINNAISET_MIN, yhteensa, yoKokoonpano, type ModInfo, type Tila } from '../lib/opinnot';
 import { href } from '../lib/router';
+import { SubTabs } from '../components/ui';
 import { guessJakso } from './Jakso';
 
 const TILA: Record<Tila, string> = { suoritettu: 'suoritettu', hylatty: 'hylätty', kesken: 'kesken', odottaa: 'odottaa arvosanaa', tuleva: 'suunniteltu' };
@@ -225,6 +226,7 @@ export function OpinnotPage() {
         <a href={href('')}>Etusivu</a>
       </div>
       <h1 className="h1">Opinnot</h1>
+      <SubTabs items={[['opinnot', 'Opinnot'], ['yo', 'YO-kokeet']]} on="opinnot" label="Opinnot" />
       {d.modules.length === 0 ? (
         <section className="card ti-sec">
           <p>Täällä näet opintopisteet, suunnitelman jaksoittain ja arvion päättöarvosanoista, kun lisäät moduuleja.</p>

@@ -3,7 +3,6 @@ import { PALAUTE_URL } from '../lib/palaute';
 import type { ReactNode } from 'react';
 import type { Data } from '../lib/db';
 import { streak } from '../lib/stats';
-import { yhteensa } from '../lib/opinnot';
 import { href } from '../lib/router';
 import { isLukio } from '../lib/taso';
 import { plural } from '../lib/stats';
@@ -21,21 +20,17 @@ const Ico = ({ children }: { children: ReactNode }) => (
 function moreLinks(d: Data): ([string, string, string] | null)[] {
   const lukio = isLukio(d);
   const putki = streak(d);
-  const bin = d.pages.filter((p) => p.deleted).length;
   return [
-    ['viikko', 'Viikko', 'Mennyt ja tuleva viikko'],
     ['kortit', 'Kortit', d.cards.length ? `${plural(d.cards.length, 'kortti', 'korttia')}, haku ja muokkaus` : 'Kaikki kortit yhdessä'],
     ['kysy', 'Kysy', 'Vastaus omista muistiinpanoista'],
     ...(lukio
       ? ([
-          ['opinnot', 'Opinnot', d.settings.current ? `${yhteensa(d, d.settings.current).done} / 150 opintopistettä` : 'Opintopisteet ja suunnitelma'],
-          ['yo', 'YO-kokeet', 'Päivät ja valmistautuminen'],
+          ['opinnot', 'Opinnot', 'Opintopisteet ja YO-kokeet'],
         ] as [string, string, string][])
       : []),
-    ['tilastot', 'Tilastot', putki ? `${plural(putki, 'päivä', 'päivää')} putkeen` : 'Putki, muisti ja arvosanat'],
+    ['tilastot', 'Tilastot', putki ? `${plural(putki, 'päivä', 'päivää')} putkeen · viikkokooste` : 'Putki, muisti ja viikkokooste'],
     null,
-    ['asetukset', 'Asetukset', 'Synkka, varmuuskopio ja tekoäly'],
-    ['roskakori', 'Roskakori', bin ? plural(bin, 'sivu', 'sivua') : 'Tyhjä'],
+    ['asetukset', 'Asetukset', 'Varmuuskopio, roskakori ja tekoäly'],
   ];
 }
 

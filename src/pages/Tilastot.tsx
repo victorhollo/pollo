@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type PointerEvent as PE, type ReactNode } 
 import { liveCards, livePages, useData, type Data } from '../lib/db';
 import { average, fmtAvg, overall } from '../lib/grades';
 import { href } from '../lib/router';
+import { SubTabs } from '../components/ui';
+import { MuistiAikajana } from './Home';
 import { hmin, studyStats } from '../lib/focus';
 import { activity, bestStreak, cardCounts, forecast, LEVELS, level, memory, minutesFor, plural, streak, subjectMemory, weekAnswers, type Day } from '../lib/stats';
 
@@ -476,6 +478,7 @@ export function TilastotPage() {
         <a href={href('')}>Etusivu</a>
       </div>
       <h1 className="h1">Tilastot</h1>
+      <SubTabs items={[['tilastot', 'Tilastot'], ['viikko', 'Viikko']]} on="tilastot" label="Tilastot" />
       <Kpis d={d} />
       <Heat d={d} />
       <Opiskelu d={d} />
@@ -487,6 +490,7 @@ export function TilastotPage() {
         <Muisti d={d} />
         <Arvosanat d={d} />
       </div>
+      <MuistiAikajana />
     </div>
   );
 }
