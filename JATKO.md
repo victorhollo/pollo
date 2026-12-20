@@ -6,7 +6,7 @@ Tilanne 19.12.2026: kierrokset 1–9 + vastausharjoituksen parannukset julkaistu
 - Kierrosten listat: `NOTES-K3.md` … `NOTES-K9.md` (kaikki rastitettu). Suunnitelma ja päätökset: `SUUNNITELMA.md`. Käsitteet: `GLOSSARY.md`. Tyyli: `design/style.md` (tyyli B "Arkki").
 
 ## Säännöt (käyttäjän toiveet)
-- Ei pushia eikä julkaisua ilman lupaa. Kysy aina ennen.
+- Julkaise aina heti muutoksen jälkeen ilman kysymistä (Victor 20.12.): push main + gh-pages + tarkistus.
 - Kirjoita lyhyesti ja selvällä suomella; käyttäjä ei ole ohjelmoija. Ei vaihe vaiheelta -raportteja.
 - Tekoäly vain napista, käyttäjän omalla avaimella, Gemini oletuksena. Mitään ei saa kadota (Kumoa, versiot, roskakori).
 - Ei tummaa tilaa, ei pyytämättömiä refaktorointeja, ei alagentteja. Krediittejä rajallisesti: tee säästeliäästi.
