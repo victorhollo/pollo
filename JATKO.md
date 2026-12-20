@@ -40,7 +40,11 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
-## Viimeisin muutos (16.12., julkaistu)
+## Viimeisin muutos (20.12., julkaistu)
+- Ensikäyttö: Ensiaskeleet-kortti + esimerkkikortit; palautelinkki (src/lib/palaute.ts, PALAUTE_URL tyhjä kunnes Google-lomake tehty); jakson aloitus siistimpi.
+- Siivous: koekortti yhdeksi etusivun ylälaitaan, Muistiaikajana → Tilastot, Lisää-valikko 5 kohtaa + välilehdet (Tilastot|Viikko, Opinnot|YO). Testi k7a vanhentunut (Roskakoriin-nappi valikossa).
+
+## Aiempi muutos (16.12., julkaistu)
 - Kierros 9: Muistiinpanot-sivu ja iso Uusi muistiinpano -nappi, editorin uudet laatikot/alleviivaukset/tussi, piirto tekstin päälle ja piirtoalue, nopeampi kortin lisäys (kaava, merkit, kuva liittämällä), koulutaso (lukio valintana), Tekoäly-valikko editoriin (selitä, selkeytä, tiivistä, korjaa kieli, kortit, visa, ajatuskartta, tiivistelmä alkuun). Lisäksi etusivun Koeviikko/Muistiaikajana oikeaan sarakkeeseen.
 
 ## Ideoita seuraavaksi (ei sovittu)
