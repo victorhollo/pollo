@@ -18,6 +18,7 @@ import { fmtTime, lessonNow } from '../lib/lukkari';
 import { tasoOf } from '../lib/taso';
 import { GeneralHome, TasoPick } from './Yleinen';
 import { Ensiaskeleet } from '../components/Ensiaskeleet';
+import { Widgets } from '../components/Widgets';
 
 const index = (d: Data, k?: string) => {
   if (!k || !d.settings.startYear) return -1;
@@ -223,6 +224,7 @@ export function Home() {
           {nowMods.length > 0 && <Jatka d={d} mods={nowMods} />}
         </section>
         {!soon && <ExamPlan d={d} />}
+        <Widgets />
 
         </div>
       </div>

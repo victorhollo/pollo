@@ -1890,3 +1890,22 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
 .ea-act { margin-top: 10px; }
 .ep-top { margin-top: 16px; }
 .ep-top .exb { padding: 0; margin: 0; background: none; }
+
+/* Etusivun omat osiot */
+.wg { display: flex; flex-direction: column; gap: 16px; }
+.wg-item > .sheet, .wg-item > .ti-sec, .wg-item > section { margin-top: 0; }
+.wg.editing .wg-item { outline: 2px dashed var(--line); outline-offset: 4px; border-radius: var(--r); }
+.wg-bar { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+.wg-bar b { margin-right: auto; }
+.wg-foot { display: flex; justify-content: center; }
+.wg-cat { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.wg-cat button { width: 100%; height: 100%; text-align: left; border: 1.5px solid var(--line); background: none; border-radius: 16px; padding: 14px 16px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; font: inherit; color: var(--text); }
+.wg-cat button:hover { border-color: var(--text); }
+.wl-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.wl-chip { display: inline-flex; align-items: center; background: var(--card2); border-radius: 99px; }
+.wl-chip a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; color: var(--text); font-weight: 600; text-decoration: none; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wl-chip button { border: 0; background: none; min-width: 36px; min-height: 44px; margin-left: -10px; cursor: pointer; color: var(--muted); font-size: 18px; }
+.wl-new { border: 1.5px dashed var(--line); background: none; border-radius: 99px; min-height: 44px; padding: 0 18px; cursor: pointer; color: var(--muted); font: inherit; font-weight: 600; }
+.wl-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.wl-form select { flex: 1 1 240px; min-height: 44px; }
+.wg-memo textarea { width: 100%; box-sizing: border-box; border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; font: inherit; resize: vertical; background: var(--bg); }

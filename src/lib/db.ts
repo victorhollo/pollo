@@ -180,6 +180,9 @@ export interface Settings {
   newPerDay?: number; // uusia kortteja kertaukseen päivässä (oletus 20)
   lukkari?: Lukkari; // lukujärjestys palkeittain
   intro?: 'done'; // ensiaskeleet-kortti piilotettu
+  home?: string[]; // etusivun omat osiot järjestyksessä
+  links?: { to: string; label: string }[]; // etusivun pikanapit
+  memo?: string; // etusivun pikamuistio
 }
 
 /** Lukujärjestys: tuntien ajat riveinä, solussa palkki. cells-avain "päivä:rivin id" (1 = ma … 5 = pe). */

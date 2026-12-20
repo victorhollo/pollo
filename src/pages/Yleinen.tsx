@@ -1,4 +1,5 @@
 import { Ensiaskeleet } from '../components/Ensiaskeleet';
+import { Widgets } from '../components/Widgets';
 // Koulutason valinta ja etusivu muille kuin lukiolaisille: aineet ja kurssit ilman jaksoja.
 import { useState } from 'react';
 import { HomeLaksyt, LaksyDialog, type LaksyOpen } from '../components/Laksyt';
@@ -153,6 +154,7 @@ export function GeneralHome() {
             <AddKurssi d={d} first={!mods.length} />
             {mods.length > 0 && <Jatka d={d} mods={mods} />}
           </section>
+          <Widgets />
         </div>
       </div>
       {lk && <LaksyDialog {...lk} onClose={() => setLk(null)} />}

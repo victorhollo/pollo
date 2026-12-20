@@ -51,7 +51,7 @@ function useTip() {
   return { box, show, leave, view };
 }
 
-function Kpis({ d }: { d: Data }) {
+export function Kpis({ d }: { d: Data }) {
   const s = streak(d);
   const best = bestStreak(d);
   const w = weekAnswers(d);
@@ -107,7 +107,7 @@ const tipOf = (x: Day) => (
   </>
 );
 
-function Heat({ d }: { d: Data }) {
+export function Heat({ d }: { d: Data }) {
   const weeks = activity(d, 16);
   const days = weeks.flat().filter((x) => !x.future);
   const active = days.filter((x) => x.n > 0);
@@ -212,7 +212,7 @@ function Heat({ d }: { d: Data }) {
   );
 }
 
-function Forecast({ d }: { d: Data }) {
+export function Forecast({ d }: { d: Data }) {
   const f = forecast(d, 7);
   const max = Math.max(1, ...f.map((x) => x.n));
   const sum = f.reduce((a, x) => a + x.n, 0);
@@ -327,7 +327,7 @@ function Status({ d }: { d: Data }) {
   );
 }
 
-function Muisti({ d }: { d: Data }) {
+export function Muisti({ d }: { d: Data }) {
   const rows = subjectMemory(d);
   return (
     <section className="card ti-sec" aria-labelledby="ti-mem">
@@ -368,7 +368,7 @@ function Muisti({ d }: { d: Data }) {
   );
 }
 
-function Arvosanat({ d }: { d: Data }) {
+export function Arvosanat({ d }: { d: Data }) {
   const rows = d.subjects
     .map((s) => ({
       s,
