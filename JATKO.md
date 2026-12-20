@@ -40,6 +40,9 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
+## Muutos 20.12. ilta (julkaistu)
+- Uusi materiaali: kuvan voi liittää missä tahansa sivulla (Ctrl+V tai Liitä kuva -nappi), `?tapa=kuvat|tiedosto|teksti` avaa välilehden. Muotoiltu liitos → Markdown (`pastedMd` note.ts). Muistiinpanot-sivulla tekoälytyökalut (`AiTools`). Testi `k11a.cjs`.
+
 ## Viimeisin muutos (20.12., julkaistu)
 - Ensikäyttö: Ensiaskeleet-kortti + esimerkkikortit; palautelinkki (src/lib/palaute.ts, PALAUTE_URL tyhjä kunnes Google-lomake tehty); jakson aloitus siistimpi.
 - Siivous: koekortti yhdeksi etusivun ylälaitaan, Muistiaikajana → Tilastot, Lisää-valikko 5 kohtaa + välilehdet (Tilastot|Viikko, Opinnot|YO). Testi k7a vanhentunut (Roskakoriin-nappi valikossa).
