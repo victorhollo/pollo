@@ -172,6 +172,52 @@ export function htmlToMd(html: string): string {
   return block(parse(html)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
+/** Liitetty muotoiltu teksti (verkkosivu, Word, Google Docs) → Markdown, jotta otsikot, lihavoinnit ja luettelot säilyvät. */
+export function pastedMd(html: string): string {
+  const b = parse(html);
+  b.querySelectorAll('style,script,meta,link,title,noscript').forEach((x) => x.remove());
+  b.querySelectorAll('article,main,header,footer,aside,nav').forEach((x) => {
+    const d = b.ownerDocument.createElement('div');
+    d.append(...x.childNodes);
+    x.replaceWith(d);
+  });
+  // Google Docs: koko teksti on <b style="font-weight:normal">, lihavointi on span-tyylinä
+  b.querySelectorAll('b,strong').forEach((x) => {
+    if (/font-weight:\s*(normal|400)/.test(x.getAttribute('style') ?? '')) x.replaceWith(...x.childNodes);
+  });
+  b.querySelectorAll('span[style]').forEach((x) => {
+    const st = x.getAttribute('style') ?? '';
+    const bold = /font-weight:\s*(bold|[6-9]00)/.test(st);
+    const it = /font-style:\s*italic/.test(st);
+    if (!bold && !it) return;
+    let inner: Element = x;
+    if (bold) { const w = b.ownerDocument.createElement('strong'); w.append(...inner.childNodes); inner.append(w); inner = w; }
+    if (it) { const w = b.ownerDocument.createElement('em'); w.append(...inner.childNodes); inner.append(w); }
+  });
+  // irrallinen teksti ja tekstitason osat kappaleiksi, ettei mitään katoa
+  const BLOCK = /^(P|H[1-6]|UL|OL|BLOCKQUOTE|DIV|SECTION|TABLE|HR|PRE|FIGURE|DETAILS|IMG)$/;
+  const wrap = (el: Element) => {
+    let run: Node[] = [];
+    const flush = (before: Node | null) => {
+      if (run.some((n) => (n.textContent ?? '').trim())) {
+        const p = b.ownerDocument.createElement('p');
+        el.insertBefore(p, before);
+        p.append(...run);
+      }
+      run = [];
+    };
+    for (const n of [...el.childNodes]) {
+      if (n instanceof Element && BLOCK.test(n.tagName)) {
+        flush(n);
+        if (n.tagName === 'DIV' || n.tagName === 'SECTION') wrap(n);
+      } else run.push(n);
+    }
+    flush(null);
+  };
+  wrap(b);
+  return htmlToMd(b.innerHTML);
+}
+
 /** Muistiinpano Markdownina tekoälylle ja vientiin. Materiaalin teksti palautuu sellaisenaan. */
 export const noteMd = (body: string) => (isVihko(body) || isHarjoitus(body) || isKartta(body) ? htmlToMd(noteHtml(body)) : isHtml(body) ? htmlToMd(body) : body);
 

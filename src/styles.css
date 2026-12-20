@@ -1731,6 +1731,15 @@ i.op-chip { min-height: 0; width: 14px; height: 14px; padding: 0; border-radius:
 /* ---------- K9: Muistiinpanot ---------- */
 .nnb { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 24px; }
 .nnb.compact { margin: 4px 0 8px; }
+.ait { margin: -8px 0 28px; }
+.ait .eyebrow { margin: 0 0 8px; }
+.ait-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.ait-b { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; border-radius: 16px; background: var(--card2); color: var(--text); text-decoration: none; transition: background-color .15s ease, transform .12s ease; }
+.ait-b b { font-size: var(--s); }
+.ait-b span { font-size: var(--xs, 13px); color: var(--muted); }
+.ait-b:active { transform: scale(0.98); }
+@media (hover: hover) { .ait-b:hover { background: var(--card3); } }
+@media (max-width: 640px) { .ait-row { grid-template-columns: 1fr 1fr; } }
 .nnb-go { display: inline-flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 28px 0 22px; border: 0; border-radius: 99px; background: var(--text); color: #fff; font: inherit; font-size: var(--m); font-weight: 700; cursor: pointer; transition: transform .12s ease, background-color .15s ease; }
 .nnb-go:active { transform: scale(0.97); }
 @media (hover: hover) { .nnb-go:hover { background: #0A3F58; } }

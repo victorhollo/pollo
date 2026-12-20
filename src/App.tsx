@@ -113,7 +113,7 @@ export function App() {
     if (page === 'moduuli' && parts[1]) body = <ModulePage key={parts[1]} id={parts[1]} open={query.get('kansio') ?? undefined} />;
     else if (page === 'oppiaine' && parts[1]) body = <SubjectPage id={parts[1]} />;
     else if (page === 'sivu' && parts[1]) body = <PageView id={parts[1]} tab={parts[2]} />;
-    else if (page === 'uusi') body = <NewMaterial moduleId={query.get('moduuli') ?? undefined} folderId={query.get('kansio') ?? undefined} />;
+    else if (page === 'uusi') body = <NewMaterial moduleId={query.get('moduuli') ?? undefined} folderId={query.get('kansio') ?? undefined} tapa={query.get('tapa') ?? undefined} />;
     else if (page === 'kertaa') body = <Review key={query.toString()} query={query} />;
     else if (page === 'jakso') body = <JaksoPage key={query.toString()} k={query.get('k') ?? undefined} osa={query.get('osa') ?? undefined} />;
     else if (page === 'harjoituskoe' && query.get('moduuli')) body = <Harjoituskoe key={query.toString()} moduleId={query.get('moduuli')!} />;

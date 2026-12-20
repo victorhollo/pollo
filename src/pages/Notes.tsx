@@ -1,6 +1,7 @@
 // Muistiinpanot: kaikki muistiinpanot yhdessä paikassa ja uusi yhdellä painalluksella.
 import { useMemo, useState } from 'react';
 import { Drop } from '../components/Drop';
+import { hasKey } from '../lib/ai';
 import { subjectOf, useData, type Data, type Module } from '../lib/db';
 import { noteText } from '../lib/note';
 import { groupNotes, modLabel, noteTarget } from '../lib/notes';
@@ -74,6 +75,7 @@ export function NotesPage() {
           <span className="eyebrow hide-xs">{plural(all.length, 'muistiinpano', 'muistiinpanoa')}</span>
         </div>
         <NewNoteBar d={d} />
+        <AiTools d={d} />
         {all.length > 0 && (
           <div className="nt-filter">
             <label className="nt-q">
@@ -131,3 +133,31 @@ export function NotesPage() {
 }
 
 const subjectName = (d: Data, m: Module) => [subjectOf(d, m)?.name, m.name].filter(Boolean).join(' · ');
+
+/** Tekoälytyökalut: muistiinpanot kuvista, tiedostosta tai tekstistä, tiivistelmä ja kysy. */
+function AiTools({ d }: { d: Data }) {
+  const m = noteTarget(d);
+  if (!m) return null;
+  const q = `moduuli=${m.id}`;
+  const tools: [string, string, string][] = [
+    ['Kuvista', 'Kuva kirjan sivusta tai kuvakaappaus', `uusi?tapa=kuvat&${q}`],
+    ['Tiedostosta', 'PDF, PowerPoint tai Word', `uusi?tapa=tiedosto&${q}`],
+    ['Tekstistä', 'Liitä kirjan luku tai moniste', `uusi?tapa=teksti&${q}`],
+    ['Tiivistelmä', 'Koko moduuli lyhyesti', `tiivistelma?${q}`],
+    ['Kysy tekoälyltä', 'Kysy omista muistiinpanoistasi', `kysy?${q}`],
+  ];
+  return (
+    <div className="ait">
+      <h2 className="eyebrow">✦ Tekoäly tekee muistiinpanot</h2>
+      <div className="ait-row">
+        {tools.map(([t, s, to]) => (
+          <a key={t} className="ait-b" href={href(to)}>
+            <b>{t}</b>
+            <span>{s}</span>
+          </a>
+        ))}
+      </div>
+      {!hasKey() && <p className="small muted" style={{ margin: '8px 0 0' }}>Tekoäly tarvitsee ilmaisen avaimen. Lisää se <a href={href('asetukset')}>asetuksiin</a>.</p>}
+    </div>
+  );
+}

@@ -5,18 +5,19 @@ import { imageText, pdfImages, pdfText, tidy } from '../lib/extract';
 import { shrink } from '../lib/files';
 import { OFFICE, officeText } from '../lib/office';
 import { startJob } from '../lib/jobs';
+import { pastedMd } from '../lib/note';
 import { go, href } from '../lib/router';
 
 type Src = 'text' | 'pdf' | 'photo';
 
-export function NewMaterial({ moduleId, folderId }: { moduleId?: string; folderId?: string }) {
+export function NewMaterial({ moduleId, folderId, tapa }: { moduleId?: string; folderId?: string; tapa?: string }) {
   const d = useData()!;
   const now = d.modules.filter((m) => inJakso(m, d.settings.current));
   const rest = d.modules.filter((m) => !now.includes(m)).sort((a, b) => (b.jakso ?? '').localeCompare(a.jakso ?? '') || a.code.localeCompare(b.code, 'fi'));
   const [mod, setMod] = useState(moduleId ?? now[0]?.id ?? rest[0]?.id ?? '');
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
-  const [src, setSrc] = useState<Src>('text');
+  const [src, setSrc] = useState<Src>(tapa === 'kuvat' ? 'photo' : tapa === 'tiedosto' ? 'pdf' : 'text');
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const [over, setOver] = useState(false);
@@ -29,6 +30,37 @@ export function NewMaterial({ moduleId, folderId }: { moduleId?: string; folderI
   const viaAi = see && useAi;
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
+  const readRef = useRef<(f: File[]) => Promise<void>>(async () => {});
+  // Kuvan voi liittää (Ctrl+V / Liitä) missä kohtaa sivua tahansa, ei vain tekstikenttään.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      // Wordista kopioitaessa leikepöydällä on myös kuva tekstistä: teksti voittaa
+      if (e.clipboardData?.getData('text/plain').trim()) return;
+      const files = clipFiles(e.clipboardData);
+      if (!files.length) return;
+      e.preventDefault();
+      if (files.some((f) => f.type.startsWith('image/'))) setSrc('photo');
+      void readRef.current(files);
+    };
+    addEventListener('paste', onPaste);
+    return () => removeEventListener('paste', onPaste);
+  }, []);
+  /** Liitä-nappi: lukee kuvat leikepöydältä (puhelimessa ja koneella). */
+  const pasteBtn = async () => {
+    setErr('');
+    try {
+      const items = await navigator.clipboard.read();
+      const files: File[] = [];
+      for (const it of items) {
+        const t = it.types.find((x) => x.startsWith('image/'));
+        if (t) files.push(new File([await it.getType(t)], `kuva-${files.length + 1}.${t.split('/')[1] || 'png'}`, { type: t }));
+      }
+      if (!files.length) return setErr('Leikepöydällä ei ole kuvaa. Kopioi ensin kuva (esim. kuvakaappaus) ja paina sitten Liitä.');
+      void read(files);
+    } catch {
+      setErr('Selain ei antanut lukea leikepöytää. Paina Ctrl+V (Macissa Cmd+V) tällä sivulla, niin kuva liitetään.');
+    }
+  };
 
   /** Kuvat tekstiksi: tekoälyllä sivu kerrallaan tai tällä laitteella. Keskeytyksessä luettu osa säilyy. */
   const readPics = async (pics: (File | string)[], what: string) => {
@@ -91,6 +123,8 @@ export function NewMaterial({ moduleId, folderId }: { moduleId?: string; folderI
       setBusy('');
     }
   };
+
+  readRef.current = read;
 
   const save = (thenAi: boolean) => {
     if (!mod) return setErr('Valitse moduuli.');
@@ -155,12 +189,18 @@ export function NewMaterial({ moduleId, folderId }: { moduleId?: string; folderI
                 </>
               ) : (
                 <>
-                  <h3>Valitse kuvat kirjan sivuista</h3>
+                  <h3>Valitse kuvat kirjan sivuista tai liitä kuva</h3>
                   <div className="small">
                     {viaAi ? `Tekoäly (${service}) lukee kuvat. Otsikot, luettelot ja kaavat säilyvät.` : 'Teksti tunnistetaan tällä laitteella. Ensimmäisellä kerralla tunnistus latautuu hetken.'}
                   </div>
                 </>
               )}
+            </div>
+          )}
+          {src === 'photo' && !busy && (
+            <div className="row small" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn" onClick={() => void pasteBtn()}>Liitä kuva leikepöydältä</button>
+              <span className="muted">tai paina Ctrl+V (Macissa Cmd+V)</span>
             </div>
           )}
           {src !== 'text' && see && (
@@ -175,8 +215,16 @@ export function NewMaterial({ moduleId, folderId }: { moduleId?: string; folderI
               value={text}
               onChange={(e) => setText(e.target.value)}
               onPaste={(e) => {
-                const files = [...e.clipboardData.files];
-                if (files.length) (e.preventDefault(), void read(files));
+                const html = e.clipboardData.getData('text/html');
+                if (!html) return;
+                const md = pastedMd(html);
+                if (!md.trim()) return;
+                e.preventDefault();
+                const el = e.currentTarget;
+                const a = el.selectionStart, z = el.selectionEnd;
+                setText(el.value.slice(0, a) + md + el.value.slice(z));
+                requestAnimationFrame(() => el.setSelectionRange(a + md.length, a + md.length));
+                if (!title.trim()) { const h = md.match(/^#{1,3} (.+)$/m); if (h) setTitle(h[1].replace(/\*\*/g, '').trim()); }
               }}
               style={{ minHeight: src === 'text' ? 360 : 220 }}
               placeholder={src === 'text' ? 'Liitä tähän kirjan luku, moniste tai omat muistiinpanosi.' : ''}
@@ -233,4 +281,12 @@ export function NewMaterial({ moduleId, folderId }: { moduleId?: string; folderI
       </div>
     </>
   );
+}
+
+/** Liitetyt tiedostot. Osa selaimista antaa kuvan vain items-listassa, ei files-listassa. */
+function clipFiles(c: DataTransfer | null): File[] {
+  if (!c) return [];
+  const fs = [...c.files];
+  if (fs.length) return fs;
+  return [...c.items].filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter((f): f is File => !!f);
 }
