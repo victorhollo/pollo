@@ -1909,3 +1909,9 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
 .wl-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .wl-form select { flex: 1 1 240px; min-height: 44px; }
 .wg-memo textarea { width: 100%; box-sizing: border-box; border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; font: inherit; resize: vertical; background: var(--bg); }
+
+/* Uusi sivu: tyyppivalitsin tasakokoisina ruutuina, ei rumaa rivitystä */
+.seg.kinds-seg { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; border-radius: 20px; box-sizing: border-box; }
+.seg.kinds-seg button { flex-direction: column; justify-content: center; gap: 2px; min-height: 64px; padding: 8px 4px; border-radius: 16px; text-align: center; line-height: 1.2; }
+.seg.kinds-seg button span { font-size: 18px; }
+@media (max-width: 560px) { .seg.kinds-seg { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

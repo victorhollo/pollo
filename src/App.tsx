@@ -164,7 +164,7 @@ export function App() {
           ask={isLukio(data) ? 'Mihin moduuliin?' : 'Mihin kurssiin?'}
           {...newPrefer(data, page === 'moduuli' ? parts[1] : page === 'sivu' ? data.pages.find((x) => x.id === parts[1])?.moduleId : query.get('moduuli') ?? undefined)}
           top={
-            <div className="seg" role="group" aria-label="Sivun tyyppi">
+            <div className="seg kinds-seg" role="group" aria-label="Sivun tyyppi">
               {kindsFor('MAA').map((k) => (
                 <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>
                   <span aria-hidden="true">{NEW_KINDS[k].icon}</span> {NEW_KINDS[k].label}
