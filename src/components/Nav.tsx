@@ -1,3 +1,4 @@
+import { PALAUTE_URL } from '../lib/palaute';
 // Päävalikko: leveällä näytöllä yläpalkissa, puhelimessa alareunassa. Harvemmin tarvittavat sivut ovat Lisää-valikossa.
 import type { ReactNode } from 'react';
 import type { Data } from '../lib/db';
@@ -74,6 +75,16 @@ export function Nav({ d, page, due, bottom }: { d: Data | null | undefined; page
               ) : (
                 <div key={i} className="mi-sep" role="separator" />
               ),
+            ).concat(
+              PALAUTE_URL
+                ? [
+                    <div key="ps" className="mi-sep" role="separator" />,
+                    <a key="palaute" role="menuitem" className="mi" href={PALAUTE_URL} target="_blank" rel="noopener" onClick={close}>
+                      <b>Anna palautetta</b>
+                      <span className="small muted">Kerro, mikä jumitti tai mitä puuttuu</span>
+                    </a>,
+                  ]
+                : [],
             )
           }
         </Drop>

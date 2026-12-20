@@ -239,9 +239,13 @@ export function JaksoPage({ k, osa }: { k?: string; osa?: string }) {
         </>
       )}
 
-      <h2 className="h2 gap48" id="lj-h">Lukujärjestys</h2>
-      {d.settings.lukkari && <p className="small muted">Sama lukujärjestys koskee joka jaksoa. Ruudussa näkyy palkin moduuli tässä jaksossa.</p>}
-      <LukkariEdit jakso={key} />
+      {!!d.settings.current && (
+        <>
+          <h2 className="h2 gap48" id="lj-h">Lukujärjestys</h2>
+          {d.settings.lukkari && <p className="small muted">Sama lukujärjestys koskee joka jaksoa. Ruudussa näkyy palkin moduuli tässä jaksossa.</p>}
+          <LukkariEdit jakso={key} />
+        </>
+      )}
 
       <div className="row gap48">
         {key !== d.settings.current ? (
@@ -259,7 +263,7 @@ export function JaksoPage({ k, osa }: { k?: string; osa?: string }) {
         ) : (
           <a className="btn main big" href={href('')}>Valmis</a>
         )}
-        <span className="small muted">Kaikki muutokset tallentuvat heti.</span>
+        <span className="small muted">{!d.settings.startYear ? 'Valitse ensin, minä syksynä aloitit lukion.' : !d.settings.current ? 'Lukujärjestyksen voit lisätä myöhemmin.' : 'Kaikki muutokset tallentuvat heti.'}</span>
       </div>
     </div>
   );

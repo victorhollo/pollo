@@ -1878,3 +1878,13 @@ i.op-chip { min-height: 0; width: 14px; height: 14px; padding: 0; border-radius:
 main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
 
 @media print { .bnav { display: none !important; } }
+
+/* Ensiaskeleet (uusi käyttäjä) */
+.ea .h2 { margin: 0; }
+.ea-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.ea-list li { display: flex; gap: 14px; align-items: flex-start; }
+.ea-list p { margin: 4px 0 0; }
+.ea-n { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; border: 1.5px solid var(--line); color: var(--muted); }
+.ea-list li.done .ea-n { background: var(--good); border-color: var(--good); color: #fff; }
+.ea-list li.done b { color: var(--muted); font-weight: 500; }
+.ea-act { margin-top: 10px; }

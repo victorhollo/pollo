@@ -18,6 +18,7 @@ import { fmtTime, lessonNow } from '../lib/lukkari';
 import { NewNoteBar } from './Notes';
 import { tasoOf } from '../lib/taso';
 import { GeneralHome, TasoPick } from './Yleinen';
+import { Ensiaskeleet } from '../components/Ensiaskeleet';
 
 const index = (d: Data, k?: string) => {
   if (!k || !d.settings.startYear) return -1;
@@ -149,6 +150,7 @@ export function Home() {
           </a>
         </div>
       )}
+      <Ensiaskeleet mods={nowMods} />
       {soon && <ExamBanner exams={exams} />}
       <div className="board">
         <aside className="today">

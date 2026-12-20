@@ -1,3 +1,4 @@
+import { Ensiaskeleet } from '../components/Ensiaskeleet';
 // Koulutason valinta ja etusivu muille kuin lukiolaisille: aineet ja kurssit ilman jaksoja.
 import { useState } from 'react';
 import { HomeLaksyt, LaksyDialog, type LaksyOpen } from '../components/Laksyt';
@@ -92,6 +93,7 @@ export function GeneralHome() {
   let i = 0;
   return (
     <>
+      <Ensiaskeleet mods={mods} />
       <div className="board">
         <aside className="today">
           <div className="eyebrow">Tänään</div>
