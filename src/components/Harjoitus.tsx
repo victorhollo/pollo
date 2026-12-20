@@ -153,7 +153,7 @@ export function Harjoitus({ page }: { page: Page }) {
         </label>
         <label className="small">
           Pisteet{' '}
-          <input className="hj-max" type="number" min={1} max={60} value={h.max} onChange={(e) => set({ max: Math.max(1, Math.min(60, Number(e.target.value) || 1)) })} />
+          <input className="hj-max" type="number" min={1} max={99} value={h.max} onChange={(e) => set({ max: Math.max(1, Math.min(99, Number(e.target.value) || 1)) })} />
         </label>
         <label className="small">
           Aikaa{' '}
@@ -280,6 +280,7 @@ export function Harjoitus({ page }: { page: Page }) {
               ))}
             </tbody>
           </table>
+          {k.lang && <p className="small muted">Osa-alueet on arvioitu samalla asteikolla kuin koko teksti. Pisteet eivät ole niiden summa, vaan viestinnällisyys painaa eniten, kuten YO-kokeessa.</p>}
           {last.good.length > 0 && (<><b>Onnistuit</b><ul>{last.good.map((x, i) => <li key={i}>{x}</li>)}</ul></>)}
           {last.fix.length > 0 && (<><b>Seuraavalla kerralla</b><ul>{last.fix.map((x, i) => <li key={i}>{x}</li>)}</ul></>)}
           {fresh && fresh.kivet.length > 0 && (

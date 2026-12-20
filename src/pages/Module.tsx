@@ -88,6 +88,7 @@ export function jaksoOptions(d: Data) {
 export function ModulePage({ id, open: openId }: { id: string; open?: string }) {
   const d = useData()!;
   const m = d.modules.find((x) => x.id === id);
+  const [vie, setVie] = useState(false);
   const [edit, setEdit] = useState(false);
   const [drag, setDrag] = useState<string | null>(null);
   const [q, setQ] = useState('');
@@ -158,14 +159,47 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
           <a href={href(s ? `oppiaine/${s.id}` : '')}>{s?.name ?? 'Etusivu'}</a>
         </div>
         <div className="acts">
-          <button className="btn ghost" aria-expanded={edit} onClick={() => setEdit(!edit)}>{edit ? 'Valmis' : 'Muokkaa'}</button>
+          {edit && <button className="btn" onClick={() => setEdit(false)}>Valmis</button>}
           <button className="btn ghost" onClick={() => setLk({ moduleId: id })}>＋ Läksy</button>
-          <button className="btn ghost" title="Kirjoita ylös, mitä haluat kysyä opettajalta" onClick={() => setAsk((n) => n + 1)}>＋ Kysymys</button>
-          <button className="btn ghost" title="25 min keskittynyttä työtä ja 5 min tauko" onClick={() => (startFocus(id), toast('Keskity 25 minuuttia. Ajastin näkyy yläpalkissa.'))}>Keskity</button>
-          {pages.length > 0 && <a className="btn ghost" href={href(`kysy?moduuli=${id}`)}>Kysy</a>}
           {allCards > 0 && <a className="btn ghost" href={href(`kortit?moduuli=${id}`)}>Kortit</a>}
-          {pages.length > 0 && <a className="btn ghost" href={href(`tiivistelma?moduuli=${id}`)}>Tiivistelmä</a>}
-          {pages.length > 0 && <Export doc={() => moduleDoc(d, id)} />}
+          <Drop btnClass="btn ghost" title="Muut toiminnot" label="Lisää">
+            {(close) => (
+              <>
+                {pages.length > 0 && (
+                  <>
+                  <a role="menuitem" className="mi" href={href(`kysy?moduuli=${id}`)} onClick={() => close()}>
+                    <b>Kysy muistiinpanoista</b>
+                    <span className="small muted">Tekoäly vastaa tämän moduulin sivuista</span>
+                  </a>
+                  <a role="menuitem" className="mi" href={href(`tiivistelma?moduuli=${id}`)} onClick={() => close()}>
+                    <b>Tiivistelmä</b>
+                    <span className="small muted">Moduulin sivut tiiviisti yhdessä</span>
+                  </a>
+                  </>
+                )}
+                <button role="menuitem" className="mi" onClick={() => (close(), setAsk((n) => n + 1))}>
+                  <b>Kysymys opettajalle</b>
+                  <span className="small muted">Kirjoita ylös, mitä haluat kysyä</span>
+                </button>
+                <button role="menuitem" className="mi" onClick={() => (close(), startFocus(id), toast('Keskity 25 minuuttia. Ajastin näkyy yläpalkissa.'))}>
+                  <b>Keskity</b>
+                  <span className="small muted">25 minuuttia työtä ja 5 minuutin tauko</span>
+                </button>
+                <div className="mi-sep" />
+                <button role="menuitem" className="mi" onClick={() => (close(), setEdit(!edit))}>
+                  <b>{edit ? 'Lopeta muokkaus' : 'Muokkaa moduulia'}</b>
+                  <span className="small muted">Nimi, koe ja muut tiedot</span>
+                </button>
+                {pages.length > 0 && (
+                <button role="menuitem" className="mi" onClick={() => (close(), setVie(true))}>
+                  <b>Vie…</b>
+                  <span className="small muted">PDF tai tiedosto</span>
+                </button>
+                )}
+              </>
+            )}
+          </Drop>
+          {pages.length > 0 && <Export open={vie} onClose={() => setVie(false)} doc={() => moduleDoc(d, id)} />}
         </div>
       </div>
       <div className="mod-head" style={hueStyle(s?.hue)}>

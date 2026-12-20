@@ -480,7 +480,7 @@ export function Review({ query }: { query: URLSearchParams }) {
           </form>
         ) : (
           <div className="small muted" style={{ marginTop: 32 }}>
-            Mieti vastaus ja napauta <span className="kbd">välilyönti</span>
+            Mieti vastaus ja <span className="kb-only">paina <span className="kbd">välilyönti</span></span><span className="touch-only">napauta korttia</span>
           </div>
         )}
         {shown && alt?.id === card.id && (
@@ -524,7 +524,7 @@ export function Review({ query }: { query: URLSearchParams }) {
             {GRADES.map(({ g, label, key }) => (
               <button key={g} className={`btn ${g === 1 ? 'again' : g === 4 ? 'easy' : ''} ${g === suggest ? 'main' : ''}`} onClick={() => rate(g)}>
                 {label}
-                <small>{times ? fmtInterval(times[g] - Date.now()) : g === 1 ? 'uudelleen pian' : 'pois tästä'} · {key}</small>
+                <small>{times ? fmtInterval(times[g] - Date.now()) : g === 1 ? 'uudelleen pian' : 'pois tästä'}<span className="kb-only"> · {key}</span></small>
               </button>
             ))}
           </div>

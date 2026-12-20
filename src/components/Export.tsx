@@ -9,8 +9,8 @@ import { MathText } from './MathText';
 import { NoteView } from './NoteView';
 import { pageTitle } from '../lib/title';
 
-export function Export({ doc }: { doc: () => Doc }) {
-  const [open, setOpen] = useState(false);
+/** Avautuu valikosta: open ja onClose tulevat sivulta, joka pitää tämän paikallaan myös tulostuksen ajan. */
+export function Export({ doc, open, onClose }: { doc: () => Doc; open: boolean; onClose: () => void }) {
   const [printing, setPrinting] = useState<Doc | null>(null);
   const [imgs, setImgs] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState('');
@@ -29,7 +29,7 @@ export function Export({ doc }: { doc: () => Doc }) {
       a.download = safeName(doc().file) + '.' + kind;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      setOpen(false);
+      onClose();
     } catch {
       toast('Kuvan teko ei onnistunut. Yritä uudelleen.');
     } finally {
@@ -38,7 +38,7 @@ export function Export({ doc }: { doc: () => Doc }) {
   };
   useEffect(() => {
     if (!open) return;
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     addEventListener('keydown', k);
     return () => removeEventListener('keydown', k);
   }, [open]);
@@ -57,18 +57,17 @@ export function Export({ doc }: { doc: () => Doc }) {
   }, [printing]);
   return (
     <>
-      <button className="btn ghost" onClick={() => setOpen(true)}>Vie…</button>
       {open && (
-        <div className="modal" onClick={() => setOpen(false)}>
+        <div className="modal" onClick={() => onClose()}>
           <div className="dlg" role="dialog" aria-modal="true" aria-label="Vie" onClick={(e) => e.stopPropagation()}>
             <div className="spread">
               <h2 style={{ margin: 0 }}>Vie</h2>
-              <button className="btn ghost" onClick={() => setOpen(false)}>Sulje</button>
+              <button className="btn ghost" onClick={() => onClose()}>Sulje</button>
             </div>
             <p className="muted" style={{ marginTop: 0 }}>{map ? 'PDF:ään tulee kartta kuvana ja sen kortit.' : 'Mukaan tulevat muistiinpanot, tekstit ja kortit.'}</p>
             <button className="hit opt" onClick={async () => {
                 const d = doc();
-                setOpen(false);
+                onClose();
                 await loadFiles(filesIn(JSON.stringify(d)));
                 if (hasMath(JSON.stringify(d))) await loadKatex();
                 // ajatuskartat kuvina
@@ -99,7 +98,7 @@ export function Export({ doc }: { doc: () => Doc }) {
               onClick={() => {
                 const d = doc();
                 download(safeName(d.file) + '.md', toMarkdown(d));
-                setOpen(false);
+                onClose();
               }}
             >
               <b>Markdown (.md)</b>

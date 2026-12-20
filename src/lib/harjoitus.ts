@@ -1,6 +1,7 @@
 // Vastausharjoitus: tehtävä, oma vastaus ja tekoälyn arvio YO-kriteereillä. Sivun teksti on JSON,
 // jotta versiohistoria, synkka, roskakori ja vienti toimivat kuten muillakin sivuilla.
 import { ask, parseJson } from './ai';
+import { ASTEIKOT, lahin, merkkiraja, reaaliVahennys, REAALI } from './ytl';
 
 export type HKind = 'lukutaito' | 'lukutaito2' | 'kirjoitustaito' | 'en' | 'enb' | 'enb1' | 'aloitus' | 'analyysi' | 'reaali' | 'reaali30';
 
@@ -62,9 +63,9 @@ export const KINDS: Record<HKind, { label: string; max: number; time: number; cr
     criteria: ['Tehtävänannon mukaisuus ja sisältö', 'Aineiston käyttö ja perustelut', 'Rakenne ja kokonaisuus', 'Kieli ja tyyli'],
   },
   // vieraat kielet (YTL:n koekohtaiset määräykset): pitkässä yksi teksti 99 p, lyhyessä lyhyt 33 p ja pidempi 66 p
-  en: { label: 'Vieras kieli, pitkä: kirjoitustehtävä (99 p)', max: 99, time: 90, lang: true, len: [700, 1300], over: 9, criteria: ['Viestinnällisyys ja tehtävänanto', 'Sisältö ja rakenne', 'Kielen laajuus', 'Kielen tarkkuus'] },
-  enb: { label: 'Vieras kieli, lyhyt: pidempi teksti (66 p)', max: 66, time: 45, lang: true, len: [300, 450], over: 6, criteria: ['Viestinnällisyys ja tehtävänanto', 'Sisältö ja rakenne', 'Kielen laajuus', 'Kielen tarkkuus'] },
-  enb1: { label: 'Vieras kieli, lyhyt: lyhyt viesti (33 p)', max: 33, time: 20, lang: true, len: [160, 240], over: 3, criteria: ['Viestinnällisyys ja tehtävänanto', 'Sisältö ja rakenne', 'Kielen laajuus', 'Kielen tarkkuus'] },
+  en: { label: 'Vieras kieli, pitkä: kirjoitustehtävä (99 p)', max: 99, time: 90, lang: true, len: [700, 1300], over: 9, criteria: ['Viestinnällisyys', 'Sisältö ja aiheen käsittely', 'Tekstilajin mukainen rakenne', 'Kielen laajuus', 'Oikeakielisyys'] },
+  enb: { label: 'Vieras kieli, lyhyt: pidempi teksti (66 p)', max: 66, time: 45, lang: true, len: [300, 450], over: 6, criteria: ['Viestinnällisyys', 'Tehtävänanto ja aiheen käsittely', 'Kielen laajuus ja tarkkuus'] },
+  enb1: { label: 'Vieras kieli, lyhyt: lyhyt viesti (33 p)', max: 33, time: 20, lang: true, len: [160, 240], over: 3, criteria: ['Viestinnällisyys', 'Tehtävänanto ja aiheen käsittely', 'Kielen laajuus ja tarkkuus'] },
   aloitus: { label: 'Lyhyt: aloituskappale', max: 6, time: 10, criteria: ['Kiinnostavuus ja aiheeseen johdattelu', 'Näkökulma tai pääväite', 'Kieli'] },
   analyysi: { label: 'Lyhyt: analyysikappale', max: 6, time: 15, criteria: ['Väite', 'Esimerkki aineistosta', 'Tulkinta ja analyysikäsitteet'] },
   // reaaliaineissa tehtävä on 15, 20 tai 30 p
@@ -155,6 +156,10 @@ export interface Graded extends Omit<HResult, 'at' | 'answer'> {
 
 export async function gradeAnswer(h: Harjoitus, signal?: AbortSignal, prev?: HResult): Promise<Graded> {
   const k = KINDS[h.kind];
+  const scale = h.kind === 'en' || h.kind === 'enb' || h.kind === 'enb1' ? ASTEIKOT[h.kind] : null;
+  const bare = countChars(h.answer).bare;
+  const reaali = h.kind === 'reaali' || h.kind === 'reaali30';
+  const raja = k.len?.[1] ?? (reaali ? merkkiraja(h.task) : null);
   const before = prev
     ? `\n\nTämä on korjattu versio. Edellinen versio sai ${prev.points}/${prev.max} p (${prev.criteria.map((c) => `${c.name} ${c.points}/${c.max}`).join(', ')}), ja palautteessa pyydettiin: ${prev.fix.join(' ') || '–'}
 Arvioi samalla asteikolla kuin edellinen: nosta pisteitä vain, jos vastaus oikeasti parani. Kerro "feedback"-kentän alussa, mikä parani ja mikä ei.\n\nEdellinen versio:\n${prev.answer.slice(0, 12000)}`
@@ -165,26 +170,38 @@ Arvioi samalla asteikolla kuin edellinen: nosta pisteitä vain, jos vastaus oike
     maxTokens: 6000,
     system: `Olet kokenut ylioppilastutkinnon sensori ja arvioit lukiolaisen harjoitusvastauksen: ${k.label}.
 Arvioi reilusti ja YO-kokeen tasolla: älä anna täysiä pisteitä keskinkertaisesta vastauksesta, mutta huomaa myös onnistumiset.
-Pisteet yhteensä 0–${h.max}. Jaa pisteet näille osa-alueille (osien maksimit yhteensä ${h.max}): ${k.criteria.join('; ')}.
-${k.len ? `Sallittu pituus on ${k.len[0]}–${k.len[1]} merkkiä ilman välilyöntejä. Jos vastaus on pidempi, vähennä ${k.over} p kuten YO-kokeessa ja kerro se palautteessa. Liian lyhyt vastaus ei voi saada parhaita pisteitä.\n` : ''}Palaute suomeksi${k.lang ? ' (lainaukset vastauksesta saavat olla englanniksi)' : ''}, puhuttele opiskelijaa sinä-muodossa. Ole konkreettinen: lainaa vastauksesta lyhyesti, mitä tarkoitat.
+${scale ? `Anna yksi kokonaispistemäärä YTL:n asteikolta. Vain nämä pisteet ovat mahdollisia:
+${scale.text}
+Kokonaisarvio tehdään ensisijaisesti viestinnällisyyden perusteella, muut osa-alueet täydentävät sitä. Pisteet eivät ole osien summa. Valitse taso, jonka kuvaus sopii koko tekstiin parhaiten; älä korota varmuuden vuoksi.
+Arvioi myös jokainen osa-alue samalla asteikolla 0–${scale.max}: ${k.criteria.join('; ')}.
+Tehtävänannosta kopioidut virkkeet alentavat tulosta. Kokonaan väärästä aiheesta kirjoitettu teksti saa 0 p.
+` : `Pisteet yhteensä 0–${h.max}. Jaa pisteet näille osa-alueille (osien maksimit yhteensä ${h.max}): ${k.criteria.join('; ')}.
+`}${reaali ? `${REAALI}\n` : ''}${k.len ? `Ohjepituus on ${k.len[0]}–${k.len[1]} merkkiä ilman välilyöntejä. Liian lyhyestä ei vähennetä erikseen, mutta se ei voi saada parhaita pisteitä.\n` : ''}${raja ? 'Älä vähennä pisteitä liiallisesta pituudesta: sovellus tekee sen itse.\n' : ''}Palaute suomeksi${k.lang ? ' (lainaukset vastauksesta saavat olla englanniksi)' : ''}, puhuttele opiskelijaa sinä-muodossa. Ole konkreettinen: lainaa vastauksesta lyhyesti, mitä tarkoitat.
 "good": 1–3 asiaa, jotka onnistuivat. "fix": 1–3 tärkeintä parannusta seuraavaan kertaan.
 "kivet" = kompastuskivet kertauskorteiksi (0–4 kpl): toistuvia tai periaatteellisia virheitä (esim. rakenne, väite ilman perustelua, kielioppivirhe, puuttuva analyysikäsite). Kortin etupuoli on kysymys, jonka opiskelija voi kysyä itseltään ennen seuraavaa vastausta, takapuoli lyhyt oikea tapa esimerkin kanssa. Älä tee kortteja yksittäisistä kirjoitusvirheistä.
 Vastaa vain JSONina: {"points": n, "criteria": [{"name": "osa-alue", "points": n, "max": n, "comment": "lyhyt perustelu"}], "feedback": "2–4 virkkeen yleisarvio", "good": ["…"], "fix": ["…"], "kivet": [{"front": "…", "back": "…"}]}`,
-    user: `Tehtävä:\n${h.task || '(ei tehtävänantoa)'}${h.material ? `\n\nAineisto:\n${h.material.slice(0, 12000)}` : ''}\n\nOpiskelijan vastaus (${countChars(h.answer).bare} merkkiä ilman välilyöntejä):\n${h.answer}${before}`,
+    user: `Tehtävä:\n${h.task || '(ei tehtävänantoa)'}${h.material ? `\n\nAineisto:\n${h.material.slice(0, 12000)}` : ''}\n\nOpiskelijan vastaus (${bare} merkkiä ilman välilyöntejä):\n${h.answer}${before}`,
   });
   const j = parseJson<Partial<Graded>>(out);
   const num = (x: unknown, hi: number) => Math.max(0, Math.min(hi, Math.round(Number(x) * 2) / 2 || 0));
   const criteria = (Array.isArray(j.criteria) ? j.criteria : [])
     .filter((c) => c && typeof c.name === 'string')
-    .map((c) => ({ name: c.name, max: num(c.max, h.max), points: 0, comment: String(c.comment ?? '') }))
-    .map((c, i) => ({ ...c, points: num((j.criteria as Criterion[])[i].points, c.max || h.max) }));
+    .map((c) => {
+      const max = scale ? scale.max : num(c.max, h.max);
+      return { name: c.name, max, points: scale ? lahin(scale.points, Number(c.points) || 0) : num(c.points, max || h.max), comment: String(c.comment ?? '') };
+    });
   const sum = criteria.reduce((a, c) => a + c.points, 0);
+  // kielissä kokonaisarvio asteikolta, muissa osien summa; vähennys pituudesta vasta lopuksi
+  if (scale ? !Number.isFinite(Number(j.points ?? NaN)) : !criteria.length && j.points == null) throw new Error('Tekoäly ei antanut pisteitä. Yritä uudelleen.');
+  const raw = scale ? (lahin(scale.points, Number(j.points)) * h.max) / scale.max : criteria.length ? sum : Number(j.points);
+  const cut = !raja || bare <= raja ? 0 : scale ? ((k.over ?? 0) * h.max) / scale.max : reaaliVahennys(h.max, bare, raja);
+  const note = cut ? ` Vastaus on ${bare - raja!} merkkiä liian pitkä, joten pisteistä on vähennetty ${num(cut, h.max).toLocaleString('fi-FI')} p kuten YO-kokeessa.` : '';
   const list = (x: unknown) => (Array.isArray(x) ? x.map(String).filter((s) => s.trim()) : []);
   return {
-    points: num(criteria.length ? sum : j.points, h.max),
+    points: num(num(raw, h.max) - cut, h.max),
     max: h.max,
     criteria,
-    feedback: String(j.feedback ?? '').trim(),
+    feedback: (String(j.feedback ?? '').trim() + note).trim(),
     good: list(j.good),
     fix: list(j.fix),
     kivet: (Array.isArray(j.kivet) ? j.kivet : []).filter((c) => c && String(c.front ?? '').trim() && String(c.back ?? '').trim()).map((c) => ({ front: String(c.front), back: String(c.back) })),

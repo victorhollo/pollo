@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ModulePicker } from './components/ModulePicker';
 import { Search } from './components/Search';
 import { SyncBar } from './components/SyncBar';
+import { Nav } from './components/Nav';
 import { FocusChip } from './components/Focus';
 import { ViikkoPage } from './pages/Viikko';
 import { setSyncNote } from './lib/sync';
@@ -149,25 +150,14 @@ export function App() {
               +<span className="lbl"> Uusi</span> <kbd>N</kbd>
             </button>
           )}
-          <nav className="nav" aria-label="Päävalikko">
-            <a href={href('muistiinpanot')} className={page === 'muistiinpanot' ? 'on' : ''}>
-              <svg className="ico-s" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2.5h7l3 3v10H4z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /><path d="M6.5 8.5h5M6.5 11.5h5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
-              <span className="lbl">Muistiinpanot</span>
-            </a>
-            <a href={href('kertaa')} className={page === 'kertaa' ? 'on' : ''}>
-              Kertaus{due > 0 && <span className="badge">{due}</span>}
-            </a>
-            <a href={href('asetukset')} className={page === 'asetukset' || page === 'roskakori' ? 'on' : ''}>
-              <svg className="ico-s" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h8M14 5h2M2 13h2M8 13h8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /><circle cx="12" cy="5" r="2" fill="none" stroke="currentColor" strokeWidth="1.8" /><circle cx="6" cy="13" r="2" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>
-              <span className="lbl">Asetukset</span>
-            </a>
-          </nav>
+          <Nav d={data} page={page} due={due} />
         </div>
       </header>
       <main>
         {data && <SyncBar />}
         {body}
       </main>
+      <Nav d={data} page={page} due={due} bottom />
       {data && modal === 'new' && (
         <ModulePicker
           title="Uusi sivu"

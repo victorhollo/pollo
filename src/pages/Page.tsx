@@ -102,6 +102,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
   const p = d.pages.find((x) => x.id === id);
   const [moving, setMoving] = useState(false);
   const [toMod, setToMod] = useState<string | null>(null);
+  const [vie, setVie] = useState(false);
   const [hist, setHist] = useState(false);
   const [reading, setReading] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -189,22 +190,21 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
               + {next || 'Uusi'}
             </button>
           )}
-          <button className="btn ghost" onClick={() => setHist(true)}>Historia{nv ? ` ${nv}` : ''}</button>
-          <button className="btn ghost" onClick={() => setMoving(true)}>Siirrä…</button>
-          <Export doc={() => pageDoc(d, p)} />
-          {!p.deleted && <MoreMenu p={p} onShare={p.type === 'muistiinpano' || p.type === 'materiaali' ? () => (flushEditors(), setSharing(true)) : undefined} onRead={(p.type === 'muistiinpano' || p.type === 'materiaali') && t === tabs[0][0] && typeof speechSynthesis !== 'undefined' ? () => setReading(true) : undefined} />}
-          {!p.deleted && (
-            <button
-              className="btn ghost"
-              onClick={() => {
-                trashPage(id);
-                toast('Siirretty roskakoriin.', { label: 'Kumoa', run: () => restorePage(id) });
-                go(`moduuli/${p.moduleId}`);
-              }}
-            >
-              Roskakoriin
-            </button>
-          )}
+          <MoreMenu
+            p={p}
+            versions={nv}
+            onHist={() => setHist(true)}
+            onMove={() => setMoving(true)}
+            onExport={() => setVie(true)}
+            onTrash={() => {
+              trashPage(id);
+              toast('Siirretty roskakoriin.', { label: 'Kumoa', run: () => restorePage(id) });
+              go(`moduuli/${p.moduleId}`);
+            }}
+            onShare={!p.deleted && (p.type === 'muistiinpano' || p.type === 'materiaali') ? () => (flushEditors(), setSharing(true)) : undefined}
+            onRead={!p.deleted && (p.type === 'muistiinpano' || p.type === 'materiaali') && t === tabs[0][0] && typeof speechSynthesis !== 'undefined' ? () => setReading(true) : undefined}
+          />
+          <Export open={vie} onClose={() => setVie(false)} doc={() => pageDoc(d, p)} />
         </div>
       </div>
       {hist && <History page={p} onClose={() => setHist(false)} />}
@@ -249,8 +249,8 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
   );
 }
 
-/** Sivun muut toiminnot: kiinnitys moduulin alkuun ja monistus. */
-function MoreMenu({ p, onRead, onShare }: { p: Page; onRead?: () => void; onShare?: () => void }) {
+/** Sivun toiminnot yhdessä valikossa. Roskakorissa olevalla sivulla vain historia, siirto ja vienti. */
+function MoreMenu({ p, versions, onHist, onMove, onExport, onTrash, onRead, onShare }: { p: Page; versions: number; onHist: () => void; onMove: () => void; onExport: () => void; onTrash: () => void; onRead?: () => void; onShare?: () => void }) {
   const dup = () => {
     const copy = duplicatePage(p.id, `${pageTitle(p)} (kopio)`);
     if (!copy) return;
@@ -268,13 +268,9 @@ function MoreMenu({ p, onRead, onShare }: { p: Page; onRead?: () => void; onShar
     });
   };
   return (
-    <Drop btnClass="btn ghost more" caret={false} title="Muut toiminnot" ariaLabel="Muut toiminnot" label={<span aria-hidden="true">⋯</span>}>
+    <Drop btnClass="btn ghost" title="Sivun toiminnot" label="Lisää">
       {(close) => (
         <>
-          <button role="menuitem" className="mi" onClick={() => (close(), setPinned(p.id, !p.pinned), toast(p.pinned ? 'Kiinnitys poistettu.' : 'Kiinnitetty moduulin alkuun.'))}>
-            <b>{p.pinned ? 'Poista kiinnitys' : 'Kiinnitä moduulin alkuun'}</b>
-            <span className="small muted">{p.pinned ? 'Sivu jää paikalleen moduuliin' : 'Löytyy moduulin sivulta ensimmäisenä'}</span>
-          </button>
           {onRead && (
             <button role="menuitem" className="mi" onClick={() => (close(), onRead())}>
               <b>Lue ääneen</b>
@@ -287,10 +283,37 @@ function MoreMenu({ p, onRead, onShare }: { p: Page; onRead?: () => void; onShar
               <span className="small muted">Kaverille: sivu ja kortit linkissä</span>
             </button>
           )}
-          <button role="menuitem" className="mi" onClick={() => (close(), dup())}>
-            <b>Monista sivu</b>
-            <span className="small muted">Kopio samaan paikkaan, ilman kortteja</span>
+          {!p.deleted && (
+            <button role="menuitem" className="mi" onClick={() => (close(), setPinned(p.id, !p.pinned), toast(p.pinned ? 'Kiinnitys poistettu.' : 'Kiinnitetty moduulin alkuun.'))}>
+              <b>{p.pinned ? 'Poista kiinnitys' : 'Kiinnitä moduulin alkuun'}</b>
+              <span className="small muted">{p.pinned ? 'Sivu jää paikalleen moduuliin' : 'Löytyy moduulin sivulta ensimmäisenä'}</span>
+            </button>
+          )}
+          <button role="menuitem" className="mi" onClick={() => (close(), onHist())}>
+            <b>Historia{versions ? ` ${versions}` : ''}</b>
+            <span className="small muted">Aiemmat versiot, palauta halutessasi</span>
           </button>
+          <div className="mi-sep" />
+          <button role="menuitem" className="mi" onClick={() => (close(), onMove())}>
+            <b>Siirrä…</b>
+            <span className="small muted">Toiseen moduuliin tai kansioon</span>
+          </button>
+          {!p.deleted && (
+            <button role="menuitem" className="mi" onClick={() => (close(), dup())}>
+              <b>Monista sivu</b>
+              <span className="small muted">Kopio samaan paikkaan, ilman kortteja</span>
+            </button>
+          )}
+          <button role="menuitem" className="mi" onClick={() => (close(), onExport())}>
+            <b>Vie…</b>
+            <span className="small muted">PDF tai tiedosto</span>
+          </button>
+          {!p.deleted && (
+            <button role="menuitem" className="mi" onClick={() => (close(), onTrash())}>
+              <b>Roskakoriin</b>
+              <span className="small muted">Voit palauttaa sivun myöhemmin</span>
+            </button>
+          )}
         </>
       )}
     </Drop>

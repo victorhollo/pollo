@@ -46,6 +46,97 @@ export function Settings() {
       </h1>
       <div className="grid g2 gap24" style={{ alignItems: 'start' }}>
         <div className="stack">
+        <div className="card stack">
+          <h2>Opiskelu</h2>
+          <div className="pagerow soft">
+            <span className="ico" aria-hidden="true">
+              ◇
+            </span>
+            <label className="ptitle" htmlFor="taso">
+              Koulutaso
+            </label>
+            <select id="taso" className="mini" value={tasoOf(d) ?? ''} onChange={(e) => updateSettings({ taso: (e.target.value || undefined) as Taso | undefined })}>
+              {!tasoOf(d) && <option value="">Valitse</option>}
+              {TASOT.map(([k, l]) => (
+                <option key={k} value={k}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </div>
+          {isLukio(d) && <a className="pagerow soft" href={href('jakso?osa=lukujarjestys')}>
+            <span className="ico" aria-hidden="true">
+              ▦
+            </span>
+            <span className="ptitle">Lukujärjestys</span>
+            <span className="date">{d.settings.lukkari ? plural(Object.keys(d.settings.lukkari.cells).length, 'tunti', 'tuntia') + ' viikossa' : 'ei vielä'} ›</span>
+          </a>}
+          <div className="pagerow soft">
+            <span className="ico" aria-hidden="true">
+              ✦
+            </span>
+            <label className="ptitle" htmlFor="newPerDay">
+              Uusia kortteja päivässä
+            </label>
+            <select id="newPerDay" className="mini" value={d.settings.newPerDay ?? NEW_PER_DAY} onChange={(e) => updateSettings({ newPerDay: Number(e.target.value) })}>
+              {[5, 10, 15, 20, 30, 50].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </div>
+          <IcsBox />
+        </div>
+        <div className="card stack">
+          <h2>Tiedot ja varmuuskopio</h2>
+          <p className="small muted" style={{ margin: 0 }}>
+            {d.modules.length} {isLukio(d) ? 'moduulia' : 'kurssia'}, {d.pages.filter((p) => !p.deleted).length} sivua, {d.cards.length} korttia.{' '}
+            {sync.on
+              ? 'Tiedot ovat tämän selaimen muistissa ja synkattuina Driveesi. Varmuuskopio on lisäksi oma tiedosto talteen.'
+              : 'Tiedot ovat vain tämän selaimen muistissa. Ota varmuuskopio, jos vaihdat laitetta tai tyhjennät selaimen.'}{' '}
+            Avaimet eivät tule varmuuskopioon.
+          </p>
+          {GOOGLE_CLIENT_ID && <SyncBox />}
+          <div className="btn-pair">
+            <button className="btn main" onClick={backup}>
+              Lataa varmuuskopio
+            </button>
+            <label className="btn">
+              Palauta varmuuskopio
+              <input type="file" accept="application/json,.json" style={{ display: 'none' }} onChange={(e) => (void restore(e.target.files?.[0]), (e.target.value = ''))} />
+            </label>
+          </div>
+          <a className="pagerow soft" href={href('roskakori')}>
+            <span className="ico" aria-hidden="true">
+              🗑&#xFE0E;
+            </span>
+            <span className="ptitle">Roskakori</span>
+            <span className="date">
+              {(() => {
+                const n = d.pages.filter((p) => p.deleted).length;
+                return n ? plural(n, 'sivu', 'sivua') : 'tyhjä';
+              })()}{' '}
+              ›
+            </span>
+          </a>
+          <div className="gap24">
+            <button
+              className="btn ghost"
+              onClick={() =>
+                confirm(
+                  sync.on
+                    ? 'Poistetaanko tämän laitteen kaikki moduulit, sivut ja kortit? Synkka katkaistaan ensin, joten Driven kopio ja muut laitteet säilyvät.'
+                    : 'Poistetaanko kaikki moduulit, sivut ja kortit? Tätä ei voi perua. Ota ensin varmuuskopio.',
+                ) && (stopSync(), wipeData(), toast('Tämän laitteen tiedot poistettu.'))
+              }
+            >
+              Poista kaikki tiedot
+            </button>
+          </div>
+        </div>
+        </div>
+        <div className="stack">
           <div className="card stack">
             <h2>Tekoäly</h2>
             <p className="small muted" style={{ margin: 0 }}>
@@ -139,94 +230,8 @@ export function Settings() {
             {test && <div className={test.ok ? 'ok' : 'err'}>{test.text}</div>}
           </div>
           <AppBox />
-        </div>
-
-        <div className="card stack">
-          <h2>Tiedot</h2>
-          <p className="small muted" style={{ margin: 0 }}>
-            {d.modules.length} {isLukio(d) ? 'moduulia' : 'kurssia'}, {d.pages.filter((p) => !p.deleted).length} sivua, {d.cards.length} korttia.{' '}
-            {sync.on
-              ? 'Tiedot ovat tämän selaimen muistissa ja synkattuina Driveesi. Varmuuskopio on lisäksi oma tiedosto talteen.'
-              : 'Tiedot ovat vain tämän selaimen muistissa. Ota varmuuskopio, jos vaihdat laitetta tai tyhjennät selaimen.'}{' '}
-            Avaimet eivät tule varmuuskopioon.
-          </p>
-          <a className="pagerow soft" href={href('roskakori')}>
-            <span className="ico" aria-hidden="true">
-              🗑&#xFE0E;
-            </span>
-            <span className="ptitle">Roskakori</span>
-            <span className="date">
-              {(() => {
-                const n = d.pages.filter((p) => p.deleted).length;
-                return n ? plural(n, 'sivu', 'sivua') : 'tyhjä';
-              })()}{' '}
-              ›
-            </span>
-          </a>
-          <div className="pagerow soft">
-            <span className="ico" aria-hidden="true">
-              ◇
-            </span>
-            <label className="ptitle" htmlFor="taso">
-              Koulutaso
-            </label>
-            <select id="taso" className="mini" value={tasoOf(d) ?? ''} onChange={(e) => updateSettings({ taso: (e.target.value || undefined) as Taso | undefined })}>
-              {!tasoOf(d) && <option value="">Valitse</option>}
-              {TASOT.map(([k, l]) => (
-                <option key={k} value={k}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          </div>
-          {isLukio(d) && <a className="pagerow soft" href={href('jakso?osa=lukujarjestys')}>
-            <span className="ico" aria-hidden="true">
-              ▦
-            </span>
-            <span className="ptitle">Lukujärjestys</span>
-            <span className="date">{d.settings.lukkari ? plural(Object.keys(d.settings.lukkari.cells).length, 'tunti', 'tuntia') + ' viikossa' : 'ei vielä'} ›</span>
-          </a>}
-          <div className="pagerow soft">
-            <span className="ico" aria-hidden="true">
-              ✦
-            </span>
-            <label className="ptitle" htmlFor="newPerDay">
-              Uusia kortteja päivässä
-            </label>
-            <select id="newPerDay" className="mini" value={d.settings.newPerDay ?? NEW_PER_DAY} onChange={(e) => updateSettings({ newPerDay: Number(e.target.value) })}>
-              {[5, 10, 15, 20, 30, 50].map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </div>
-          <IcsBox />
-          {GOOGLE_CLIENT_ID && <SyncBox />}
-          <div className="btn-pair">
-            <button className="btn main" onClick={backup}>
-              Lataa varmuuskopio
-            </button>
-            <label className="btn">
-              Palauta varmuuskopio
-              <input type="file" accept="application/json,.json" style={{ display: 'none' }} onChange={(e) => (void restore(e.target.files?.[0]), (e.target.value = ''))} />
-            </label>
-          </div>
-          <div className="gap24">
-            <button
-              className="btn ghost"
-              onClick={() =>
-                confirm(
-                  sync.on
-                    ? 'Poistetaanko tämän laitteen kaikki moduulit, sivut ja kortit? Synkka katkaistaan ensin, joten Driven kopio ja muut laitteet säilyvät.'
-                    : 'Poistetaanko kaikki moduulit, sivut ja kortit? Tätä ei voi perua. Ota ensin varmuuskopio.',
-                ) && (stopSync(), wipeData(), toast('Tämän laitteen tiedot poistettu.'))
-              }
-            >
-              Poista kaikki tiedot
-            </button>
-          </div>
-          <h2 className="gap24">Pikanäppäimet</h2>
+          <div className="card stack">
+          <h2>Pikanäppäimet</h2>
           <div className="small muted">
             Missä tahansa: <b>N</b> uusi sivu, <b>Ctrl K</b> tai <b>/</b> haku, <b>?</b> kaikki pikanäppäimet.
             <br />
@@ -235,6 +240,7 @@ export function Settings() {
           <button className="btn ky-open" onClick={showKeys}>
             Näytä kaikki pikanäppäimet
           </button>
+          </div>
         </div>
       </div>
     </>

@@ -7,8 +7,7 @@ import { HomeLaksyt, LaksyDialog, type LaksyOpen } from '../components/Laksyt';
 import { Ring, ICON, memClass, pct } from '../components/ui';
 import { updateSettings, cardsOfModule, examDateOf, folderOf, inJakso, jaksoEnd, jaksoKey, kestoLabel, nextJakso, pagesOf, parseJakso, subjectOf, useData, type Data, type Module } from '../lib/db';
 import { go, href } from '../lib/router';
-import { yhteensa } from '../lib/opinnot';
-import { daysTo, memory, plural, streak, todayQueue } from '../lib/stats';
+import { daysTo, memory, plural, todayQueue } from '../lib/stats';
 import { create, kindsFor, NEW_KINDS } from './Module';
 import { Drop } from '../components/Drop';
 import { pageTitle } from '../lib/title';
@@ -65,6 +64,37 @@ const groups = (xs: { m: Module; n: number | null; date: string }[]) => {
   return out;
 };
 
+/** Koeviikon otsikko etusivun yläreunassa, kun seuraavaan kokeeseen on enintään kaksi viikkoa. */
+function ExamBanner({ exams }: { exams: { m: Module; n: number | null; date: string }[] }) {
+  const [a, ...rest] = groups(exams);
+  return (
+    <section className="exb" aria-label="Seuraava koe">
+      {a.n > 1 && <span className="num">{a.n}</span>}
+      <div className="exb-t">
+        <h2>{a.n === 0 ? 'Koe tänään' : a.n === 1 ? 'Koe huomenna' : 'päivää kokeeseen'}</h2>
+        <p>
+          {a.ms.map((m, i) => (
+            <span key={m.id}>
+              {i > 0 && ', '}
+              <a href={href(`moduuli/${m.id}`)}>{m.code || m.name}</a>
+            </span>
+          ))}{' '}
+          · {isoDay(a.date)}
+        </p>
+      </div>
+      {rest.length > 0 && (
+        <ul>
+          {rest.slice(0, 4).map((g) => (
+            <li key={g.date}>
+              <b>{joinCodes(g.ms)}</b> {isoDay(g.date)} · {g.n} pv
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export function Home() {
   const d = useData()!;
   const [lk, setLk] = useState<LaksyOpen | null>(null);
@@ -101,8 +131,8 @@ export function Home() {
   const first = exams.filter((x) => x.n === exams[0]?.n);
   const days = [...Object.values(d.jaksot.find((j) => j.key === cur)?.examDays ?? {}), ...nowMods.map((m) => m.examDate)].filter((x): x is string => !!x).sort();
   const over = days.length > 0 && (daysTo(days[days.length - 1]) ?? 0) < 0;
+  const soon = exams.length > 0 && exams[0].n! <= 14;
   const yo = yoDays(d)[0];
-  const putki = streak(d);
   const weakest = d.modules
     .filter((m) => mem.get(m.id) != null && index(d, jaksoEnd(m)) < now && mem.get(m.id)! < 0.75)
     .sort((a, b) => mem.get(a.id)! - mem.get(b.id)!)
@@ -119,10 +149,11 @@ export function Home() {
           </a>
         </div>
       )}
+      {soon && <ExamBanner exams={exams} />}
       <div className="board">
         <aside className="today">
           <div className="eyebrow">Tänään · {dayFmt(new Date())}</div>
-          <div>
+          <div className="due">
             <span className="num">{due}</span>
             <p className="lab">
               {due === 1 ? 'kortti' : 'korttia'} kerrattavana{due ? ` · noin ${Math.max(1, Math.round(due * 0.4))} min` : ''}
@@ -137,7 +168,9 @@ export function Home() {
           )}
           <NowLesson laksy={(moduleId) => setLk({ moduleId })} />
           <HomeLaksyt open={setLk} />
-          <hr />
+          {!soon && (
+              <>
+            <hr />
           {first.length ? (
             <div className="ex">
               <span className="num">{first[0].n === 0 ? 'Tänään' : `${first[0].n} pv`}</span>
@@ -166,40 +199,17 @@ export function Home() {
               </p>
             </div>
           )}
-          {yo ? (
-            <a className="yo-line" href={href('yo')}>
-              <b>YO</b>
-              <span>
-                {yo.days === 0 ? 'tänään' : `${yo.days} pv`} · {yo.s.name} {isoDay(yo.date)}
-              </span>
-            </a>
-          ) : (
-            vuosi >= 2 && (
+              </>
+            )}
+            {yo && (
               <a className="yo-line" href={href('yo')}>
                 <b>YO</b>
-                <span>Merkitse YO-kokeet →</span>
+                <span>
+                  {yo.days === 0 ? 'tänään' : `${yo.days} pv`} · {yo.s.name} {isoDay(yo.date)}
+                </span>
               </a>
-            )
-          )}
-          {d.modules.length > 0 && (
-            <a className="yo-line ti-line" href={href('opinnot')}>
-              <b>Opinnot</b>
-              <span>{yhteensa(d, d.settings.current).done} / 150 op →</span>
-            </a>
-          )}
-          {d.modules.length > 0 && (
-            <a className="yo-line ti-line" href={href('viikko')}>
-              <b>Viikko</b>
-              <span>mennyt ja tuleva →</span>
-            </a>
-          )}
-          {(d.log.length > 0 || d.quizzes.length > 0 || d.modules.some((m) => m.grade != null)) && (
-            <a className="yo-line ti-line" href={href('tilastot')}>
-              <b>Tilastot</b>
-              <span>{putki ? `${plural(putki, 'päivä', 'päivää')} putkeen →` : 'putki, muisti ja arvosanat →'}</span>
-            </a>
-          )}
-        </aside>
+            )}
+          </aside>
 
         <div className="board-r">
         <section className="sheet-t">

@@ -1,7 +1,7 @@
 # Pöllö – jatko-ohje uudelle sessiolle
 
-Tilanne 16.12.2026: kierrokset 1–8 julkaistu. Kierros 9 (`NOTES-K9.md`) valmis mainissa, EI vielä julkaistu eikä pushattu – odottaa lupaa.
-- main `9f0575e` (GitHub victorhollo/pollo), gh-pages `c6af079`, live https://victorhollo.github.io/pollo/
+Tilanne 19.12.2026: kierrokset 1–9 + vastausharjoituksen parannukset julkaistu. main `1b5ad27`, gh-pages `59cc48c`.
+- main `3e2b897` (GitHub victorhollo/pollo), gh-pages `e68e62b`, live https://victorhollo.github.io/pollo/
 - Viimeisin esittely: https://claude.ai/artifact/E3fhkfKLuaSGjrwMvP3hTC
 - Kierrosten listat: `NOTES-K3.md` … `NOTES-K9.md` (kaikki rastitettu). Suunnitelma ja päätökset: `SUUNNITELMA.md`. Käsitteet: `GLOSSARY.md`. Tyyli: `design/style.md` (tyyli B "Arkki").
 
@@ -40,10 +40,13 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
-## Viimeisin muutos (16.12., ei julkaistu)
+## Viimeisin muutos (16.12., julkaistu)
 - Kierros 9: Muistiinpanot-sivu ja iso Uusi muistiinpano -nappi, editorin uudet laatikot/alleviivaukset/tussi, piirto tekstin päälle ja piirtoalue, nopeampi kortin lisäys (kaava, merkit, kuva liittämällä), koulutaso (lukio valintana), Tekoäly-valikko editoriin (selitä, selkeytä, tiivistä, korjaa kieli, kortit, visa, ajatuskartta, tiivistelmä alkuun). Lisäksi etusivun Koeviikko/Muistiaikajana oikeaan sarakkeeseen.
 
 ## Ideoita seuraavaksi (ei sovittu)
 - Drive-synkan testaus oikealla tilillä (käyttäjä testaa itse).
 - Koeviikon iso "Koeviikko N pv" -otsikko (tarjottu, ei tehty).
-- EN- ja reaalikokeiden pisteytys vastausharjoituksessa on vielä arvio.
+- Kielten ja reaalin pisteytys vastausharjoituksessa noudattaa YTL:n ohjeita (`src/lib/ytl.ts`): kielissä vain viralliset pistetasot, reaalissa viralliset näkökohdat, pituusvähennykset laskee sovellus. Arvion tekee silti tekoäly, joten se on suuntaa antava.
+
+## Muutos 19.12. (julkaistu: main 1b5ad27, gh-pages 59cc48c)
+- Vastausharjoitus: "Paranna tätä vastausta" (korjattu versio arvioidaan edellistä vasten, näkyy +/− p), "Aloita alusta", tekoälyn mallivastaus + vertailu omaan vastaukseen, oppiainesivulla yhteenveto lajeittain (viimeisimmät %, muutos, heikoin osa-alue). Testi `~/pollo-tests/k10a.cjs`; k3b päivitetty (Uusi yritys → Aloita alusta).
