@@ -1915,3 +1915,9 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
 .seg.kinds-seg button { flex-direction: column; justify-content: center; gap: 2px; min-height: 64px; padding: 8px 4px; border-radius: 16px; text-align: center; line-height: 1.2; }
 .seg.kinds-seg button span { font-size: 18px; }
 @media (max-width: 560px) { .seg.kinds-seg { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* Tekoälyavaimen ohje */
+.dlg.aik { display: flex; flex-direction: column; gap: 16px; max-width: 520px; }
+.aik-steps { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
+.aik-form { display: flex; gap: 8px; flex-wrap: wrap; }
+.aik-form input { flex: 1 1 220px; min-height: 44px; }

@@ -13,7 +13,8 @@ import { DatePick, longDay } from '../components/DatePick';
 import { go, href } from '../lib/router';
 import { cardCounts, daysTo, examLabel, memory, plural } from '../lib/stats';
 import { TYPE_LABEL, pageTitle } from '../lib/title';
-import { Meter } from '../components/ExamPlan';
+import { Meter, cardsForPages } from '../components/ExamPlan';
+import { AiButton } from '../components/AiKey';
 import { kindFor, newHarjoitus } from '../lib/harjoitus';
 import { readiness, upcoming } from '../lib/exam';
 import { noteText } from '../lib/note';
@@ -94,11 +95,14 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
   const [q, setQ] = useState('');
   const [lk, setLk] = useState<LaksyOpen | null>(null);
   const [ask, setAsk] = useState(0);
+  const [making, setMaking] = useState(false);
   if (!m) return <Missing />;
   const s = subjectOf(d, m);
   const pages = pagesOf(d, id);
   const cards = cardsOfModule(d, id);
   const cc = cardCounts(cards);
+  const withCards = new Set(cards.map((c) => c.pageId));
+  const bare = pages.filter((p) => p.type !== 'harjoitus' && p.body.trim() && !withCards.has(p.id));
   const pageIds = new Set(pages.map((p) => p.id));
   const allCards = d.cards.filter((c) => pageIds.has(c.pageId)).length; // myös tauolla olevat
   const exam = examDateOf(d, m);
@@ -220,10 +224,23 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
             {m.grade != null ? ` · arvosana ${m.grade}` : ''}
           </div>
         </div>
-        {cc.total > 0 && (
+        {(cc.total > 0 || bare.length > 0) && (
           <div className="row">
-            <Ring v={mem} hue={s?.hue} />
-            <a className="btn" href={href(`kertaa?moduuli=${id}`)}>Kertaa moduuli</a>
+            {cc.total > 0 && <Ring v={mem} hue={s?.hue} />}
+            {cc.total > 0 && <a className="btn" href={href(`kertaa?moduuli=${id}`)}>Kertaa moduuli</a>}
+            {bare.length > 0 && (
+              <AiButton
+                className="btn main"
+                disabled={making}
+                title={bare.map((p) => pageTitle(p)).join(', ')}
+                run={() => {
+                  setMaking(true);
+                  void cardsForPages(bare.map((p) => p.id), () => (setMaking(false), toast('Kortit tehty. Ne tulevat kertaukseen.')));
+                }}
+              >
+                {making ? 'Tehdään kortteja…' : `✦ Kortit tekoälyllä (${plural(bare.length, 'sivu', 'sivua')})`}
+              </AiButton>
+            )}
             {cc.total >= 3 && <a className="btn ghost" href={href(`yhdista?moduuli=${id}`)}>Yhdistä</a>}
           </div>
         )}

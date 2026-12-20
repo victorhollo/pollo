@@ -1,3 +1,4 @@
+import { AiButton } from '../components/AiKey';
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { MathText } from '../components/MathText';
 import { toast } from '../App';
@@ -181,6 +182,20 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
           ))}
         </nav>
         <div className="acts">
+          {t !== 'kortit' && tabs.some(([k]) => k === 'kortit') && !p.deleted && (
+            <AiButton
+              className="btn ai-cards"
+              disabled={!p.body.trim()}
+              title={p.body.trim() ? 'Tekoäly tekee tästä sivusta kertauskortit' : 'Sivulla ei ole vielä tekstiä.'}
+              run={() => {
+                flushEditors();
+                void startJob(id, 'cards');
+                go(`sivu/${id}/kortit`);
+              }}
+            >
+              ✦ Tee kortit
+            </AiButton>
+          )}
           {fold && (
             <button
               className="btn ghost next"
@@ -541,9 +556,9 @@ function Cards({ m }: { m: Page }) {
               Kortit muistiinpanosta
             </button>
           )}
-          <button className="btn" disabled={!ai || running(job)} onClick={() => void startJob(m.id, 'cards')}>
-            {cards.length ? 'Tee lisää tekoälyllä' : 'Tee kortit tekoälyllä'}
-          </button>
+          <AiButton className="btn main" disabled={running(job)} run={() => void startJob(m.id, 'cards')}>
+            ✦ {cards.length ? 'Tee lisää tekoälyllä' : 'Tee kortit tekoälyllä'}
+          </AiButton>
           <Drop btnClass="btn ghost" label="Muut tavat" title="Muut tavat tehdä kortteja">
             {(close) => (
               <>
