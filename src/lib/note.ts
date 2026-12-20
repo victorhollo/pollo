@@ -23,6 +23,8 @@ const inlFmt = (s: string) =>
     .replace(/(^|[^*])\*([^*\s][^*]*?)\*/g, '$1<em>$2</em>')
     .replace(/`(.+?)`/g, '<code>$1</code>');
 
+const BOX_KINDS = ['muista', 'maaritelma', 'esimerkki', 'huom'];
+
 /** Muistiinpanojen Markdown-osajoukko → HTML: otsikot, sisäkkäiset listat, taulukot, lainaukset, lihavointi. */
 export function mdToHtml(md: string): string {
   const out: string[] = [];
@@ -35,6 +37,16 @@ export function mdToHtml(md: string): string {
   const closeAll = () => closeTo(-1);
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+    // laatikko: ":::maaritelma" … ":::" (tekoälyn muistiinpanot)
+    const box = /^\s*:::\s*([a-zä]+)\s*$/i.exec(line);
+    if (box) {
+      closeAll();
+      const inner: string[] = [];
+      for (i++; i < lines.length && !/^\s*:::\s*$/.test(lines[i]); i++) inner.push(lines[i]);
+      const kind = BOX_KINDS.includes(box[1].toLowerCase()) ? box[1].toLowerCase() : 'muista';
+      out.push(`<div data-type="callout"${kind === 'muista' ? '' : ` data-kind="${kind}"`}>${mdToHtml(inner.join('\n').replace(/^\s*#+\s*/gm, '')) || '<p></p>'}</div>`);
+      continue;
+    }
     const li = /^(\s*)([-*•]|\d+[.)])\s+(.*)/.exec(line);
     if (li) {
       const indent = li[1].replace(/\t/g, '  ').length;

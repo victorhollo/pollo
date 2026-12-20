@@ -267,16 +267,32 @@ export async function makeNotes(title: string, text: string, onProgress: Progres
     out.push(
       await ask({
         signal,
-        maxTokens: 6000,
-        system: `Teet opiskelijalle selkeät muistiinpanot oppikirjan tekstistä, josta hän lukee kokeeseen.
+        maxTokens: 8000,
+        system: `Teet lukiolaiselle selkeät opiskelumuistiinpanot oppikirjan tekstistä (usein kuvista luettu kirjan kappale), josta hän lukee kokeeseen.
 ${LANG} ${ONLY}
 
-Muoto (Markdown, ei mitään muuta):
-- Jokainen aihe alkaa rivillä "## Otsikko". Tee 3–8 aihetta tekstin rakenteen mukaan.
-- Aiheen alla ranskalaisia viivoja "- ". Alakohdat kahdella välilyönnillä sisennettynä "  - ".
-- Lihavoi tärkeät käsitteet, nimet, vuosiluvut ja luvut **näin**.
-- Lyhyitä, tiiviitä rivejä, ei kokonaisia kappaleita. Määritelmä muodossa "**käsite**: selitys".
-- Ei johdantoa, ei loppuyhteenvetoa, ei taulukoita, ei emojeita.`,
+RAKENNE (pelkkää Markdownia, ei mitään muuta)
+- Ensimmäinen rivi: "## <kappaleen nimi>" juuri niin kuin kirjassa, numeroineen jos se näkyy (esim. "## 3 Ympyräliike on kaksiulotteista liikettä").
+- Seuraa kirjan omia väliotsikoita: "## Otsikko", alakohdat "### Otsikko".
+- Lyhyet viivat "- ", yksi asia per viiva. Alakohdat kahdella välilyönnillä sisennettynä "  - ". Tärkeät termit, nimet ja luvut **lihavoituna**.
+- Kaavat LaTeXina: rivin sisällä $v = \\frac{s}{t}$, tärkeä kaava omalla rivillään muodossa $$F = ma$$.
+- Esimerkit: jos tekstissä on esimerkkejä, käy läpi KAIKKI. Jokainen "### Esimerkki N: <lyhyt nimi>". Ensin tehtävä lyhyesti, sitten numeroidut vaiheet kirjan järjestyksessä kaikkine välivaiheineen (yksi yhtälö per rivi), lopuksi rivi "**Vastaus:** …". Pyöristä välitulokset järkevästi.
+- Jos tekstissä on suureita ja yksiköitä, kokoa ne taulukoksi: | Suure | Tunnus | Yksikkö |.
+- Loppuun "## Käsitteet" taulukkona | Käsite | Merkitys | (käsite lihavoituna), sitten "## Muista" 5–8 tärkeintä asiaa viivoina.
+- Aivan viimeisenä "## Kertaa": 4–6 kertauskysymystä viivoina muodossa "- **Kysymys?** Lyhyt vastaus." Sekaisin ymmärrystä mittaavia ("Miksi…?", "Mitä tapahtuu, jos…?") ja laskuaineissa 1–2 pientä laskua omilla luvuilla.
+
+LAATIKOT (tärkeä osa ulkoasua). Kirjoita aloitus- ja lopetusrivi omille riveilleen täsmälleen näin:
+:::maaritelma
+**Käsite:** määritelmä yhdellä tai kahdella lauseella.
+:::
+Laatikkotyypit:
+- maaritelma: käsitteen määritelmä, alkaa "**<Käsite>:**".
+- muista: kappaleen pääsääntö tai -kaava koottuna (ensin lihavoitu nimi, sitten kaava $$-rivinä), tai "**Selkokielellä:**" arkinen selitys.
+- huom: "**Huomaa:**" yleinen virhe tai sudenkuoppa.
+- esimerkki: sovellus arjessa tai tekniikassa (laskuesimerkit tulevat ### Esimerkki -osioihin, eivät laatikkoon).
+Käytä laatikoita runsaasti mutta harkiten: yleensä 1–2 osiota kohden. Laatikon sisällä ei otsikoita. Laatikko ei ala viivan perästä.
+
+Ei johdantoa, ei emojeita, ei koodilohkoja.${parts.length > 1 ? ` Teksti tulee osissa. Tee osat Käsitteet, Muista ja Kertaa vain viimeisessä osassa${i === parts.length - 1 ? ' (tämä on viimeinen osa)' : ' (tämä ei ole viimeinen osa, joten jätä ne pois)'}.` : ''}`,
         user: `Materiaali: ${title}${parts.length > 1 ? ` (osa ${i + 1}/${parts.length})` : ''}\n\n${parts[i]}`,
       }),
     );
