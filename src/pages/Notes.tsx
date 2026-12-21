@@ -143,6 +143,7 @@ function AiTools({ d }: { d: Data }) {
     ['Kuvista', 'Kuva kirjan sivusta tai kuvakaappaus', `uusi?tapa=kuvat&${q}`],
     ['Tiedostosta', 'PDF, PowerPoint tai Word', `uusi?tapa=tiedosto&${q}`],
     ['Tekstistä', 'Liitä kirjan luku tai moniste', `uusi?tapa=teksti&${q}`],
+    ['Digikirjasta', 'Nova, Kampus: kappale yhdellä painalluksella', 'kirjanmerkki'],
     ['Tiivistelmä', 'Koko moduuli lyhyesti', `tiivistelma?${q}`],
     ['Kysy tekoälyltä', 'Kysy omista muistiinpanoistasi', `kysy?${q}`],
   ];

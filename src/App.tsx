@@ -17,6 +17,7 @@ import { Home } from './pages/Home';
 import { JaksoPage } from './pages/Jakso';
 import { create, kindsFor, ModulePage, NEW_KINDS, type NewKind } from './pages/Module';
 import { NewMaterial } from './pages/NewMaterial';
+import { KirjanmerkkiPage } from './pages/Kirjanmerkki';
 import { PageView } from './pages/Page';
 import { Review } from './pages/Review';
 import { Settings } from './pages/Settings';
@@ -124,6 +125,7 @@ export function App() {
     else if (page === 'muistiinpanot') body = <NotesPage />;
     else if (page === 'roskakori') body = <Trash />;
     else if (page === 'asetukset') body = <Settings />;
+    else if (page === 'kirjanmerkki') body = <KirjanmerkkiPage />;
     else if (page === 'yo') body = <YoPage />;
     else if (page === 'tilastot') body = <TilastotPage />;
     else if (page === 'opinnot') body = <OpinnotPage />;

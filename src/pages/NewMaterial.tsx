@@ -230,6 +230,7 @@ export function NewMaterial({ moduleId, folderId, tapa }: { moduleId?: string; f
               placeholder={src === 'text' ? 'Liitä tähän kirjan luku, moniste tai omat muistiinpanosi.' : ''}
             />
           </label>
+          {src === 'text' && !text && <div className="small muted">Digikirjasta (Nova, Kampus)? <a href={href('kirjanmerkki')}>Käytä Pöllö-kirjanmerkkiä</a>.</div>}
           <div className="small muted">{words ? `${words.toLocaleString('fi')} sanaa` : ''}</div>
           {err && <div className="err">{err}</div>}
         </div>
