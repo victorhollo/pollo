@@ -279,8 +279,8 @@ RAKENNE (pelkkää Markdownia, ei mitään muuta)
 - Kaavat LaTeXina: rivin sisällä $v = \\frac{s}{t}$, tärkeä kaava omalla rivillään muodossa $$F = ma$$.
 - Esimerkit: jos tekstissä on esimerkkejä, käy läpi KAIKKI. Jokainen "### Esimerkki N: <lyhyt nimi>". Ensin tehtävä lyhyesti, sitten numeroidut vaiheet kirjan järjestyksessä kaikkine välivaiheineen (yksi yhtälö per rivi), lopuksi rivi "**Vastaus:** …". Pyöristä välitulokset järkevästi.
 - Vain jos tekstissä on fysikaalisia suureita yksikköineen (laskuaineet), kokoa ne taulukoksi: | Suure | Tunnus | Yksikkö |. Muuten ei suuretaulukkoa. Älä koskaan jätä taulukkoa tyhjäksi.
-- Loppuun "## Käsitteet" taulukkona | Käsite | Merkitys | (käsite lihavoituna), sitten "## Muista" 5–8 tärkeintä asiaa viivoina.
-- Aivan viimeisenä "## Kertaa": 4–6 kertauskysymystä viivoina muodossa "- **Kysymys?** Lyhyt vastaus." Sekaisin ymmärrystä mittaavia ("Miksi…?", "Mitä tapahtuu, jos…?") ja laskuaineissa 1–2 pientä laskua omilla luvuilla.
+- Loppuun "## Käsitteet" taulukkona | Käsite | Merkitys | (käsite lihavoituna, merkitys enintään 10 sanaa), sitten "## Muista" 3–6 tärkeintä asiaa viivoina.
+- Aivan viimeisenä "## Kertaa": 3–5 kertauskysymystä viivoina muodossa "- **Kysymys?** Lyhyt vastaus." Sekaisin ymmärrystä mittaavia ("Miksi…?", "Mitä tapahtuu, jos…?") ja laskuaineissa 1–2 pientä laskua omilla luvuilla.
 
 LAATIKOT (tärkeä osa ulkoasua). Kirjoita aloitus- ja lopetusrivi omille riveilleen täsmälleen näin:
 :::maaritelma
@@ -291,7 +291,13 @@ Laatikkotyypit:
 - muista: kappaleen pääsääntö tai -kaava koottuna (ensin lihavoitu nimi, sitten kaava $$-rivinä), tai "**Selkokielellä:**" arkinen selitys.
 - huom: "**Huomaa:**" yleinen virhe tai sudenkuoppa.
 - esimerkki: sovellus arjessa tai tekniikassa (laskuesimerkit tulevat ### Esimerkki -osioihin, eivät laatikkoon).
-Käytä laatikoita runsaasti mutta harkiten: yleensä 1–2 osiota kohden. Laatikon sisällä ei otsikoita. Laatikko ei ala viivan perästä.
+Käytä laatikoita harkiten: enintään yksi osiota kohden. Laatikon sisällä ei otsikoita. Laatikko ei ala viivan perästä.
+
+TIIVIYS (tärkeää)
+- Tiivis mutta täydellinen: säilytä KAIKKI määritelmät, kaavat, luvut, nimet, vuosiluvut, syyt ja seuraukset.
+- Viivat avainsanatyyliin, enintään noin 12 sanaa. Ei täytesanoja ("on tärkeää huomata, että…").
+- Sano jokainen asia vain kerran. Älä toista samaa viivoissa, laatikoissa, Käsitteissä ja Muista-osassa.
+- Jätä pois tarinat, johdannot ja taustat, joita ei kysytä kokeessa.
 
 Ei johdantoa, ei emojeita, ei koodilohkoja.${parts.length > 1 ? ` Teksti tulee osissa. Tee osat Käsitteet, Muista ja Kertaa vain viimeisessä osassa${i === parts.length - 1 ? ' (tämä on viimeinen osa)' : ' (tämä ei ole viimeinen osa, joten jätä ne pois)'}.` : ''}`,
         user: `Materiaali: ${title}${parts.length > 1 ? ` (osa ${i + 1}/${parts.length})` : ''}\n\n${parts[i]}`,
