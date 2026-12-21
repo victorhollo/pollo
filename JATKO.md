@@ -40,6 +40,9 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
+## Muutos 21.12. (julkaistu)
+- Pöllö-kirjanmerkki: ohjesivu `#/kirjanmerkki`, koodi `src/lib/kirjanmerkki.ts` (itsenäinen funktio, toString → javascript:). Testi `k11b.cjs` tarvitsee `cd ~/pollo-tests/kirja && python3 -m http.server 4380` ja `4381`.
+
 ## Muutos 20.12. ilta (julkaistu)
 - Uusi materiaali: kuvan voi liittää missä tahansa sivulla (Ctrl+V tai Liitä kuva -nappi), `?tapa=kuvat|tiedosto|teksti` avaa välilehden. Muotoiltu liitos → Markdown (`pastedMd` note.ts). Muistiinpanot-sivulla tekoälytyökalut (`AiTools`). Testi `k11a.cjs`.
 
