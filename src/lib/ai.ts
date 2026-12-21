@@ -273,11 +273,12 @@ ${LANG} ${ONLY}
 
 RAKENNE (pelkkää Markdownia, ei mitään muuta)
 - Ensimmäinen rivi: "## <kappaleen nimi>" juuri niin kuin kirjassa, numeroineen jos se näkyy (esim. "## 3 Ympyräliike on kaksiulotteista liikettä").
+- Kopioi kirjan otsikot kirjain kirjaimelta, ilman kirjoitusvirheitä.
 - Seuraa kirjan omia väliotsikoita: "## Otsikko", alakohdat "### Otsikko".
 - Lyhyet viivat "- ", yksi asia per viiva. Alakohdat kahdella välilyönnillä sisennettynä "  - ". Tärkeät termit, nimet ja luvut **lihavoituna**.
 - Kaavat LaTeXina: rivin sisällä $v = \\frac{s}{t}$, tärkeä kaava omalla rivillään muodossa $$F = ma$$.
 - Esimerkit: jos tekstissä on esimerkkejä, käy läpi KAIKKI. Jokainen "### Esimerkki N: <lyhyt nimi>". Ensin tehtävä lyhyesti, sitten numeroidut vaiheet kirjan järjestyksessä kaikkine välivaiheineen (yksi yhtälö per rivi), lopuksi rivi "**Vastaus:** …". Pyöristä välitulokset järkevästi.
-- Jos tekstissä on suureita ja yksiköitä, kokoa ne taulukoksi: | Suure | Tunnus | Yksikkö |.
+- Vain jos tekstissä on fysikaalisia suureita yksikköineen (laskuaineet), kokoa ne taulukoksi: | Suure | Tunnus | Yksikkö |. Muuten ei suuretaulukkoa. Älä koskaan jätä taulukkoa tyhjäksi.
 - Loppuun "## Käsitteet" taulukkona | Käsite | Merkitys | (käsite lihavoituna), sitten "## Muista" 5–8 tärkeintä asiaa viivoina.
 - Aivan viimeisenä "## Kertaa": 4–6 kertauskysymystä viivoina muodossa "- **Kysymys?** Lyhyt vastaus." Sekaisin ymmärrystä mittaavia ("Miksi…?", "Mitä tapahtuu, jos…?") ja laskuaineissa 1–2 pientä laskua omilla luvuilla.
 
@@ -298,7 +299,12 @@ Ei johdantoa, ei emojeita, ei koodilohkoja.${parts.length > 1 ? ` Teksti tulee o
     );
   }
   onProgress(parts.length, parts.length);
-  return out.map((t) => t.trim().replace(/^```(?:markdown)?\s*|```$/g, '')).join('\n\n');
+  return dropEmptyTables(out.map((t) => t.trim().replace(/^```(?:markdown)?\s*|```$/g, '')).join('\n\n'));
+}
+
+/** Poistaa taulukot, joissa on vain otsikkorivi (tekoäly tekee joskus tyhjän pohjan). */
+export function dropEmptyTables(md: string): string {
+  return md.replace(/(^|\n)\|[^\n]*\|[ \t]*\n\|[ \t:|-]+\|[ \t]*(?=\n(?!\|)|$)/g, '$1').replace(/\n{3,}/g, '\n\n');
 }
 
 export async function makeCards(

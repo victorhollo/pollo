@@ -28,16 +28,52 @@ function kirjanmerkki(appUrl: string) {
     const s = w.getComputedStyle(el);
     return s.display !== 'none' && s.visibility !== 'hidden';
   };
-  const len = (el: Element) => ((el as HTMLElement).innerText || '').length;
+  const lenT = (el: Node) => (el.textContent || '').replace(/\s+/g, ' ').trim().length;
+  const BLOCKED = new Set<string>();
+  const INLINE = /^(inline|inline-block|contents)$/;
+  const KEEP = /^(P|H[1-6]|UL|OL|LI|TABLE|THEAD|TBODY|TR|TD|TH|BLOCKQUOTE|PRE|CODE|B|STRONG|I|EM|MARK|SUB|SUP|A|BR|HR|SPAN|DIV|SECTION|ARTICLE|MAIN|HEADER|FIGURE|FIGCAPTION|DL|DT|DD|S)$/;
+  /** Litistetty kopio: avoimet varjo-osat (shadow DOM), slotit ja saman osoitteen kehykset mukaan, piilotetut ja valikot pois. */
+  const flat = (n: Node): Node | null => {
+    if (n.nodeType === 3) return document.createTextNode(n.textContent || '');
+    if (n.nodeType !== 1) return null;
+    const el = n as Element;
+    if (el.tagName === 'IFRAME' || el.tagName === 'FRAME') {
+      let cd: Document | null = null;
+      try { cd = (el as HTMLIFrameElement).contentDocument; } catch {}
+      if (cd && cd.body) return flat(cd.body);
+      const src = (el as HTMLIFrameElement).src;
+      if (src && !/^about:|^javascript:/.test(src)) BLOCKED.add(src);
+      return null;
+    }
+    if (el.matches(SKIP) || !vis(el)) return null;
+    const st = el.ownerDocument.defaultView!.getComputedStyle(el);
+    const tag = el.tagName;
+    let name = KEEP.test(tag) ? tag : INLINE.test(st.display) ? 'SPAN' : 'DIV';
+    if (name === 'SPAN' && +st.fontWeight >= 600) name = 'STRONG';
+    else if (name === 'SPAN' && st.fontStyle === 'italic') name = 'EM';
+    const out = document.createElement(name);
+    if (tag === 'A' && (el as HTMLAnchorElement).href) out.setAttribute('href', (el as HTMLAnchorElement).href);
+    for (const a of ['colspan', 'rowspan', 'data-latex']) if (el.hasAttribute(a)) out.setAttribute(a, el.getAttribute(a)!);
+    const kids: Node[] = [];
+    const add = (list: Iterable<Node>) => {
+      for (const k of list) {
+        if (k instanceof Element && k.tagName === 'SLOT') {
+          const as = (k as HTMLSlotElement).assignedNodes({ flatten: true });
+          add(as.length ? as : k.childNodes);
+        } else kids.push(k);
+      }
+    };
+    add((el.shadowRoot ?? el).childNodes);
+    for (const k of kids) { const f = flat(k); if (f) out.append(f); }
+    return out;
+  };
   /** Pääsisältö: mennään alaspäin niin kauan kuin yksi lapsi sisältää valtaosan tekstistä. */
-  const main = (d: Document): Element | null => {
-    const pref = d.querySelector('article,main,[role="main"]');
-    let cur: Element = pref && len(pref) > len(d.body) * 0.5 ? pref : d.body;
+  const main = (root: Element): Element => {
+    let cur = root;
     for (;;) {
-      const total = len(cur);
-      const kids = [...cur.children].filter((c) => !c.matches(SKIP) && vis(c));
-      const best = kids.sort((a, b) => len(b) - len(a))[0];
-      if (!best || len(best) < total * 0.8) return cur;
+      const total = lenT(cur);
+      const best = [...cur.children].sort((a, b) => lenT(b) - lenT(a))[0];
+      if (!best || lenT(best) < total * 0.8) return cur;
       cur = best;
     }
   };
@@ -55,34 +91,17 @@ function kirjanmerkki(appUrl: string) {
     }
   }
   let doc: Document = document;
+  let top: Element | null = null;
   if (!html) {
-    let best: Element | null = null;
-    for (const d of docs) {
-      const m = main(d);
-      if (m && (!best || len(m) > len(best))) ((best = m), (doc = d));
-    }
-    if (best) {
-      const c = best.cloneNode(true) as Element;
-      // piilotetut ja valikot pois; vertailu kloonin ja alkuperäisen välillä samassa järjestyksessä
-      const orig = [...best.querySelectorAll('*')];
-      const copy = [...c.querySelectorAll('*')];
-      orig.forEach((o, i) => {
-        if (copy[i] && (o.matches(SKIP) || !vis(o))) copy[i].setAttribute('data-pollo-pois', '');
-      });
-      c.querySelectorAll('[data-pollo-pois]').forEach((x) => x.remove());
-      // lihavointi tyylinä (esim. span font-weight) talteen
-      orig.forEach((o, i) => {
-        const k = copy[i];
-        if (!k) return;
-        if (o.tagName === 'SPAN') {
-          const w = o.ownerDocument.defaultView!.getComputedStyle(o);
-          if (+w.fontWeight >= 600 && !o.closest('h1,h2,h3,h4,h5,h6,b,strong')) k.setAttribute('style', 'font-weight:700');
-          else k.removeAttribute('style');
-        }
-      });
-      html = c.innerHTML;
+    const root = (top = flat(document.body) as Element | null);
+    if (root) {
+      const m = main(root);
+      html = m.innerHTML;
     }
   }
+  blocked.forEach((u) => BLOCKED.add(u));
+  blocked.length = 0;
+  BLOCKED.forEach((u) => blocked.push(u));
   const tmp = document.createElement('div');
   tmp.innerHTML = html;
   // innerText tarvitsee sivulla olevan elementin, jotta rivinvaihdot tulevat oikein
@@ -96,18 +115,21 @@ function kirjanmerkki(appUrl: string) {
   const imgs = [...document.querySelectorAll('img,canvas')].filter((x) => (x as HTMLElement).offsetWidth > 300 && (x as HTMLElement).offsetHeight > 300).length;
   let copied = false;
   if (n >= 20) {
-    const title = (doc.querySelector('h1,h2')?.textContent || doc.title || '').trim();
-    const full = title && !text.trim().startsWith(title) ? `<h2>${title.replace(/</g, '&lt;')}</h2>` + html : html;
+    // sivun pääotsikko (h1) alkuun, jos valittu sisältö ei sitä sisällä
+    const h1 = ((top ?? doc).querySelector('h1')?.textContent || '').replace(/\s+/g, ' ').trim();
+    const title = h1 && !tmp.querySelector('h1') && !text.includes(h1) ? h1 : '';
+    const plain = title ? title + '\n\n' + text : text;
+    const full = title ? `<h1>${title.replace(/</g, '&lt;')}</h1>` + html : html;
     const on = (e: ClipboardEvent) => {
       e.preventDefault();
       e.clipboardData!.setData('text/html', full);
-      e.clipboardData!.setData('text/plain', text);
+      e.clipboardData!.setData('text/plain', plain);
       copied = true;
     };
     document.addEventListener('copy', on, true);
     try { document.execCommand('copy'); } catch {}
     document.removeEventListener('copy', on, true);
-    (window as any).__polloKirja = { html: full, text, words: n, from };
+    (window as any).__polloKirja = { html: full, text: plain, words: n, from };
   }
   // tulos näkyviin
   const box = document.createElement('div');
