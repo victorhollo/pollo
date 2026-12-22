@@ -41,7 +41,7 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
 ## Muutos 22.12. ilta (kierros 13, julkaistu)
-- Uusi sanasto `#/sanasto?moduuli=` (pages/Sanasto.tsx, lib/sanasto.ts): lista tai kuvat (tekoäly) → sivu per kappale + sanakortit; tuplat saman oppiaineen korteista pois. `checkTyped` ohittaa taivutusmerkinnät (hund -en -ar). Testi `k13a.cjs`.
+- Uusi sanasto `#/sanasto?moduuli=` (pages/Sanasto.tsx, lib/sanasto.ts): lista tai kuvat (tekoäly) → sivu per kappale + sanakortit; tuplat saman oppiaineen korteista pois. `checkTyped` ohittaa taivutusmerkinnät (hund -en -ar). Testi `k13a.cjs`. Studeon sanataulukko ("Glossary: …") liittämällä: vain taulukko ja otsikko otetaan, testi `k13c.cjs` (kirja/studeo.html on oma jäljitelmä).
 - Kartta: solmun ensimmäinen kirjain ei enää katoa (tekstin valinta ohitetaan, jos on jo kirjoitettu). Testi `k13b.cjs`.
 
 ## Muutos 22.12. (kierros 12, julkaistu)

@@ -7,6 +7,8 @@ export type Word = { front: string; back: string };
 export type Chapter = { title: string; words: Word[] };
 
 const HEAD = /^(?:kpl|kappale|luku|unit|kapitel|kap|chapter|text|lektion|leçon|unidad)\.?\s*\d+\b.{0,60}$/i;
+// Studeon tapaan nimetty sanasto: "Glossary: The Media" on otsikko eikä sanapari
+const GLOSS = /^(?:glossary|vocabulary|key ?words|word ?list|sanasto|sanat|ordlista|ordförråd|glosor|wortschatz|vokabeln|vocabulaire|vocabulario)\s*:\s*\S.{0,80}$/i;
 const clean = (s: string) =>
   s
     .replace(/(\*\*|__|==)(.+?)\1/g, '$2')
@@ -40,13 +42,17 @@ export function parseWords(text: string, swap = false): { chapters: Chapter[]; s
       for (let i = 0; i < loose.length; i += 2) add({ front: loose[i], back: loose[i + 1] });
     else skipped.push(...loose);
     loose = [];
-    if (cur.words.length) chapters.push(cur);
+    if (!cur.words.length) return;
+    // sama otsikko uudestaan (esim. kaksi kuvakaappausta samasta sanastosta): yksi kappale
+    const old = chapters.find((c) => c !== cur && c.title && c.title.toLowerCase() === cur.title.toLowerCase());
+    if (old) old.words.push(...cur.words);
+    else chapters.push(cur);
   };
   const lines = text.replace(/\r/g, '').replace(/ /g, ' ').split('\n');
   lines.forEach((raw, i) => {
     let l = raw.trim();
     if (!l || /^(-{3,}|`{3})/.test(l)) return;
-    const h = /^#{1,6}\s+(.+)$/.exec(l)?.[1] ?? (HEAD.test(clean(l)) && !/\t|\s[–—=-]\s/.test(l) ? l : '');
+    const h = /^#{1,6}\s+(.+)$/.exec(l)?.[1] ?? ((HEAD.test(clean(l)) || GLOSS.test(clean(l))) && !/\t|\s[–—=-]\s/.test(l) ? l : '');
     if (h) {
       flush();
       cur = { title: clean(h), words: [] };
@@ -70,6 +76,14 @@ export function parseWords(text: string, swap = false): { chapters: Chapter[]; s
   });
   flush();
   return { chapters, skipped };
+}
+
+/** Digikirjan sivulta liitetty Markdown: jos mukana on sanataulukko, otetaan vain taulukot ja otsikot, ei leipätekstiä. */
+export function onlyTables(md: string): string {
+  const lines = md.split('\n');
+  const row = (l: string) => /^\s*\|.*\|.*\|\s*$/.test(l);
+  if (lines.filter((l) => row(l) && !/^[\s|:-]+$/.test(l)).length < 3) return md;
+  return lines.filter((l) => row(l) || /^#{1,6}\s/.test(l) || GLOSS.test(clean(l))).join('\n');
 }
 
 const same = (a: Word, b: Word) =>
@@ -108,7 +122,8 @@ export async function readWords(url: string, signal?: AbortSignal): Promise<stri
 - Vieras kieli aina ensin, vaikka kirjassa suomi olisi ensin.
 - Kopioi sanat täsmälleen kuten kirjassa, myös artikkelit (en, ett, der, the, to) ja taivutuspäätteet. Älä käännä itse, keksi tai korjaa mitään.
 - Jos käännöksiä on monta, erota ne pilkulla.
-- Jos kuvassa on kappaleen otsikko tai numero, kirjoita se ennen sanoja omalle rivilleen: # Kpl 3
+- Jos kuvassa on sanaston tai kappaleen otsikko, kirjoita se ennen sanoja omalle rivilleen #-merkillä, esim. # Kpl 3 tai # Glossary: The Media
+- Taulukon solu voi jatkua usealle riville: kirjoita se yhtenä parina. Jätä pois reunasta katkennut rivi sekä sovelluksen valikot ja napit.
 - Lue palstat yksi kerrallaan ylhäältä alas. Jätä pois ääntämismerkinnät, sivunumerot ja tehtävät.
 - Jos sanastoa ei ole, vastaa pelkästään: (ei sanoja)
 Vastaa vain riveillä.`,

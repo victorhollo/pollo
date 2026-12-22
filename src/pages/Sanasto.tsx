@@ -6,7 +6,7 @@ import { addCards, addPage, inJakso, jaksoLabel, useData } from '../lib/db';
 import { shrink } from '../lib/files';
 import { pastedMd } from '../lib/note';
 import { go, href } from '../lib/router';
-import { markDups, parseWords, readWords, wordTable } from '../lib/sanasto';
+import { markDups, onlyTables, parseWords, readWords, wordTable } from '../lib/sanasto';
 import { plural } from '../lib/stats';
 
 const LANG = /^(EN|RU|SA|RA|ES|IT|VE|JA|KI|PO|LA|B[123]|S2)/i;
@@ -107,7 +107,7 @@ export function SanastoPage({ moduleId }: { moduleId?: string }) {
               onPaste={(e) => {
                 const html = e.clipboardData.getData('text/html');
                 if (!/<(table|li|h[1-6])\b/i.test(html)) return;
-                const md = pastedMd(html);
+                const md = onlyTables(pastedMd(html));
                 if (!parseWords(md).chapters.length) return; // muotoilusta ei apua: tavallinen liitos
                 e.preventDefault();
                 const el = e.currentTarget;
@@ -118,7 +118,7 @@ export function SanastoPage({ moduleId }: { moduleId?: string }) {
             />
           </label>
           <div className="small muted">
-            Yksi sana riville, väliin = tai viiva. Rivi ”Kpl 2” aloittaa uuden kappaleen. Myös Quizletin lista ja taulukko käyvät. Digikirjasta: <a href={href('kirjanmerkki')}>Pöllö-kirjanmerkki</a>.
+            Yksi sana riville, väliin = tai viiva. Rivi ”Kpl 2” aloittaa uuden kappaleen. Studeosta: maalaa sanataulukko, kopioi ja liitä tähän. Myös Quizletin lista käy. Muista digikirjoista: <a href={href('kirjanmerkki')}>Pöllö-kirjanmerkki</a>.
           </div>
           <input ref={fileRef} type="file" multiple hidden accept="image/*" onChange={(e) => (void read([...(e.target.files ?? [])]), (e.target.value = ''))} />
           {busy ? (

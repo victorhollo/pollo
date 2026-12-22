@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Data } from './db';
-import { markDups, parseWords } from './sanasto';
+import { markDups, onlyTables, parseWords } from './sanasto';
 import { checkTyped } from './typed';
 
 const W = (t: string, swap = false) => parseWords(t, swap).chapters;
@@ -38,4 +38,16 @@ it('sanaston taivutusmerkinnät eivät kuulu kirjoitettuun vastaukseen', () => {
   expect(checkTyped('hund', 'hund (en)')).toBe('ok');
   expect(checkTyped('en hus', 'ett hus')).toBe('near');
   expect(checkTyped('katt', 'hund -en -ar')).toBe('no');
+});
+
+describe('Studeon sanasto', () => {
+  it('otsikko ei ole sanapari, ja sama otsikko kahdesti on yksi kappale', () => {
+    const c = W('Glossary: The Media\nad\tmainos, ilmoitus\nGlossary: The Media\nbias\tennakkoluulo');
+    expect(c).toEqual([{ title: 'Glossary: The Media', words: [{ front: 'ad', back: 'mainos, ilmoitus' }, { front: 'bias', back: 'ennakkoluulo' }] }]);
+  });
+  it('koko sivun liitoksesta vain taulukko', () => {
+    const md = '# The Talk\n\nMedia is power - they say.\n\nGlossary: The Media\n\n| ad | mainos |\n| --- | --- |\n| bias | ennakkoluulo |\n| blog | blogi |';
+    const c = W(onlyTables(md));
+    expect(c.map((x) => [x.title, x.words.length])).toEqual([['Glossary: The Media', 3]]);
+  });
 });

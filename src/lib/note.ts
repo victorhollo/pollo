@@ -194,6 +194,10 @@ export function pastedMd(html: string): string {
     if (bold) { const w = b.ownerDocument.createElement('strong'); w.append(...inner.childNodes); inner.append(w); inner = w; }
     if (it) { const w = b.ownerDocument.createElement('em'); w.append(...inner.childNodes); inner.append(w); }
   });
+  // Markdown-taulukon rivi on yksi rivi: solun sisäinen rivinvaihto rikkoisi sen ja rivi katoaisi
+  b.querySelectorAll('td button, th button, td [role="button"]').forEach((x) => x.remove()); // esim. Studeon tallennusnappi
+  b.querySelectorAll('td br, th br').forEach((x) => x.replaceWith(' '));
+  b.querySelectorAll('td > * + *, th > * + *').forEach((x) => x.before(' '));
   // irrallinen teksti ja tekstitason osat kappaleiksi, ettei mitään katoa
   const BLOCK = /^(P|H[1-6]|UL|OL|BLOCKQUOTE|DIV|SECTION|TABLE|HR|PRE|FIGURE|DETAILS|IMG)$/;
   const wrap = (el: Element) => {
