@@ -72,7 +72,7 @@ export function NotesPage() {
       <section className="sheet-t">
         <div className="tab">
           <h1>Muistiinpanot</h1>
-          <span className="eyebrow hide-xs">{plural(all.length, 'muistiinpano', 'muistiinpanoa')}</span>
+          {all.length > 0 && <span className="eyebrow nt-n">{plural(all.length, 'muistiinpano', 'muistiinpanoa')}</span>}
         </div>
         <NewNoteBar d={d} />
         <AiTools d={d} />
@@ -94,7 +94,12 @@ export function NotesPage() {
             )}
           </div>
         )}
-        {!all.length ? (
+        {!all.length && !noteTarget(d) ? (
+          <>
+            <p className="nt-empty">Täällä ovat kaikki muistiinpanosi aineesta riippumatta. Lisää ensin yksi aine, niin muistiinpanoille on paikka.</p>
+            <div style={{ margin: '8px 0' }}><a className="btn main" href={href('')}>Lisää aine etusivulla</a></div>
+          </>
+        ) : !all.length ? (
           <p className="nt-empty">Täällä ovat kaikki muistiinpanosi aineesta riippumatta. Aloita painamalla <b>Uusi muistiinpano</b>, niin pääset heti kirjoittamaan.</p>
         ) : !shown.length ? (
           <p className="nt-empty">Ei osumia haulla “{q}”.</p>

@@ -43,6 +43,7 @@ Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi l
 ## Muutos 22.12. ilta (kierros 13, julkaistu)
 - Uusi sanasto `#/sanasto?moduuli=` (pages/Sanasto.tsx, lib/sanasto.ts): lista tai kuvat (tekoäly) → sivu per kappale + sanakortit; tuplat saman oppiaineen korteista pois. `checkTyped` ohittaa taivutusmerkinnät (hund -en -ar). Testi `k13a.cjs`. Studeon sanataulukko ("Glossary: …") liittämällä: vain taulukko ja otsikko otetaan, testi `k13c.cjs` (kirja/studeo.html on oma jäljitelmä).
 - Kirjanmerkki löytää sivun sanastot (taulukot, varjo-osat, laatikot) ja vie ne osoitteessa `#/sanasto?sanat=` valmiiksi listaan. Testi `k13d.cjs` (kirja/studeo2.html, studeo3.html).
+- iPhone: `viewport-fit=cover` + turva-alueet (`env(safe-area-inset-*)`) ylä- ja alapalkissa; uusi kiinteä palkki tarvitsee saman. Tyhjä Muistiinpanot-sivu ohjaa lisäämään aineen. Testi `k14a.cjs`.
 - Kartta: solmun ensimmäinen kirjain ei enää katoa (tekstin valinta ohitetaan, jos on jo kirjoitettu). Testi `k13b.cjs`.
 
 ## Muutos 22.12. (kierros 12, julkaistu)
