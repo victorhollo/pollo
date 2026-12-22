@@ -653,16 +653,16 @@ function Quiz({ m }: { m: Page }) {
           <h2>Testaa, mitä osaat</h2>
           <p>Kysymyksiä tästä sivusta. Väärät vastaukset voi lisätä korteiksi.</p>
           <div className="row" style={{ justifyContent: 'center' }}>
-            <div className="seg">
+            <div className="seg" role="group" aria-label="Kysymysten määrä">
               {[5, 10, 15].map((n) => (
-                <button key={n} className={count === n ? 'on' : ''} onClick={() => setCount(n)}>
+                <button key={n} aria-pressed={count === n} onClick={() => setCount(n)}>
                   {n} kysymystä
                 </button>
               ))}
             </div>
-            <div className="seg">
-              <button className={mix ? 'on' : ''} onClick={() => setMix(true)} title="Monivalinta, täydennä ja avoimet kysymykset">Sekalainen</button>
-              <button className={!mix ? 'on' : ''} onClick={() => setMix(false)}>Vain monivalinta</button>
+            <div className="seg" role="group" aria-label="Kysymystyypit">
+              <button aria-pressed={mix} onClick={() => setMix(true)} title="Monivalinta, täydennä ja avoimet kysymykset">Sekalainen</button>
+              <button aria-pressed={!mix} onClick={() => setMix(false)}>Vain monivalinta</button>
             </div>
             <button className="btn go" disabled={!ai} onClick={make}>
               Tee visa

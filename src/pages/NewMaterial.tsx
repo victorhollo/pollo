@@ -149,7 +149,7 @@ export function NewMaterial({ moduleId, folderId, tapa }: { moduleId?: string; f
       </h1>
       <div className="hero nm gap24">
         <div className="card stack">
-          <div className="seg">
+          <div className="seg" role="group" aria-label="Lisäystapa">
             {(
               [
                 ['text', 'Liitä teksti'],
@@ -157,7 +157,7 @@ export function NewMaterial({ moduleId, folderId, tapa }: { moduleId?: string; f
                 ['photo', 'Kuvat'],
               ] as [Src, string][]
             ).map(([k, t]) => (
-              <button key={k} className={src === k ? 'on' : ''} onClick={() => setSrc(k)}>
+              <button key={k} aria-pressed={src === k} onClick={() => setSrc(k)}>
                 {t}
               </button>
             ))}

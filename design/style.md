@@ -32,6 +32,8 @@ Sarja 4, 8, 12, 16, 24, 32, 48 (12 vain säätimien sisäreunaan). Kosketusalue 
 Iso pyöreä arkki tai tumma paneeli per osio. Katse: tervehdys → tänään tehtävä → moduulit → aikajana. Sisällä hiusviivat erottavat rivit (kuvien 01/02-listat).
 
 ## Yksityiskohdat
+- Valinnat: 2–4 lyhyttä vaihtoehtoa = `.seg` (aina yksi rivi, yhtä leveät osat, korkeus 44, valittu valkoisena). 5 vaihtoehtoa puhelimella = yleisin leveänä ylhäällä ja neljä samankokoista 2 × 2 (`.lk-when`, `.kinds-seg`, `.tiles.compact`). Ei koskaan vajaita rivejä.
+- Kortin sisällä väli on 16, ennen uutta väliotsikkoa 24 (`.stack` hoitaa; ei omia marginaaleja).
 - Kulmat: arkit 28 px, sisäkortit 16 px, napit ja tagit pilleri.
 - Ympyränappi nuolella (→) toimintoihin, kuten kuvissa 3–5.
 - Varjot: korkeintaan hyvin pehmeä 0 1px 2px + 0 12px 32px, 6 %.

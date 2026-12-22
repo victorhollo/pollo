@@ -112,9 +112,6 @@ select { appearance: none; -webkit-appearance: none; padding-right: 44px; cursor
 input:focus, textarea:focus, select:focus { border-color: var(--text); }
 input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 1px solid var(--text); outline-offset: 0; }
 textarea { resize: vertical; min-height: 120px; line-height: 1.55; }
-.seg { display: inline-flex; background: var(--card3); border-radius: 99px; padding: 4px; gap: 4px; flex-wrap: wrap; }
-.seg button { border: 0; background: transparent; min-height: 44px; padding: 0 16px; border-radius: 99px; cursor: pointer; font-size: var(--s); color: var(--muted); }
-.seg button.on { background: var(--card); color: var(--text); }
 
 /* home */
 .hero { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; margin-top: 8px; }
@@ -740,10 +737,6 @@ div.crumb a { text-decoration: none; display: inline-flex; align-items: center; 
 .crumb-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .crumb-row .crumb { margin: 0; }
 .crumb-row .acts { margin-right: -12px; }
-.seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--card2); border-radius: 99px; width: fit-content; max-width: 100%; }
-.seg button { border: 0; background: none; font: inherit; font-size: var(--s); font-weight: 600; color: var(--muted); min-height: 36px; padding: 0 14px; border-radius: 99px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-.seg button[aria-pressed='true'], .seg button[aria-checked='true'] { background: var(--text); color: #fff; }
-@media (hover: hover) { .seg button:hover:not([aria-pressed='true']) { color: var(--text); } }
 .mod-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin: 16px 0 24px; padding-bottom: 24px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .pages { display: flex; flex-direction: column; gap: 8px; }
 .pagerow { border: 0; background: var(--card); border-radius: 16px; padding: 12px 16px; display: flex; align-items: center; gap: 12px; text-align: left; text-decoration: none; min-width: 0; }
@@ -807,7 +800,6 @@ input.search { border: 0; border-bottom: 1px solid var(--line); border-radius: 0
 @media (hover: hover) { .hit:hover:not(:disabled) { background: var(--card2); } }
 .hit:disabled { cursor: default; opacity: .55; }
 .dlg:has(.seg[aria-label='Sivun tyyppi']) { width: 620px; }
-.dlg .seg[aria-label='Sivun tyyppi'] button { padding: 0 11px; }
 .dlg.hist { width: 880px; max-height: 84vh; gap: 16px; }
 .hist-in { display: grid; grid-template-columns: 240px 1fr; gap: 24px; min-height: 0; }
 .hist-list { list-style: none; margin: 0; padding: 0; overflow: auto; max-height: 60vh; display: flex; flex-direction: column; gap: 4px; }
@@ -869,7 +861,6 @@ input.search { border: 0; border-bottom: 1px solid var(--line); border-radius: 0
   .title-in { font-size: 28px; }
   .tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
   .tiles > .tile:last-child:nth-child(odd) { grid-column: span 2; }
-  .dlg .seg[aria-label='Sivun tyyppi'] { display: grid; grid-template-columns: 1fr 1fr; width: 100%; border-radius: 22px; }
   .tile { padding: 12px; column-gap: 10px; }
   .tile .ti { width: 32px; height: 32px; font-size: 15px; }
   .tiles.compact .tile { grid-template-columns: 1fr; padding: 10px 14px; min-height: 48px; }
@@ -1209,15 +1200,9 @@ div.crumb a.crumb-f { gap: 6px; }
 .grade { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 20px; }
 .grade h2 { margin: 0; font-size: 18px; }
 .grade p { margin: 2px 0 0; }
-.grade-seg { background: var(--card); }
-.grade-seg button { min-width: 40px; min-height: 40px; padding: 0 10px; justify-content: center; font-size: var(--m); font-variant-numeric: tabular-nums; }
 .grade-b { flex: none; min-width: 32px; height: 32px; padding: 0 8px; display: inline-grid; place-items: center; border-radius: 99px; background: var(--card2); color: var(--text); font-variant-numeric: tabular-nums; }
 .sub-avg { margin: 0 0 12px; }
 .sub-avg b { font-size: var(--m); }
-@media (max-width: 600px) {
-  .grade-seg { display: grid; grid-template-columns: repeat(9, 1fr); width: 100%; border-radius: 22px; }
-  .grade-seg button { min-width: 0; min-height: 44px; padding: 0; }
-}
 
 /* Läksyt: etusivun Tänään-palstassa (tumma) ja moduulin sivulla (kortti) */
 .lk-first { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin-top: -8px; padding: 0 16px 0 12px; border: 1.5px dashed #FFFFFF4D; border-radius: 99px; background: transparent; color: #FFFFFFE6; font: inherit; font-size: var(--s); font-weight: 600; cursor: pointer; }
@@ -1253,9 +1238,6 @@ div.crumb a.crumb-f { gap: 6px; }
 .mi-sep { height: 1px; margin: 4px 8px; background: var(--line); }
 .lk-dlg { gap: 16px; }
 /* tekoälyn valinta: kolme yhtä leveää, hinta nimen alla */
-.seg.ai-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; max-width: 420px; border-radius: 18px; }
-.seg.ai-seg button { flex-direction: column; justify-content: center; gap: 0; min-height: 52px; padding: 4px; border-radius: 14px; font-size: var(--m); line-height: 1.3; }
-.seg.ai-seg small { font-size: var(--s); font-weight: 400; }
 /* päivän valinta: todennäköisin päivä leveänä, muut neljä samankokoisina */
 .lk-when { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .lk-when button { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 8px; border: 0; border-radius: 14px; background: var(--card2); color: var(--text); font: inherit; font-size: var(--m); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; transition: transform 140ms cubic-bezier(.23, 1, .32, 1); }
@@ -1453,7 +1435,7 @@ div.crumb a.crumb-f { gap: 6px; }
 .ky-typed { font: 600 13px/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; padding: 6px 8px; border-radius: 8px; background: var(--card); color: var(--text); border: 1px dashed var(--muted); white-space: pre; }
 .ky-foot { margin: 0; }
 .ky-scroll:focus-visible { outline-offset: -3px; border-radius: var(--r2); }
-.ky-open { margin-top: 12px; align-self: flex-start; }
+.ky-open { align-self: flex-start; }
 @media (max-width: 640px) { .ky-open { align-self: stretch; } }
 .app-install { align-self: flex-start; }
 @media (max-width: 640px) { .app-install { align-self: stretch; } }
@@ -1648,7 +1630,7 @@ i.op-chip { min-height: 0; width: 14px; height: 14px; padding: 0; border-radius:
 .sh .tv-kortit { margin-top: 8px; }
 
 /* Kalenteriin (.ics) */
-.ics { background: var(--card2); border-radius: 16px; padding: 14px 16px 16px; margin: 4px 0; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.ics { background: var(--card2); border-radius: 16px; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .ics h3 { margin: 0; font-size: 16px; }
 .ics p { margin: 0; }
 .ics-opts { display: flex; flex-wrap: wrap; gap: 4px 16px; }
@@ -1936,9 +1918,6 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
 .wg-memo textarea { width: 100%; box-sizing: border-box; border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; font: inherit; resize: vertical; background: var(--bg); }
 
 /* Uusi sivu: tyyppivalitsin tasakokoisina ruutuina, ei rumaa rivitystä */
-.seg.kinds-seg { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; border-radius: 20px; box-sizing: border-box; }
-.seg.kinds-seg button { flex-direction: column; justify-content: center; gap: 2px; min-height: 64px; padding: 8px 4px; border-radius: 16px; text-align: center; line-height: 1.2; }
-.seg.kinds-seg button span { font-size: 18px; }
 @media (max-width: 560px) { .seg.kinds-seg { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* Tekoälyavaimen ohje */
@@ -1990,9 +1969,6 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
 .apu-big + section h2 { margin: 32px 0 12px; }
 .rat-out .live { margin: 0; }
 .apu-hero .btn:not(.go) { background: #17506C; color: var(--bg); }
-.apu-hero .seg { background: #17506C; }
-.apu-hero .seg button { color: var(--bg); min-width: 44px; min-height: 44px; }
-.apu-hero .seg button[aria-pressed='true'] { background: var(--card); color: var(--text); }
 .apu-key { background: var(--card); border-radius: var(--r2); padding: 12px 16px; margin: 0 0 16px; }
 .apu-big { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .apu-c { display: flex; flex-direction: column; gap: 8px; padding: 24px; background: var(--card); border-radius: var(--r); color: var(--text); text-decoration: none; transition: transform .16s var(--out); }
@@ -2097,8 +2073,6 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
   .owl *, .stagger > *, .kuu-q, .kuu-fb, .rat-out, .rv-bar, .ed-drop, .fc .explain, .live.busy > :last-child::after, .mic svg { animation: none !important; }
 }
 @media (max-width: 640px) {
-  .card.empty .seg { flex-wrap: nowrap; }
-  .card.empty .seg button { padding: 0 10px; white-space: nowrap; min-height: 44px; }
   .mod-head .eyebrow { letter-spacing: 0.03em; }
   .bk { padding: 16px; gap: 8px; }
   .bk-acts { flex-wrap: nowrap; }
@@ -2122,14 +2096,6 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
 .sana-list li > .small { grid-column: 1 / -1; }
 /* ---------- pienet puhelimet (iPhone 13 mini, 375 px) ---------- */
 @media (max-width: 640px) {
-  /* valitsin voi rivittyä: pyöristys ei saa leikata nappeja, ja rivit täyttyvät */
-  .seg { border-radius: 26px; }
-  .seg:not(.kinds-seg) button { flex: 1 0 auto; justify-content: center; }
-  .card.empty .seg button { padding: 0 6px; }
-  /* 3 + 2 ruutua, ettei viides jää yksin */
-  .dlg .seg.kinds-seg[aria-label='Sivun tyyppi'] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .dlg .seg.kinds-seg[aria-label='Sivun tyyppi'] button { grid-column: span 2; padding: 8px 2px; }
-  .dlg .seg.kinds-seg[aria-label='Sivun tyyppi'] button:nth-child(n + 4) { grid-column: span 3; }
   /* ikkuna mahtuu ruudulle ja vierii loppuun asti */
   .modal { padding: calc(16px + env(safe-area-inset-top, 0px)) 16px 0; overflow-y: auto; overscroll-behavior: contain; }
   .modal > .dlg { margin-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
@@ -2145,4 +2111,63 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
 @media (max-width: 640px) {
   :is(input:not([type=checkbox], [type=radio], [type=range], [type=file], .title-in, .search), select, textarea:not(.title-in)):not(.type-ans *) { font-size: 16px !important; }
   .ed-doc.ProseMirror { font-size: 16px; }
+}
+
+/* ---------- Valintanapit: yksi malli kaikkialla (kuten iOS:n segmentoitu valitsin) ----------
+   Aina yksi rivi, yhtä leveät osat, korkeus 44. Jos osat eivät mahdu, riviä vieritetään sivulle; se ei koskaan rivity. */
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); width: fit-content; max-width: 100%; padding: 0 4px; border-radius: 99px; background: rgb(0 50 73 / .08); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.seg::-webkit-scrollbar { display: none; }
+.seg button { position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 16px; border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--s); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
+.seg button::before { content: ""; position: absolute; z-index: -1; inset: 4px 0; border-radius: 99px; }
+.seg button:is([aria-pressed='true'], [aria-checked='true']) { color: var(--text); font-weight: 700; }
+.seg button:is([aria-pressed='true'], [aria-checked='true'])::before { background: var(--card); box-shadow: 0 1px 3px rgb(0 50 73 / .16); }
+.seg button:focus-visible { outline-offset: -4px; border-radius: 99px; }
+@media (hover: hover) { .seg button:hover { color: var(--text); } }
+/* kaksi riviä tekstiä osassa: tekoälypalvelu ja sivun tyyppi */
+.seg:is(.ai-seg, .kinds-seg) { width: 100%; border-radius: 18px; }
+.seg:is(.ai-seg, .kinds-seg) button { flex-direction: column; gap: 2px; padding: 8px 4px; line-height: 1.25; text-align: center; }
+.seg:is(.ai-seg, .kinds-seg) button::before { border-radius: 14px; }
+.seg.ai-seg { grid-auto-columns: minmax(0, 1fr); max-width: 420px; }
+.seg.ai-seg button { min-height: 56px; font-size: var(--m); }
+.seg.ai-seg small { font-size: var(--s); font-weight: 400; }
+.seg.kinds-seg { grid-auto-columns: minmax(0, 1fr); }
+.seg.kinds-seg button { min-height: 68px; }
+.seg.kinds-seg button span { font-size: 18px; }
+/* tumma paneeli */
+.apu-hero .seg { background: #17506C; }
+.apu-hero .seg button { color: var(--bg); }
+.apu-hero .seg button[aria-pressed='true'] { color: var(--text); }
+@media (max-width: 640px) {
+  .seg { width: 100%; }
+  .seg button { padding: 0 8px; }
+  .seg.grade-seg button { min-width: 0; padding: 0; }
+  .seg.grade-seg { grid-auto-columns: minmax(0, 1fr); }
+  .apu-hero .seg { width: fit-content; }
+  /* sama malli kuin läksyn päivävalinnassa: yleisin leveänä, muut 2 × 2 */
+  .dlg .seg.kinds-seg { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0; background: none; border-radius: 0; overflow: visible; }
+  .dlg .seg.kinds-seg button { flex-direction: row; gap: 8px; min-height: 44px; padding: 0 8px; border-radius: 14px; background: var(--card2); color: var(--text); }
+  .dlg .seg.kinds-seg button:first-child { grid-column: 1 / -1; min-height: 48px; }
+  .dlg .seg.kinds-seg button::before { content: none; }
+  .dlg .seg.kinds-seg button[aria-pressed="true"] { background: var(--text); color: #fff; }
+}
+/* suodattimet: sama korkeus, puhelimella yksi vieritettävä rivi */
+.kb-chips button { min-height: 44px; }
+@media (max-width: 640px) {
+  .kb-chips { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; }
+  .kb-chips::-webkit-scrollbar { display: none; }
+  .kb-chips button { flex: none; white-space: nowrap; }
+  .kb-chips button:focus-visible { outline-offset: -4px; }
+}
+/* ---------- Välit kortin sisällä: aina 16, ennen uutta väliotsikkoa tai erillistä osaa 24 ---------- */
+.stack > :is(h2, h3, p, .pagerow) { margin-top: 0; margin-bottom: 0; }
+.stack > * + :is(h2, h3), .stack > .gap24 { margin-top: 8px; }
+.card.empty .row:has(.seg) { gap: 16px; }
+.pagerow .mini { margin-left: auto; }
+.ait { margin-top: 0; }
+@media (max-width: 640px) {
+  /* uusi sivu moduulissa: sama malli, ensimmäinen leveänä ja muut 2 × 2 */
+  .tiles.compact { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tiles.compact > .tile:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+  .tiles.compact > .tile:last-child:nth-child(odd):not(:first-child) { grid-column: auto; }
+  .tiles.compact .tile { border-radius: 14px; text-align: center; justify-items: center; }
 }

@@ -78,9 +78,9 @@ export function Harjoituskoe({ moduleId }: { moduleId: string }) {
                     Tee edellinen uudelleen ({qs.length} kysymystä, {new Date(m.practice!.at).toLocaleDateString('fi-FI')})
                   </button>
                 )}
-                <div className="seg">
+                <div className="seg" role="group" aria-label="Kysymysten määrä">
                   {[10, 15, 20].map((n) => (
-                    <button key={n} className={count === n ? 'on' : ''} onClick={() => setCount(n)}>{n} kysymystä</button>
+                    <button key={n} aria-pressed={count === n} onClick={() => setCount(n)}>{n} kysymystä</button>
                   ))}
                 </div>
                 <button className={qs.length ? 'btn' : 'btn go'} disabled={!ai} onClick={make}>Tee uusi harjoituskoe</button>

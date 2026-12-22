@@ -127,7 +127,7 @@ export function KuulusteluPage({ query }: { query: URLSearchParams }) {
                 <div className="row">
                   <div className="seg" role="group" aria-label="Kysymysten määrä">
                     {[3, 5, 8].map((x) => (
-                      <button key={x} className={x === n ? 'on' : ''} aria-pressed={x === n} onClick={() => setN(x)}>{x}</button>
+                      <button key={x} aria-pressed={x === n} onClick={() => setN(x)}>{x}</button>
                     ))}
                   </div>
                   <button className="btn go big" disabled={!hasKey() || !passages.length} onClick={() => void start()}>Aloita</button>
