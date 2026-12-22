@@ -135,7 +135,7 @@ export function KuulusteluPage({ query }: { query: URLSearchParams }) {
               </>
             )}
           </div>
-          <Owl3D mood={busy ? 'mietti' : 'lepo'} size={220} />
+          <Owl3D mood={busy ? 'mietti' : 'lepo'} oksa />
         </section>
         {err && <p className="err" role="alert">{err}</p>}
         {!passages.length ? (
@@ -172,7 +172,7 @@ export function KuulusteluPage({ query }: { query: URLSearchParams }) {
               <button className="btn" onClick={quit}>Valmis</button>
             </div>
           </div>
-          <Owl3D mood={busy ? 'mietti' : 'ilo'} size={220} />
+          <Owl3D mood={busy ? 'mietti' : 'ilo'} oksa />
         </section>
         {err && <p className="err" role="alert">{err}</p>}
         <ol className="kuu-sum stagger">

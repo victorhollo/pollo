@@ -49,7 +49,8 @@ export function useIdle() {
 }
 
 /** Kolmiulotteinen pöllö. Pienessä tilassa (alle 90 px) ja ilman WebGL:ää näkyy litteä pöllö. */
-export function Owl3D({ mood = 'lepo', size = 200, home }: { mood?: OwlMood; size?: number; home?: OwlSceneProps['home'] }) {
+export function Owl3D({ mood = 'lepo', size = 200, home, oksa }: { mood?: OwlMood; size?: number; home?: OwlSceneProps['home']; oksa?: boolean }) {
+  const fill = !!home || !!oksa; // koko tulee paneelista (styles.css)
   const box = useRef<HTMLDivElement>(null);
   const idle = useIdle();
   const [ready, setReady] = useState(false);
@@ -59,13 +60,13 @@ export function Owl3D({ mood = 'lepo', size = 200, home }: { mood?: OwlMood; siz
   }, []);
   const fail = () => setFlat(true);
   return (
-    <div ref={box} className={(home ? 'owl3 owl3-home' : 'owl3') + (ready && !flat ? ' on' : '')} style={home ? undefined : { width: size, height: size }} aria-hidden="true">
-      {(!home || flat) && <Owl mood={mood} size={home ? 112 : size} />}
+    <div ref={box} className={(home ? 'owl3 owl3-home' : oksa ? 'owl3 owl3-oksa' : 'owl3') + (ready && !flat ? ' on' : '')} style={fill ? undefined : { width: size, height: size }} aria-hidden="true">
+      {(!fill || flat) && <Owl mood={mood} size={fill ? 112 : size} />}
       {idle && !flat && (
         <Safe onFail={fail}>
           <Suspense fallback={null}>
             {/* uusi piirtopinta, kun pino muuttuu: vanhaa ei voi käyttää uudelleen */}
-            <Scene key={home ? `${home.due}-${Math.round(home.share * 100)}` : 'yksin'} mood={mood} home={home} onReady={() => setReady(true)} onFail={fail} />
+            <Scene key={home ? `${home.due}-${Math.round(home.share * 100)}` : 'yksin'} mood={mood} home={home} oksa={oksa} onReady={() => setReady(true)} onFail={fail} />
           </Suspense>
         </Safe>
       )}

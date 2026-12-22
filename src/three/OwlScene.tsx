@@ -1,14 +1,17 @@
 // 3D-pöllö. "koti" = pöllö päivän korttipinon päällä yötaivaalla, "yksin" = pelkkä pöllö (tekoäly, kuulustelu, kertauksen loppu).
 // Ladataan omana palanaan vasta, kun sivu on jo näkyvissä.
 import { useEffect, useRef } from 'react';
-import { AdditiveBlending, BufferAttribute, BufferGeometry, CapsuleGeometry, Color, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Points, PointsMaterial, Quaternion, ShaderMaterial, ShadowMaterial, Shape, SphereGeometry, Vector3, Euler, DirectionalLight } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Points, PointsMaterial, Quaternion, ShaderMaterial, ShadowMaterial, Shape, SphereGeometry, Vector3, Euler, DirectionalLight } from 'three';
 import { makeOwl, type Mood } from './owlModel';
+import { makeBranch } from './branch';
 import { C, clamp, easeOut, Stage } from './stage';
 
 export interface OwlSceneProps {
   mood?: Mood;
   /** Etusivu: kertauksessa olevat kortit ja osuus päivän korteista, joka on jo tehty (täyttää kuun). */
   home?: { due: number; share: number };
+  /** Pöllö istuu oksalla kuun edessä; oksa tulee paneelin oikeasta reunasta. */
+  oksa?: boolean;
   onReady?: () => void;
   onFail?: () => void;
 }
@@ -22,9 +25,9 @@ function cardGeometry() {
   const w = 2.5, h = 1.62, r = 0.2, s = new Shape();
   s.moveTo(-w / 2 + r, -h / 2).lineTo(w / 2 - r, -h / 2).quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r).lineTo(w / 2, h / 2 - r).quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2);
   s.lineTo(-w / 2 + r, h / 2).quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r).lineTo(-w / 2, -h / 2 + r).quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
-  const g = new ExtrudeGeometry(s, { depth: 0.055, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2, curveSegments: 8 });
+  const g = new ExtrudeGeometry(s, { depth: 0.045, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 5, curveSegments: 14 });
   g.rotateX(-Math.PI / 2);
-  g.translate(0, 0.012, 0);
+  g.translate(0, 0.03, 0);
   return g;
 }
 
@@ -47,7 +50,7 @@ function moon(share: number) {
   return new Mesh(new SphereGeometry(1.42, 64, 48), m);
 }
 
-export default function OwlScene({ mood = 'lepo', home, onReady, onFail }: OwlSceneProps) {
+export default function OwlScene({ mood = 'lepo', home, oksa = false, onReady, onFail }: OwlSceneProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const api = useRef<{ mood: (m: Mood) => void } | null>(null);
   const cb = useRef({ onReady, onFail });
@@ -74,14 +77,16 @@ export default function OwlScene({ mood = 'lepo', home, onReady, onFail }: OwlSc
     scene.add(rim);
 
     const n = Math.min(MAX, Math.max(0, due));
-    const top = isHome ? (n ? n * CARD : 0.42) : 0;
+    const top = isHome ? (n ? n * CARD : 0.62) : 0;
+    const perched = oksa || (isHome && !n);
+    const night = isHome || oksa; // kuu ja tähdet taustalla
     const intro = isHome && !landed && !st.calm && n > 0;
     let clock = intro ? 0 : 99;
 
     // korttipino: yksi kortti = yksi kerrattava kortti (enintään 12)
     const M = new Matrix4(), Q = new Quaternion(), P = new Vector3(), S = new Vector3(1, 1, 1);
     let cards: InstancedMesh | null = null;
-    const seat = Array.from({ length: n }, (_, i) => ({ x: Math.sin(i * 2.4) * 0.07, z: Math.cos(i * 1.9) * 0.05, r: Math.sin(i * 1.7 + 0.6) * 0.085 }));
+    const seat = Array.from({ length: n }, (_, i) => ({ x: Math.sin(i * 2.4) * 0.07, z: Math.cos(i * 1.9) * 0.05, r: Math.sin(i * 1.7 + 0.6) * 0.06 }));
     const FALL = 0.36, GAP = 0.055;
     const placeCards = () => {
       if (!cards) return;
@@ -96,22 +101,20 @@ export default function OwlScene({ mood = 'lepo', home, onReady, onFail }: OwlSc
       cards = new InstancedMesh(cardGeometry(), new MeshStandardMaterial({ color: '#ffffff', roughness: 0.75 }), n);
       cards.castShadow = cards.receiveShadow = true;
       cards.frustumCulled = false;
-      const a = new Color(C.white), b = new Color('#C3D0D7');
+      const a = new Color('#EEF1F4'), b = new Color('#A9C0CC');
       for (let i = 0; i < n; i++) cards.setColorAt(i, i % 2 ? b : a);
       world.add(cards);
       placeCards();
     }
-    if (isHome && !n) {
-      // ei kerrattavaa: pöllö istuu orrella
-      const perch = new Mesh(new CapsuleGeometry(0.13, 4.4, 10, 24), new MeshStandardMaterial({ color: C.cyan, roughness: 0.7 }));
-      perch.rotation.z = Math.PI / 2;
-      perch.position.set(0.7, 0.29, 0.5);
-      perch.castShadow = perch.receiveShadow = true;
-      world.add(perch);
+    if (perched) {
+      const b = makeBranch();
+      b.position.y = top;
+      world.add(b);
+      owl.perch();
     }
     let kuu: Mesh | null = null, stars: Points | null = null, starX = 0;
-    if (isHome) {
-      kuu = moon(n ? 0.14 + 0.86 * share : 1);
+    if (night) {
+      kuu = moon(isHome && n ? 0.14 + 0.86 * share : 1);
       scene.add(kuu);
       const p = new Float32Array(46 * 3), c = new Float32Array(46 * 3);
       let r = 11;
@@ -132,8 +135,9 @@ export default function OwlScene({ mood = 'lepo', home, onReady, onFail }: OwlSc
     }
 
     st.onSize = (w, h) => {
-      const d = isHome ? 13 : 9.2;
-      const halfH = Math.tan((camera.fov * Math.PI) / 360) * d;
+      const tan = Math.tan((camera.fov * Math.PI) / 360);
+      const d = isHome ? 13 : oksa ? Math.max(8.4, 2.15 / (tan * (w / h))) : 9.2; // oksan kärki mahtuu aina
+      const halfH = tan * d;
       const halfW = halfH * (w / h);
       if (isHome) {
         // pohja = kortit seisovat alareunassa olevan napin päällä, oikeassa laidassa
@@ -142,6 +146,15 @@ export default function OwlScene({ mood = 'lepo', home, onReady, onFail }: OwlSc
         const x = Math.max(0, halfW - 1.62);
         world.position.set(x, 0.0, 0);
         kuu!.position.set(x + 0.42, top + 2.05, -2.6);
+        starX = x;
+        sun.target.position.set(x, 1, 0);
+      } else if (oksa) {
+        // leveässä tilassa pöllö siirtyy oikealle, kapeassa keskelle
+        const x = Math.max(0, halfW - 2.05);
+        camera.position.set(0, 1.32, d);
+        camera.lookAt(0, 0.98, 0);
+        world.position.set(x, 0, 0);
+        kuu!.position.set(x + 0.7, 1.75, -2.6);
         starX = x;
         sun.target.position.set(x, 1, 0);
       } else {
@@ -154,7 +167,7 @@ export default function OwlScene({ mood = 'lepo', home, onReady, onFail }: OwlSc
     camera.updateProjectionMatrix();
 
     const LAND = 0.1 + n * GAP + FALL - 0.12;
-    world.rotation.y = isHome ? -0.2 : 0;
+    world.rotation.y = isHome ? -0.2 : oksa ? -0.12 : 0;
     owl.root.position.y = top;
     owl.setMood(isHome && !n ? 'uni' : mood);
     if (st.calm) owl.settle();
@@ -178,7 +191,7 @@ export default function OwlScene({ mood = 'lepo', home, onReady, onFail }: OwlSc
     const move = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return;
       const r = canvas.getBoundingClientRect();
-      const cx = isHome ? r.right - r.height * 0.42 : r.left + r.width / 2, cy = r.top + r.height * 0.4;
+      const cx = night ? r.right - r.height * 0.42 : r.left + r.width / 2, cy = r.top + r.height * 0.4;
       owl.look.x = clamp((e.clientX - cx) / (innerWidth * 0.45), -1, 1);
       owl.look.y = clamp((e.clientY - cy) / (innerHeight * 0.5), -1, 1);
       st.wake(3500);
@@ -198,7 +211,7 @@ export default function OwlScene({ mood = 'lepo', home, onReady, onFail }: OwlSc
       api.current = null;
       st.dispose();
     };
-  }, [isHome, due, share]);
+  }, [isHome, due, share, oksa]);
 
   useEffect(() => {
     if (!isHome) api.current?.mood(mood);

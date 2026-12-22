@@ -1,36 +1,114 @@
-// Pöllö kolmiulotteisena: samat muodot ja värit kuin logossa (isot silmät, oranssi nokka, vinot kulmat).
-import { CapsuleGeometry, ConeGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, TorusGeometry, type BufferGeometry, type Material } from 'three';
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+// Pöllö: yksi sileä hahmo. Vartalo, pää ja korvat on muovailtu samaan pintaan, naama ja vatsa maalataan varjostimessa.
+import { BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshStandardMaterial, SphereGeometry, TorusGeometry, Vector3, type Material } from 'three';
+import { cone, ellipsoid, sculpt, smin, type Sdf } from './sculpt';
 import { C, clamp, Spring } from './stage';
 
 export type Mood = 'lepo' | 'mietti' | 'ilo' | 'uni';
 
-/** Pyöristetty laatikko, jonka e säätää: 1 = ellipsi, pienempi = kulmikkaampi (logon pyöreä neliö). */
-function blob(w: number, h: number, d: number, e = 0.75, taper = 0): BufferGeometry {
-  const g = new SphereGeometry(1, 56, 36);
-  const p = g.attributes.position;
-  const s = (v: number, k: number) => Math.sign(v) * Math.abs(v) ** k;
-  for (let i = 0; i < p.count; i++) {
-    const y = clamp(p.getY(i), -1, 1), r = Math.sqrt(1 - y * y);
-    const a = Math.atan2(p.getZ(i), p.getX(i));
-    const rr = r ** e, t = 1 - taper * y;
-    p.setXYZ(i, w * rr * s(Math.cos(a), e) * t, h * s(y, e), d * rr * s(Math.sin(a), e) * t);
-  }
-  g.deleteAttribute('uv');
-  g.deleteAttribute('normal');
-  const m = mergeVertices(g, 1e-4);
-  m.computeVertexNormals();
-  g.dispose();
+/* ---------- muoto ---------- */
+/** Sydännaaman reuna edestä katsottuna (alle 0 = naaman sisällä). Sama kaava on varjostimessa. */
+const face = (x: number, y: number) => {
+  x = Math.abs(x);
+  const a = Math.hypot(x - 0.345, y - 1.44) - 0.385;
+  const dx = -0.22, dy = -0.27, t = clamp(((x - 0.22) * dx + (y - 1.3) * dy) / (dx * dx + dy * dy));
+  const b = Math.hypot(x - 0.22 - dx * t, y - 1.3 - dy * t) - (0.33 - 0.1 * t);
+  return smin(a, b, 0.12);
+};
+const ss = (a: number, b: number, x: number) => {
+  const t = clamp((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+const torso = ellipsoid(0, 0.87, 0, 0.87, 0.81, 0.78), skull = ellipsoid(0, 1.35, 0, 0.85, 0.63, 0.76);
+const ear = cone([0.43, 1.66, 0], [0.665, 2.04, -0.02], 0.26, 0.05);
+const body: Sdf = (x, y, z) => {
+  let d = smin(torso(x, y, z), skull(x, y, z), 0.34);
+  if (y > 1.3) d = smin(d, ear(Math.abs(x), y, z), 0.14);
+  if (z > 0 && y > 0.6) d -= 0.04 * ss(0.05, -0.08, face(x, y)) * ss(0, 0.25, z); // naama koholla
+  return d;
+};
+/** Pinnan syvyys kohdassa (x, y): silmät ja nokka istuvat tarkalleen pinnassa. */
+const zAt = (x: number, y: number) => {
+  let a = 0, b = 1.6;
+  for (let i = 0; i < 24; i++) body(x, y, (a + b) / 2) < 0 ? (a = (a + b) / 2) : (b = (a + b) / 2);
+  return a;
+};
+
+let shapes: Record<'body' | 'wing' | 'foot' | 'tail' | 'beak', BufferGeometry> | null = null;
+/** Muovaillaan kerran, sen jälkeen samat muodot kelpaavat joka sivulle. */
+const geometry = () =>
+  (shapes ??= (() => {
+    const w1 = ellipsoid(0, -0.36, 0, 0.14, 0.42, 0.33), w2 = ellipsoid(0, -0.66, -0.1, 0.08, 0.24, 0.17);
+    const toes = [-1, 0, 1].map((k) => ellipsoid(k * 0.125, 0.075, k ? 0 : 0.03, 0.072, 0.075, 0.15));
+    const b1 = ellipsoid(0, 0, 0.06, 0.092, 0.1, 0.11), b2 = cone([0, -0.02, 0.09], [0, -0.13, 0.1], 0.07, 0.026);
+    return {
+      body: sculpt(body, [0, 0.85, 0], 190, 130),
+      wing: sculpt((x, y, z) => smin(w1(x, y, z), w2(x, y, z), 0.16), [0, -0.45, 0], 64, 56),
+      foot: sculpt((x, y, z) => smin(Math.min(toes[0](x, y, z), toes[2](x, y, z)), toes[1](x, y, z), 0.035), [0, 0.075, 0.01], 96, 40),
+      tail: sculpt(ellipsoid(0, 0, 0, 0.27, 0.36, 0.13), [0, 0, 0], 40, 28),
+      beak: sculpt((x, y, z) => smin(b1(x, y, z), b2(x, y, z), 0.07), [0, 0, 0.07], 48, 40),
+    };
+  })());
+
+/* ---------- pinta ---------- */
+/** Pää kääntyy kiertämällä samaa pintaa: kaulan kohdalla kierto alkaa vähitellen. */
+const TWIST = `
+  uniform vec3 uHead;
+  mat3 headTurn(float y){
+    float w = smoothstep(.46, .84, y);
+    vec3 s = sin(uHead * w), c = cos(uHead * w);
+    return mat3(c.x,0.,-s.x, 0.,1.,0., s.x,0.,c.x) * mat3(1.,0.,0., 0.,c.y,s.y, 0.,-s.y,c.y) * mat3(c.z,s.z,0., -s.z,c.z,0., 0.,0.,1.);
+  }`;
+const NECK = 1.02;
+const PLACE = `#include <begin_vertex>
+  transformed = headTurn(position.y) * (transformed - vec3(0., ${NECK}, 0.)) + vec3(0., ${NECK}, 0.);`;
+
+function skin(uHead: { value: Vector3 }) {
+  const m = new MeshStandardMaterial({ roughness: 0.78, metalness: 0 });
+  const u = (c: string) => ({ value: new Color(c) });
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { uHead, cTop: u('#2A7898'), cLow: u('#17516B'), cFace: u('#F5F7F9'), cBelly: u('#DDE6EB'), cMark: u('#A9C0CC') });
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vO, vP;' + TWIST)
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  objectNormal = headTurn(position.y) * objectNormal; vO = position;')
+      .replace('#include <begin_vertex>', PLACE + ' vP = transformed;');
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vO, vP; uniform vec3 cTop, cLow, cFace, cBelly, cMark;
+        float smn(float a, float b, float k){ float h = max(k - abs(a - b), 0.) / k; return min(a, b) - h * h * k * .25; }
+        float face(vec2 p){ p.x = abs(p.x); float a = length(p - vec2(.345, 1.44)) - .385; vec2 d = vec2(-.22, -.27), q = p - vec2(.22, 1.3); float t = clamp(dot(q, d) / dot(d, d), 0., 1.); return smn(a, length(q - d * t) - (.33 - .1 * t), .12); }
+        float mark(vec2 p, vec2 c){ p -= c; float a = clamp(atan(p.x, -p.y), -1.1, 1.1); return length(p - .062 * vec2(sin(a), -cos(a))) - .013; }
+        float cut(float d){ float w = max(fwidth(d), .0015); return 1. - smoothstep(-w, w, d); }`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        vec3 col = mix(cLow, cTop, smoothstep(.1, 1.9, vO.y));
+        float front = step(0., vP.z), fore = step(0., vO.z);
+        float b = length((vP.xy - vec2(0., .52)) / vec2(.52, .46)) - 1.;
+        col = mix(col, cBelly, cut(b * .5) * front);
+        float k = min(min(mark(vec2(abs(vP.x), vP.y), vec2(.2, .62)), mark(vP.xy, vec2(0., .62))), mark(vec2(abs(vP.x), vP.y), vec2(.1, .47)));
+        col = mix(col, cMark, cut(k) * front);
+        col *= 1. - .26 * fore * smoothstep(.14, 0., face(vO.xy + vec2(0., .05))); // leuan varjo
+        vec3 fc = cFace * (1. - .09 * smoothstep(.35, .23, length(vec2(abs(vO.x) - .335, vO.y - 1.42)))); // silmäkuoppa
+        col = mix(col, fc, cut(face(vO.xy)) * fore);
+        diffuseColor.rgb = col;`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        totalEmissiveRadiance += vec3(.32, .5, .6) * pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.) * .22; // pehmeä reunavalo`,
+      );
+  };
   return m;
 }
 
 export function makeOwl() {
-  const mat = (color: string, roughness = 0.62, o = {}) => new MeshStandardMaterial({ color, roughness, metalness: 0, ...o });
-  const M = {
-    body: mat('#1B5F7F'), wing: mat('#124E6B', 0.7), belly: mat('#D3DADF', 0.8), tick: mat('#1B5F7F', 0.8),
-    eye: mat(C.platinum, 0.35), pupil: mat('#00202F', 0.12), shine: mat(C.white, 0.1, { emissive: '#ffffff', emissiveIntensity: 0.6 }),
-    beak: mat(C.tangerine, 0.42), brow: mat(C.platinum, 0.6),
-  };
+  const G = geometry();
+  const plain = (color: string, roughness = 0.75) => new MeshStandardMaterial({ color, roughness, metalness: 0 });
+  const uHead = { value: new Vector3() };
+  const M = { skin: skin(uHead), wing: plain('#17546F', 0.78), tail: plain('#154D67', 0.8), beak: plain(C.tangerine, 0.42), foot: plain(C.tangerine, 0.55), lid: plain('#E9EEF1', 0.8), lash: plain('#134C67', 0.7), pupil: plain('#031A26', 0.32), iris: plain('#FF8A3D', 0.35), shine: new MeshBasicMaterial({ color: '#ffffff', toneMapped: false }) };
   const add = (to: Group, g: BufferGeometry, m: Material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
     const o = new Mesh(g, m);
     o.position.set(x, y, z);
@@ -43,73 +121,81 @@ export function makeOwl() {
   const root = new Group(); // jalat origossa
   const bod = new Group();
   root.add(bod);
-  add(bod, blob(0.86, 0.82, 0.74, 0.82, 0.1), M.body, 0, 0.86, 0);
-  add(bod, blob(0.6, 0.6, 0.3, 0.9, 0.08), M.belly, 0, 0.74, 0.5);
-  // rintahöyhenet
-  const tick = new CapsuleGeometry(0.028, 0.085, 4, 8);
-  for (const [y, xs] of [[0.98, [-0.2, 0.2]], [0.8, [-0.33, 0, 0.33]], [0.62, [-0.2, 0.2]], [0.46, [0]]] as [number, number[]][])
-    for (const x of xs) {
-      const z = 0.5 + 0.305 * Math.sqrt(Math.max(0, 1 - (x / 0.62) ** 2 - ((y - 0.74) / 0.64) ** 2));
-      add(bod, tick, M.tick, x - 0.035, y, z, 0, 0, 0.75).castShadow = false;
-      add(bod, tick, M.tick, x + 0.035, y, z, 0, 0, -0.75).castShadow = false;
-    }
-  add(bod, blob(0.36, 0.5, 0.14, 0.9), M.wing, 0, 0.42, -0.74, 0.5);
+  const hull = add(bod, G.body, M.skin);
+  const depth = new MeshDepthMaterial();
+  depth.onBeforeCompile = (s) => {
+    s.uniforms.uHead = uHead;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + TWIST).replace('#include <begin_vertex>', PLACE);
+  };
+  hull.customDepthMaterial = depth;
 
+  const tail = add(bod, G.tail, M.tail, 0, 0.3, -0.62, 0.62);
+  const feet = [-1, 1].map((s) => add(bod, G.foot, M.foot, s * 0.3, 0, 0.44, 0, s * 0.12));
   const wings = [-1, 1].map((s) => {
     const g = new Group();
-    g.position.set(s * 0.78, 1.32, -0.02);
-    add(g, blob(0.17, 0.62, 0.46, 0.9, 0.18), M.wing, s * 0.06, -0.5, 0, 0.08);
+    g.position.set(s * 0.78, 1.12, 0.03);
+    add(g, G.wing, M.wing, s * 0.07, 0.02, 0, 0.1, 0, s * -0.02);
     bod.add(g);
     return g;
   });
-  for (const s of [-1, 1]) for (const k of [-1, 0, 1]) add(bod, new CapsuleGeometry(0.062, 0.16, 6, 12), M.beak, s * 0.32 + k * 0.125, 0.07, 0.66, Math.PI / 2 - 0.12, 0, -k * 0.28);
 
   const head = new Group();
-  head.position.set(0, 1.5, 0);
+  head.position.y = NECK;
   bod.add(head);
-  add(head, blob(0.98, 0.68, 0.8, 0.72), M.body, 0, 0.26, 0);
-  for (const s of [-1, 1]) add(head, new ConeGeometry(0.2, 0.46, 24), M.body, s * 0.68, 0.94, -0.02, 0, 0, -s * 0.42);
+  const R = 0.275, EX = 0.335, EY = 1.42;
   const eyes = [-1, 1].map((s) => {
-    const g = new Group();
-    g.position.set(s * 0.42, 0.26, 0.72);
-    g.rotation.y = s * 0.13;
-    add(g, new SphereGeometry(0.43, 40, 28), M.eye).scale.z = 0.34;
-    const pu = new Group();
-    add(pu, new SphereGeometry(0.2, 32, 20), M.pupil, 0, 0, 0.105).scale.z = 0.36;
-    add(pu, new SphereGeometry(0.052, 16, 12), M.shine, 0.075, 0.08, 0.165).castShadow = false;
-    g.add(pu);
-    const lid = new Group();
-    lid.scale.z = 0.5;
-    const half = add(lid, new SphereGeometry(0.455, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), M.body);
-    g.add(lid);
-    const shut = add(g, new TorusGeometry(0.19, 0.024, 10, 28, Math.PI), M.pupil, 0, 0.02, 0.215, 0, 0, Math.PI); // unessa: silmä kiinni kaarena
-    shut.castShadow = false;
+    const g = new Group(), ball = new Group();
+    g.position.set(s * EX, EY - NECK, zAt(EX, EY) - 0.09);
+    g.rotation.set(-0.05, s * 0.26, 0);
+    g.scale.z = 0.66;
+    g.add(ball);
+    add(ball, new SphereGeometry(R, 48, 32), M.iris);
+    add(ball, new SphereGeometry(R * 1.012, 56, 20, 0, Math.PI * 2, 0, 0.84), M.pupil, 0, 0, 0, Math.PI / 2).castShadow = false;
+    // heijastukset pysyvät paikallaan, kun silmä kääntyy
+    for (const [x, y, r] of [[-0.082, 0.088, 0.056], [0.078, -0.08, 0.024]]) {
+      const z = Math.sqrt((R * 1.02) ** 2 - x * x - y * y), h = add(g, new SphereGeometry(r, 24, 16), M.shine, x, y, z, -Math.atan2(y, z), Math.atan2(x, z));
+      h.scale.z = 0.14;
+      h.castShadow = h.receiveShadow = false;
+    }
+    const shine = g.children.slice(1);
+    const lids = [0, 1].map((low) => {
+      const L = new Group();
+      add(L, new SphereGeometry(R * 1.05, 48, 20, 0, Math.PI * 2, low ? Math.PI / 2 : 0, Math.PI / 2), M.lid);
+      g.add(L);
+      return L;
+    });
+    // kiinni oleva silmä = yksi kaari
+    const arc = add(lids[0], new TorusGeometry(R * 1.05, 0.024, 12, 40, Math.PI * 0.66), M.lash, 0, 0, 0, Math.PI / 2, 0, Math.PI * 0.17);
+    arc.castShadow = false;
     head.add(g);
-    return { g, pu, half, shut };
+    return { s, g, ball, up: lids[0], low: lids[1], arc, shine };
   });
-  const brows = [-1, 1].map((s) => add(head, new CapsuleGeometry(0.062, 0.42, 6, 14), M.brow, s * 0.52, 0.79, 0.66, 0.15, 0, -s * 1.08));
-  const beak = add(head, new ConeGeometry(0.15, 0.36, 28), M.beak, 0, 0.0, 0.92, Math.PI - 0.3);
-  beak.scale.z = 0.75;
+  const BY = 1.3;
+  add(head, G.beak, M.beak, 0, BY - NECK, zAt(0, BY) - 0.035);
 
-  // liike
+  /* ---------- liike ---------- */
   const yaw = new Spring(0, 0, 60, 12), pitch = new Spring(0, 0, 60, 12), roll = new Spring(0, 0, 60, 11);
   const px = new Spring(0, 0, 160, 22), py = new Spring(0, 0, 160, 22);
-  const lid = new Spring(0, 0, 520, 40), flap = new Spring(0, 0, 200, 14), squash = new Spring(0, 0, 260, 13), browUp = new Spring(0, 0, 140, 16), browTilt = new Spring(1.08, 1.08, 140, 16);
-  let mood: Mood = 'lepo', t = 0, nextBlink = 2.2, blink = 0, hop = -1, spin = -1;
+  const lid = new Spring(0, 0, 520, 40), flap = new Spring(0, 0, 200, 14), squash = new Spring(0, 0, 260, 13), smile = new Spring(0, 0, 140, 18);
+  let mood: Mood = 'lepo', t = 0, nextBlink = 2.2, blink = 0, hop = -1, spin = -1, joy = 0;
   const look = { x: 0, y: 0 };
 
-  const setMood = (m: Mood) => {
-    if (m === 'ilo' && mood !== 'ilo') hop = 0;
-    mood = m;
-  };
   const owl = {
     root,
-    setMood,
     look,
+    setMood: (m: Mood) => {
+      if (m === 'ilo' && mood !== 'ilo') hop = joy = 0;
+      mood = m;
+    },
+    /** Istuu oksalla: varpaat kaartuvat oksan yli ja pyrstö roikkuu takana. */
+    perch() {
+      for (const f of feet) f.rotation.set(0.42, 0, 0), (f.position.y = -0.02);
+      tail.position.set(0, 0.06, -0.5);
+      tail.rotation.x = 0.3;
+    },
     /** Laskeutumisen painauma. */
     land: () => void (squash.v = -3.2),
     flap: (a: number) => void (flap.to = a),
-    hop: () => void (hop = 0),
     /** Pöllön kuuluisa temppu: pää pyörähtää ympäri. */
     spin: () => void (spin < 0 && mood !== 'uni' && (spin = 0)),
     /** Asennot suoraan perille (liikkeen vähennys). */
@@ -120,13 +206,12 @@ export function makeOwl() {
     step(dt: number): boolean {
       t += dt;
       const uni = mood === 'uni', mietti = mood === 'mietti';
-      yaw.to = uni ? 0.12 : mietti ? Math.sin(t * 1.7) * 0.42 : look.x * 0.75;
-      pitch.to = uni ? 0.24 : mietti ? -0.16 : look.y * 0.38;
-      roll.to = uni ? 0.12 : mietti ? Math.sin(t * 1.7) * -0.1 : look.x * -0.05;
-      px.to = mietti ? Math.sin(t * 1.7 + 0.4) * 0.13 : look.x * 0.13;
-      py.to = mietti ? 0.1 : -look.y * 0.12;
-      browUp.to = mood === 'ilo' ? 0.07 : mietti ? 0.05 : uni ? -0.03 : 0;
-      browTilt.to = uni ? 1.78 : 1.08; // unessa kulmat rentoina
+      yaw.to = uni ? 0.1 : mietti ? Math.sin(t * 1.7) * 0.36 : look.x * 0.62;
+      pitch.to = uni ? 0.13 : mietti ? -0.12 : look.y * 0.24;
+      roll.to = uni ? 0.1 : mietti ? Math.sin(t * 1.7) * -0.1 : look.x * -0.05;
+      px.to = mietti ? Math.sin(t * 1.7 + 0.4) * 0.26 : look.x * 0.24;
+      py.to = mietti ? -0.24 : look.y * 0.22;
+      smile.to = hop >= 0 || (mood === 'ilo' && (joy += dt) < 2.6) ? 1 : 0; // ilosta silmät sirrilleen, sitten taas auki
       if (!uni && (nextBlink -= dt) < 0) (blink = 0.13), (nextBlink = 2.4 + Math.random() * 3.4);
       if (blink > 0) blink -= dt;
       lid.to = uni || blink > 0 ? 1 : 0;
@@ -142,30 +227,35 @@ export function makeOwl() {
       if (hop >= 0) {
         hop += dt / 0.95;
         const h = clamp(hop) * 2, k = h % 1;
-        up = hop < 1 ? Math.sin(k * Math.PI) * (h < 1 ? 0.42 : 0.2) : 0;
-        flap.to = hop < 1 ? 0.55 + Math.sin(hop * 34) * 0.5 : 0;
+        up = hop < 1 ? Math.sin(k * Math.PI) * (h < 1 ? 0.4 : 0.18) : 0;
+        flap.to = hop < 1 ? 1.15 + Math.sin(hop * 30) * 0.5 : 0;
         if (hop >= 1) (hop = -1), (flap.to = 0);
       }
-      const breathe = Math.sin(t * (uni ? 1.5 : 2.1)) * (uni ? 0.022 : 0.012);
+      const breathe = Math.sin(t * (uni ? 1.5 : 2.1)) * (uni ? 0.02 : 0.01);
       const q = squash.step(dt);
       bod.position.y = up;
       bod.scale.set(1 - q * 0.45 - breathe * 0.4, 1 + q + breathe, 1 - q * 0.45 - breathe * 0.4);
       head.rotation.set(pitch.step(dt), yaw.step(dt) + spinA, roll.step(dt), 'YXZ');
-      const L = lid.step(dt), f = flap.step(dt);
-      for (const e of eyes) {
-        e.pu.position.set(px.x, py.x, -Math.hypot(px.x, py.x) * 0.16);
-        e.half.rotation.x = -Math.PI / 2 + clamp(L, 0, 1.02) * Math.PI * (uni ? 0.94 : 0.97);
-        e.half.visible = L > 0.02;
-        e.shut.visible = uni && L > 0.9;
-      }
+      // kaula kiertyy aina lyhintä tietä, ettei vyötärö mene ruttuun pyörähdyksessä
+      const turn = head.rotation.y;
+      uHead.value.set(turn - Math.round(turn / (Math.PI * 2)) * Math.PI * 2, head.rotation.x, head.rotation.z);
+      const L = clamp(lid.step(dt)), f = flap.step(dt), sm = clamp(smile.step(dt));
       px.step(dt);
       py.step(dt);
-      const b = browUp.step(dt);
-      const bt = browTilt.step(dt);
-      brows.forEach((o, i) => ((o.position.y = 0.79 + b), (o.rotation.z = (i ? -1 : 1) * bt)));
+      for (const e of eyes) {
+        e.ball.rotation.set(py.x - 0.06, px.x - e.s * 0.12, 0);
+        // luomet kohtaavat: unessa alhaalla (alaspäin kaareva), ilossa ylhäällä (ylöspäin kaareva)
+        const shut = Math.max(L, sm), meet = 0.5 - 1.2 * sm;
+        e.up.rotation.x = -1.4 + shut * (1.4 + meet);
+        e.low.rotation.x = 1.4 + shut * (meet - 1.4);
+        e.up.visible = e.low.visible = shut > 0.01;
+        e.arc.visible = shut > 0.6;
+        e.g.scale.z = 0.66 - 0.12 * shut; // kiinni oleva silmä ei pullota
+        for (const h of e.shine) h.visible = shut < 0.5;
+      }
       wings[0].rotation.z = -f - breathe * 1.5;
       wings[1].rotation.z = f + breathe * 1.5;
-      return blink > 0 || (!uni && L > 0.02) || hop >= 0 || spin >= 0 || yaw.moving || pitch.moving || mietti || squash.moving;
+      return blink > 0 || (!uni && L > 0.02) || hop >= 0 || spin >= 0 || smile.moving || yaw.moving || pitch.moving || mietti || squash.moving;
     },
   };
   return owl;

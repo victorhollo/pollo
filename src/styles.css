@@ -2189,6 +2189,10 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
 .today .due-min { display: block; font-weight: 400; color: #FFFFFFB3; }
 .owl3-home { position: absolute; inset: -64px 0 -24px; max-width: none; }
 .owl3-home > .owl { inset: auto 32px 32px auto; width: 112px; height: 112px; margin: 0; }
+.apu-hero:has(.owl3-oksa) { position: relative; overflow: hidden; min-height: 268px; padding-right: 372px; }
+.owl3-oksa { position: absolute; inset: 0 0 0 auto; width: 364px; }
+.owl3-oksa > .owl { inset: 0 32px 0 auto; margin: auto 0; width: 112px; height: 112px; }
+.apu-hero-t { position: relative; z-index: 1; }
 .go-big { position: relative; box-shadow: 0 5px 0 #CC5218, 0 16px 24px -8px rgb(0 0 0 / .35); transition: transform .12s var(--out), box-shadow .12s var(--out); }
 .go-big:active { transform: translateY(4px); box-shadow: 0 1px 0 #CC5218, 0 4px 8px -4px rgb(0 0 0 / .35); }
 
@@ -2223,6 +2227,12 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
   :is(.jt, .apu-c):hover { transform: perspective(700px) translateZ(14px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); box-shadow: 0 2px 4px rgb(0 50 73 / .06), 0 18px 28px -12px rgb(0 50 73 / .28); }
   :is(.jt, .apu-c):active { transform: perspective(700px) translateZ(0); }
 }
+@media (max-width: 820px) {
+  .apu-hero:has(.owl3-oksa) { padding-right: 24px; min-height: 0; }
+  .apu-hero .owl3-oksa { inset: 0 0 auto auto; width: 62%; height: 150px; }
+  .apu-hero .owl3-oksa > .owl { inset: 24px 20px auto auto; margin: 0; width: 72px; height: 72px; }
+  .apu-hero:has(.owl3-oksa) h1 { min-height: 138px; padding-right: 50%; display: flex; align-items: flex-end; }
+}
 @media (max-width: 900px) { .hei { padding-top: 0; } .hei > .owl3 { position: relative; inset: auto; margin: -16px 0 0 -16px; width: 168px !important; height: 168px !important; } }
 @media (max-width: 640px) {
   .today .due { display: flex; align-items: flex-start; gap: 0; min-height: 190px; margin: 0 -16px; padding: 0 16px; }
@@ -2230,8 +2240,6 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
   .today .go-big { margin-bottom: 8px; }
   .today .due .lab { margin: 8px 0 0; }
   .owl3-home { inset: -44px 0 -12px; }
-  .apu-hero .owl3 { position: absolute; top: 12px; right: 12px; width: 64px !important; height: 64px !important; }
-  .apu-hero .owl3 > .owl { position: static; width: 52px; height: 52px; }
   .hs { height: 300px; }
   .fc-3d:has(.fc-under) { margin-bottom: 20px; }
   .fc-3d:has(.u2) { margin-bottom: 28px; }

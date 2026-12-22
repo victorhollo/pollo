@@ -41,7 +41,9 @@ Iso pyöreä arkki tai tumma paneeli per osio. Katse: tervehdys → tänään te
 
 ## 3D (22.12.2026)
 Sama paletti ja asettelu, syvyys tulee päälle. Jokaisella 3D-elementillä on tehtävä, ei pelkkää koristetta.
-- **Pöllö** (`src/three/owlModel.ts`, näyttämö `OwlScene.tsx`, käyttö `<Owl3D>`): etusivulla seisoo päivän korttipinon päällä (1 kortti = 1 kerrattava, enintään 12), kuu täyttyy kun päivän kortteja tehdään, nukkuu orrella kun kerrattavaa ei ole. Muualla koko 220, alle 90 px:n tilassa litteä `<Owl>`.
+- **Pöllö** (`src/three/owlModel.ts`, muovailu `sculpt.ts`, näyttämö `OwlScene.tsx`, käyttö `<Owl3D>`): yksi sileä, matta hahmo ilman saumoja, vaalea sydännaama, isot tummat silmät ohuella oranssilla reunalla. Ei höyheniä, kulmakarvoja eikä muita lisäyksityiskohtia (Victor hylkäsi höyhenversion 22.12.). Naama ja vatsa maalataan varjostimessa, sydämen kaava on sekä `face()`-funktiossa että varjostimessa: muuta molemmat.
+  - Etusivu: seisoo päivän korttipinon päällä (1 kortti = 1 kerrattava, enintään 12), kuu täyttyy kun päivän kortteja tehdään. Kun kerrattavaa ei ole, nukkuu oksalla.
+  - Tekoälysivu ja kuulustelu (`<Owl3D oksa>`): istuu oksalla (`branch.ts`), joka tulee paneelin oikeasta reunasta; takana kuu ja tähdet. Kertauksen loppu ja tervetulosivu: pelkkä pöllö. Alle 90 px:n tilassa litteä `<Owl>`.
 - **Aktiivisuusmaisema** (`HeatScene.tsx`): pylvään korkeus = vastaukset, samat viisi sävyä kuin ruudukossa, tämä päivä oranssi hattu. Ruudukko säilyy vaihtoehtona.
 - **Kertauskortti** (`lib/flip.ts`): kääntyy ympäri, alla näkyy enintään kaksi seuraavaa korttia. Vastaus ja arvionapit toimivat heti, myös kesken käännön.
 - **Kallistus** (`lib/tilt.ts`): `.jt`, `.apu-c` ja kertauskortti, vain hiirellä.

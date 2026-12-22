@@ -43,7 +43,7 @@ export function ApuriPage({ query }: { query: URLSearchParams }) {
             <ScopePick d={d} id="apu-scope" scope={scope} onPick={setScope} />
           </div>
         </div>
-        <Owl3D size={220} />
+        <Owl3D oksa />
       </section>
       {!ai && (
         <p className="apu-key">

@@ -40,6 +40,9 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
+## Muutos 22.12. myöhäisilta (kierros 15, pöllö uusiksi, haara `pollo-viimeistely`, EI julkaistu)
+- Pöllö muovailtu uudelleen Victorin hyväksymän luonnoksen mukaan: sileä hahmo ja sydännaama (`three/sculpt.ts`, `three/owlModel.ts`). Tekoälysivulla, kuulustelussa ja nukkuessaan se istuu oksalla (`three/branch.ts`).
+
 ## Muutos 22.12. yö (kierros 14, 3D-ulkoasu, julkaistu)
 - 3D-pöllö etusivulla, tekoälysivulla, kuulustelussa, kertauksen lopussa ja tervetulosivulla; Tilastojen aktiivisuus maisemana (valitsin Maisema | Ruudukko); kertauskortti kääntyy. Säännöt `design/style.md` kohta 3D. Uusi kirjasto `three`.
 - Tänään-palstan yläosa on nyt yhteinen `components/Kerrattavat.tsx` (Home ja Yleinen).
