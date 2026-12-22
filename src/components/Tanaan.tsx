@@ -1,5 +1,5 @@
 // Tänään-palsta: yötaivas, pöllö ja päivän korttipino ylhäällä, tehtävät maan päällä alhaalla.
-// Palsta on aina täynnä: taivas venyy vapaan tilan mukaan, ja jos tila loppuu, vähiten tärkeät osat jäävät pois (data-fit).
+// Palsta on aina täynnä: taivas venyy vapaan tilan mukaan, ja jos tila loppuu, vähiten tärkeät osat jäävät pois (data-fit 1-4) tai palsta kasvaa sisältönsä mittaiseksi (5).
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { type Data } from '../lib/db';
 import { href } from '../lib/router';
@@ -43,7 +43,7 @@ export function Tanaan({ d, label, kokeet, children }: { d: Data; label: string;
     const fit = () => {
       let k = 0;
       do el.dataset.fit = String(k);
-      while (el.scrollHeight > el.clientHeight && ++k <= 4);
+      while (el.scrollHeight > el.clientHeight && ++k <= 5);
     };
     fit();
     const ro = new ResizeObserver(fit);

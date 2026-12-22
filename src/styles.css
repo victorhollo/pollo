@@ -2212,6 +2212,7 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
 .wk7-b .now em { color: #fff; font-weight: 700; }
 @media (hover: hover) { .wk7:hover { background: #FFFFFF12; } }
 .today[data-fit='1'] .later li:nth-child(n+2), .today:is([data-fit='2'], [data-fit='4']) .later, .today:is([data-fit='3'], [data-fit='4']) .wk7 { display: none; }
+.today[data-fit='5'] { position: relative; top: 0; height: auto; }
 .apu-hero:has(.owl3-oksa) { position: relative; overflow: hidden; min-height: 268px; padding-right: 372px; }
 .owl3-oksa { position: absolute; inset: 0 0 0 auto; width: 364px; }
 .owl3-oksa > .owl { inset: 0 32px 0 auto; margin: auto 0; width: 112px; height: 112px; }
