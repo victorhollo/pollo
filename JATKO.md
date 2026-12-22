@@ -40,7 +40,7 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
-## Muutos 22.12. (kierros 17, tilastojen 3D → 2D, haara `tilastot-3d`, EI julkaistu)
+## Muutos 22.12. (kierros 17, tilastojen 3D → 2D, julkaistu)
 - Pysyvä 3D-maisema ja valitsin poistettu (Victor: vaikealukuinen). Tilalla `three/morph.ts` + `lib/morph.ts`: kaikki Tilastot-sivun kaaviot nousevat 3D:nä ja kääntyvät tavalliseksi kaavioksi. Säännöt `design/style.md` kohta 3D.
 - Kehityspalvelimella liikkeen voi pysäyttää: `window.__m3at = sekunnit` (kuvia varten).
 
