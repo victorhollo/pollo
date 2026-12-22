@@ -40,6 +40,10 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
+## Muutos 22.12. (kierros 17, tilastojen 3D → 2D, haara `tilastot-3d`, EI julkaistu)
+- Pysyvä 3D-maisema ja valitsin poistettu (Victor: vaikealukuinen). Tilalla `three/morph.ts` + `lib/morph.ts`: kaikki Tilastot-sivun kaaviot nousevat 3D:nä ja kääntyvät tavalliseksi kaavioksi. Säännöt `design/style.md` kohta 3D.
+- Kehityspalvelimella liikkeen voi pysäyttää: `window.__m3at = sekunnit` (kuvia varten).
+
 ## Muutos 22.12. (kierros 16, Tänään-palsta, julkaistu)
 - Victorin palaute: pöllö epätarkka, palstassa tyhjä tila, nappi ja pino oudosti. Palsta rakennettu uudelleen: `components/Tanaan.tsx` (korvaa `Kerrattavat.tsx`; Home ja Yleinen), taivas + maa, tuleva viikko, kaikki kokeet myös Yleisessä. Säännöt `design/style.md` kohta 3D.
 - Kun muutat palstaa, katso se korkeuksilla 820–1400, 0 kortilla, ilman kokeita ja viidellä läksyllä.
@@ -48,7 +52,7 @@ Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi l
 - Pöllö muovailtu uudelleen Victorin hyväksymän luonnoksen mukaan: sileä hahmo ja sydännaama (`three/sculpt.ts`, `three/owlModel.ts`). Tekoälysivulla, kuulustelussa ja nukkuessaan se istuu oksalla (`three/branch.ts`).
 
 ## Muutos 22.12. yö (kierros 14, 3D-ulkoasu, julkaistu)
-- 3D-pöllö etusivulla, tekoälysivulla, kuulustelussa, kertauksen lopussa ja tervetulosivulla; Tilastojen aktiivisuus maisemana (valitsin Maisema | Ruudukko); kertauskortti kääntyy. Säännöt `design/style.md` kohta 3D. Uusi kirjasto `three`.
+- 3D-pöllö etusivulla, tekoälysivulla, kuulustelussa, kertauksen lopussa ja tervetulosivulla; Tilastojen aktiivisuus maisemana (poistettu kierroksella 17); kertauskortti kääntyy. Säännöt `design/style.md` kohta 3D. Uusi kirjasto `three`.
 
 ## Muutos 22.12. ilta (kierros 13, julkaistu)
 - Uusi sanasto `#/sanasto?moduuli=` (pages/Sanasto.tsx, lib/sanasto.ts): lista tai kuvat (tekoäly) → sivu per kappale + sanakortit; tuplat saman oppiaineen korteista pois. `checkTyped` ohittaa taivutusmerkinnät (hund -en -ar). Testi `k13a.cjs`. Studeon sanataulukko ("Glossary: …") liittämällä: vain taulukko ja otsikko otetaan, testi `k13c.cjs` (kirja/studeo.html on oma jäljitelmä).

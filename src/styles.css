@@ -2225,16 +2225,31 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
 .hei { position: relative; padding-top: 72px; }
 .hei > .owl3 { position: absolute; right: 24px; top: -34px; z-index: 1; }
 
-/* aktiivisuus maisemana */
-.ti-head:has(.ti-seg) { align-items: center; margin-bottom: 8px; }
-.ti-seg { margin-left: auto; flex: none; height: 44px; }
-.ti-heat-w.d3 { flex: 1 1 560px; }
-.hs { position: relative; height: 380px; }
-.hs canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .3s var(--out); touch-action: pan-y; cursor: grab; }
-.hs canvas.grab { cursor: grabbing; }
-.hs.on canvas, .hs.on .hs-lab { opacity: 1; }
-.hs-lab { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s var(--out); font-size: 12px; line-height: 1; color: var(--muted); }
-.hs-lab span { position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform; }
+/* tilastot: kaaviot nousevat 3D:nä ja asettuvat tasoksi (lib/morph.ts, three/morph.ts) */
+.ti .card { position: relative; }
+.m3-cv { position: absolute; z-index: 2; pointer-events: none; }
+[data-m3='wait'] { opacity: 0; }
+[data-m3='on'] { will-change: transform; }
+.ti-heat[data-m3='on'] .ti-c:not(.fut), .ti-fc[data-m3='on'] :is(.bar, .val), .ti-seg[data-m3='on'] span, [data-m3='on'] .track, .ti-mods[data-m3='on'] .bar { opacity: 0; }
+.ti-fc[data-m3='on'] .plot { border-color: transparent; }
+.ti-fc[data-m3='done'] .val { animation: m3-in .3s var(--out); }
+@keyframes m3-in { from { opacity: 0; } }
+.ti-head:has(.ti-again) { justify-content: flex-start; align-items: center; }
+.ti-again { margin-left: auto; min-height: 36px; padding: 0 14px; border: 0; border-radius: 99px; background: var(--card2); color: var(--muted); font: inherit; font-size: var(--s); font-weight: 700; cursor: pointer; transition: transform .15s var(--out), color .15s; }
+.ti-again:active { transform: scale(.97); }
+@media (hover: hover) { .ti-again:hover { color: var(--text); } }
+/* muistiaikajanan moduulit kääntyvät esiin jakso kerrallaan */
+.tl[data-m3='wait'] { opacity: 1; }
+.tl[data-m3='wait'] .tl-b { opacity: 0; }
+.tl[data-m3='on'] .tl-b { animation: tl-turn .7s var(--out) both; animation-delay: calc(var(--j) * 45ms); }
+@keyframes tl-turn { from { opacity: 0; transform: perspective(420px) translateY(-10px) rotateX(82deg); } }
+/* luvut pyörivät paikoilleen kuin laskurin rullat */
+.ti-v .num { position: relative; display: inline-block; }
+.ti-v .num[data-roll] { color: transparent; }
+.roll { position: absolute; inset: 0; color: #fff; }
+.roll > span { position: absolute; top: 0; perspective: 420px; -webkit-mask: linear-gradient(transparent, #000 26% 74%, transparent); mask: linear-gradient(transparent, #000 26% 74%, transparent); }
+.roll i { position: absolute; inset: 0; font-style: inherit; text-align: center; }
+.roll i::before { content: attr(data-n); }
 
 /* kertauskortti: pino alla, kortti kääntyy ympäri */
 .fc-3d { position: relative; isolation: isolate; perspective: 1600px; }

@@ -1,7 +1,7 @@
 // Tilastot: putki, viikon vastaukset, aktiivisuuskalenteri, tulevat päivät, korttien tila, aineiden muisti ja arvosanat.
 // Kaikki lasketaan omista tiedoista tässä laitteessa.
-import { lazy, Suspense, useEffect, useRef, useState, type PointerEvent as PE, type ReactNode } from 'react';
-import { Safe, useIdle } from '../components/Owl';
+import { useEffect, useRef, useState, type PointerEvent as PE, type ReactNode } from 'react';
+import { useMorph, useRoll, useSeen } from '../lib/morph';
 import { liveCards, livePages, useData, type Data } from '../lib/db';
 import { average, fmtAvg, overall } from '../lib/grades';
 import { href } from '../lib/router';
@@ -26,7 +26,6 @@ function useTip() {
     body: ReactNode;
   } | null>(null);
   const edge = (x: number, w: number) => (x < 110 ? ' l' : x > w - 110 ? ' r' : '');
-  const at = (p: { x: number; y: number; body: ReactNode } | null) => setTip(p && { ...p, edge: edge(p.x, box.current?.clientWidth ?? 0) });
   const show = (el: Element, body: ReactNode) => {
     const b = box.current!.getBoundingClientRect();
     const r = el.getBoundingClientRect();
@@ -51,7 +50,15 @@ function useTip() {
     </div>
   );
   const leave = (e: PE) => e.pointerType !== 'touch' && setTip(null);
-  return { box, show, at, leave, view };
+  return { box, show, leave, view };
+}
+
+function Luku({ v }: { v: string | number }) {
+  return (
+    <span className="num" ref={useRoll<HTMLSpanElement>(String(v))}>
+      {String(v)}
+    </span>
+  );
 }
 
 export function Kpis({ d }: { d: Data }) {
@@ -69,28 +76,28 @@ export function Kpis({ d }: { d: Data }) {
       <div>
         <h2 className="eyebrow">Putki</h2>
         <p className="ti-v">
-          <span className="num">{s}</span> {s === 1 ? 'päivä' : 'päivää'}
+          <Luku v={s} /> {s === 1 ? 'päivä' : 'päivää'}
         </p>
         <p className="muted small">{sub}</p>
       </div>
       <div>
         <h2 className="eyebrow">7 päivää</h2>
         <p className="ti-v">
-          <span className="num">{w.now}</span> {w.now === 1 ? 'vastaus' : 'vastausta'}
+          <Luku v={w.now} /> {w.now === 1 ? 'vastaus' : 'vastausta'}
         </p>
         <p className="muted small">Edelliset 7 pv: {w.before}</p>
       </div>
       <div>
         <h2 className="eyebrow">Muisti</h2>
         <p className="ti-v">
-          <span className="num">{mem === null ? '–' : Math.round(mem * 100)}</span> {mem === null ? '' : '%'}
+          <Luku v={mem === null ? '–' : Math.round(mem * 100)} /> {mem === null ? '' : '%'}
         </p>
         <p className="muted small">{seen ? `${plural(seen, 'kortti', 'korttia')} kerrattu` : 'Ei vielä kerrattuja kortteja'}</p>
       </div>
       <div>
         <h2 className="eyebrow">Keskiarvo</h2>
         <p className="ti-v">
-          <span className="num">{o ? fmtAvg(o.avg) : '–'}</span>
+          <Luku v={o ? fmtAvg(o.avg) : '–'} />
         </p>
         <p className="muted small">{o ? `${plural(o.n, 'arvosana', 'arvosanaa')} · ${plural(o.subjects, 'aine', 'ainetta')}` : 'Ei vielä arvosanoja'}</p>
       </div>
@@ -110,28 +117,8 @@ const tipOf = (x: Day) => (
   </>
 );
 
-const Heat3D = lazy(() => import('../three/HeatScene'));
-const view3 = () => {
-  try {
-    return localStorage.getItem('pollo.heat') !== '2d';
-  } catch {
-    return true;
-  }
-};
-
 export function Heat({ d }: { d: Data }) {
-  const [d3, setD3] = useState(view3);
-  const [ready, setReady] = useState(false);
-  const idle = useIdle();
-  const pick = (on: boolean) => {
-    setReady(false);
-    setD3(on);
-    try {
-      localStorage.setItem('pollo.heat', on ? '3d' : '2d');
-    } catch {
-      /* yksityinen selaus */
-    }
-  };
+  const m3 = useMorph<HTMLDivElement>('tiles');
   const weeks = activity(d, 16);
   const days = weeks.flat().filter((x) => !x.future);
   const active = days.filter((x) => x.n > 0);
@@ -151,25 +138,15 @@ export function Heat({ d }: { d: Data }) {
       <div className="ti-head">
         <h2 id="ti-act">Aktiivisuus</h2>
         <span className="small muted">16 viikkoa</span>
-        <div className="seg ti-seg" role="group" aria-label="Näkymä">
-          <button aria-pressed={d3} onClick={() => pick(true)}>Maisema</button>
-          <button aria-pressed={!d3} onClick={() => pick(false)}>Ruudukko</button>
-        </div>
+        {m3.can && (
+          <button className="ti-again" onClick={m3.again} aria-label="Toista animaatio">
+            Toista
+          </button>
+        )}
       </div>
       <div className="ti-act">
-        <div className={'ti-heat-w' + (d3 ? ' d3' : '')} ref={tip.box} onPointerLeave={tip.leave}>
-          {d3 ? (
-            <div className={'hs' + (ready ? ' on' : '')} role="img" aria-label={summary}>
-              {idle && (
-                <Safe onFail={() => setD3(false)}>
-                  <Suspense fallback={null}>
-                    <Heat3D key={`${total}-${active.length}-${days.length}`} weeks={weeks} months={months} days={['ma', '', 'ke', '', 'pe', '', 'su']} tip={tipOf} onTip={tip.at} onReady={() => setReady(true)} onFail={() => setD3(false)} />
-                  </Suspense>
-                </Safe>
-              )}
-            </div>
-          ) : (
-          <div className="ti-heat" role="img" aria-label={summary}>
+        <div className="ti-heat-w" ref={tip.box} onPointerLeave={tip.leave}>
+          <div className="ti-heat" ref={m3.ref} role="img" aria-label={summary}>
             <span />
             {months.map((m, i) => (
               <span key={'m' + i} className="ti-mo" aria-hidden="true">
@@ -183,11 +160,10 @@ export function Heat({ d }: { d: Data }) {
               ...weeks.map((w) => {
                 const x = w[r];
                 if (x.future) return <span key={x.t} className="ti-c fut" />;
-                return <span key={x.t} className={`ti-c l${level(x.n)}${x.today ? ' now' : ''}`} onPointerEnter={(e) => tip.show(e.currentTarget, tipOf(x))} />;
+                return <span key={x.t} data-n={x.n} className={`ti-c l${level(x.n)}${x.today ? ' now' : ''}`} onPointerEnter={(e) => tip.show(e.currentTarget, tipOf(x))} />;
               }),
             ])}
           </div>
-          )}
           {tip.view}
         </div>
         <dl className="ti-side">
@@ -258,6 +234,7 @@ export function Forecast({ d }: { d: Data }) {
   const sum = f.reduce((a, x) => a + x.n, 0);
   const peak = f.reduce((a, x) => (x.n > a.n ? x : a), f[0]);
   const tip = useTip();
+  const m3 = useMorph<HTMLOListElement>('cols');
   return (
     <section className="card ti-sec" aria-labelledby="ti-fc">
       <div className="ti-head">
@@ -271,7 +248,7 @@ export function Forecast({ d }: { d: Data }) {
       ) : (
         <>
           <div className="ti-fc-w" ref={tip.box} onPointerLeave={tip.leave}>
-            <ol className="ti-fc">
+            <ol className="ti-fc" ref={m3.ref}>
               {f.map((x) => {
                 const label = x.today ? 'tänään' : DAY[new Date(x.t).getDay()];
                 const say = `${x.today ? 'Tänään' : wdm(x.t)}: ${plural(x.n, 'kortti', 'korttia')}${x.n ? `, noin ${minutesFor(x.n)} min` : ''}`;
@@ -318,6 +295,7 @@ export function Forecast({ d }: { d: Data }) {
 }
 
 function Status({ d }: { d: Data }) {
+  const m3 = useMorph<HTMLDivElement>('stack', 0.15);
   const live = liveCards(d);
   const c = cardCounts(live);
   const livePg = new Set(livePages(d).map((p) => p.id));
@@ -336,7 +314,7 @@ function Status({ d }: { d: Data }) {
       </div>
       {c.total ? (
         <>
-          <div className="ti-seg" aria-hidden="true">
+          <div className="ti-seg" ref={m3.ref} aria-hidden="true">
             {parts
               .filter((p) => p.n)
               .map((p) => (
@@ -368,6 +346,7 @@ function Status({ d }: { d: Data }) {
 }
 
 export function Muisti({ d }: { d: Data }) {
+  const m3 = useMorph<HTMLUListElement>('rows');
   const rows = subjectMemory(d);
   return (
     <section className="card ti-sec" aria-labelledby="ti-mem">
@@ -377,7 +356,7 @@ export function Muisti({ d }: { d: Data }) {
       </div>
       {rows.length ? (
         <>
-          <ul className="ti-bars">
+          <ul className="ti-bars" ref={m3.ref}>
             {rows.map(({ s, n, mem }) => (
               <li key={s.id}>
                 <a href={href(`oppiaine/${s.id}`)}>
@@ -409,6 +388,7 @@ export function Muisti({ d }: { d: Data }) {
 }
 
 export function Arvosanat({ d }: { d: Data }) {
+  const m3 = useMorph<HTMLUListElement>('rows', 0.15);
   const rows = d.subjects
     .map((s) => ({
       s,
@@ -427,7 +407,7 @@ export function Arvosanat({ d }: { d: Data }) {
         {rows.length > 0 && <a className="small" href={href('opinnot')}>Päättöarvosanojen arvio →</a>}
       </div>
       {rows.length ? (
-        <ul className="ti-bars gr">
+        <ul className="ti-bars gr" ref={m3.ref}>
           {rows.map(({ s, a }) => (
             <li key={s.id}>
               <a href={href(`oppiaine/${s.id}`)}>
@@ -459,6 +439,8 @@ function Opiskelu({ d }: { d: Data }) {
   const top = st.mods.slice(0, 5);
   const mmax = Math.max(1, ...top.map((x) => x.min));
   const tip = useTip();
+  const m3 = useMorph<HTMLOListElement>('cols');
+  const mods = useMorph<HTMLUListElement>('rows', 0.15);
   return (
     <section className="card ti-sec" aria-labelledby="ti-op">
       <div className="ti-head">
@@ -470,7 +452,7 @@ function Opiskelu({ d }: { d: Data }) {
       ) : (
         <div className="ti-study">
           <div className="ti-fc-w" ref={tip.box} onPointerLeave={tip.leave}>
-            <ol className="ti-fc">
+            <ol className="ti-fc" ref={m3.ref}>
               {st.days.map((x) => (
                 <li
                   key={x.t}
@@ -491,7 +473,7 @@ function Opiskelu({ d }: { d: Data }) {
           <div>
             <h3 className="eyebrow">Moduulit, 30 päivää</h3>
             {top.length ? (
-              <ul className="ti-mods">
+              <ul className="ti-mods" ref={mods.ref}>
                 {top.map((x) => (
                   <li key={x.m?.id ?? '-'}>
                     {x.m ? <a className="nm" href={href(`moduuli/${x.m.id}`)}>{x.m.code} {x.m.name}</a> : <span className="nm">Ilman moduulia</span>}
@@ -513,7 +495,7 @@ function Opiskelu({ d }: { d: Data }) {
 export function TilastotPage() {
   const d = useData()!;
   return (
-    <div className="narrow ti">
+    <div className="narrow ti" ref={useSeen<HTMLDivElement>('.tl')}>
       <div className="crumb">
         <a href={href('')}>Etusivu</a>
       </div>

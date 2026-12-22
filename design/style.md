@@ -46,7 +46,10 @@ Sama paletti ja asettelu, syvyys tulee päälle. Jokaisella 3D-elementillä on t
   - **Tänään-palsta on aina täynnä** (`components/Tanaan.tsx`): tumma taivas ylhäällä venyy vapaan tilan mukaan ja pöllö kasvaa sen mukana; vaaleampi maa (`--maa`) alhaalla kantaa pinon, napin, läksyt, tulevan viikon ja kokeet. Jos tila loppuu, vähiten tärkeät osat jäävät pois, ja viimeisenä palsta kasvaa sisältönsä mittaiseksi (`data-fit`). Pino seisoo kokonaan maan päällä eikä koske nappiin; pöllö, kuu ja tähdet väistävät tekstiä (`TEXT`, `GROUND`, `EDGE` tiedostossa `OwlScene.tsx`).
   - Tarkkuus (`stage.ts`): piirretään 1,5 kertaa näyttöä tarkempana ja sormizoomaus mukaan luettuna, ylärajana `maxPx`.
   - Tekoälysivu ja kuulustelu (`<Owl3D oksa>`): istuu oksalla (`branch.ts`), joka tulee paneelin oikeasta reunasta; takana kuu ja tähdet. Kertauksen loppu ja tervetulosivu: pelkkä pöllö. Alle 90 px:n tilassa litteä `<Owl>`.
-- **Aktiivisuusmaisema** (`HeatScene.tsx`): pylvään korkeus = vastaukset, samat viisi sävyä kuin ruudukossa, tämä päivä oranssi hattu. Ruudukko säilyy vaihtoehtona.
+- **Tilastot 3D → 2D** (`three/morph.ts`, käyttö `lib/morph.ts`: `useMorph(laji)`): kaavio nousee 3D:nä ja kääntyy lopuksi täsmälleen sivun oman kaavion päälle. Pysyvää 3D-kaaviota ei tehdä, koska sitä on vaikea lukea (Victor 22.12.).
+  - Lajit: `tiles` aktiivisuusruudukko, `cols` pystypylväät, `rows` vaakapalkit, `stack` pinottu palkki. Mitat ja värit luetaan aina sivun omasta kaaviosta, joten uusi kaavio saa liikkeen pelkällä `ref`illä.
+  - Kesto 2,4-3,4 s, kerran sivulle tullessa, kun kaavio näkyy. Aktiivisuuden voi toistaa napista. Yhteenvedon luvut pyörivät kuin laskurin rullat (`useRoll`), aikajanan moduulit kääntyvät esiin.
+  - Tavallinen kaavio näkyy heti, jos laite pyytää vähemmän liikettä, WebGL puuttuu, 3D ei lataudu 1,8 sekunnissa tai ikkunan koko muuttuu kesken.
 - **Kertauskortti** (`lib/flip.ts`): kääntyy ympäri, alla näkyy enintään kaksi seuraavaa korttia. Vastaus ja arvionapit toimivat heti, myös kesken käännön.
 - **Kallistus** (`lib/tilt.ts`): `.jt`, `.apu-c` ja kertauskortti, vain hiirellä.
 - Säännöt: three.js ladataan omana palanaan vasta sivun piirryttyä; piirto pysähtyy, kun mikään ei liiku; "vähennä liikettä" näyttää paikallaan olevan kuvan; ilman WebGL:ää näkyy litteä versio.

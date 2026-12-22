@@ -1,7 +1,7 @@
 // Päänäkymä B "Arkki": tänään-palsta + jakson moduulit numeroituna arkilla + muistiaikajana (koko lukio).
 import { TuntiKysymykset } from '../components/Kysymykset';
 import { BackupNudge } from '../components/BackupNudge';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ExamPlan } from '../components/ExamPlan';
 import { HomeLaksyt, LaksyDialog, type LaksyOpen } from '../components/Laksyt';
 import { Ring, ICON, memClass, pct } from '../components/ui';
@@ -323,6 +323,7 @@ function Timeline({ d, now, mem }: { d: Data; now: number; mem: Map<string, numb
                       <button
                         key={m.id}
                         className={'tl-b ' + memClass(mem.get(m.id))}
+                        style={{ '--j': j } as CSSProperties}
                         title={`${m.code} ${m.name}${kestoLabel(m) ? ` · ${kestoLabel(m)}` : ''} · muisti ${pct(mem.get(m.id) ?? null)}${m.grade != null ? ` · arvosana ${m.grade}` : ''}${index(d, jaksoEnd(m)) < now && mem.get(m.id) != null ? ' · klikkaa: kertaa' : ''}`}
                         onClick={() => click(m)}
                       >
