@@ -17,12 +17,16 @@ const lev = (a: string, b: string) => {
   }
   return row[b.length];
 };
-const bare = (t: string) => t.replace(/^(to|a|an|the|ett|en|der|die|das|le|la|les|el|los|las)\s+/, '');
+/** Sana ilman artikkelia tai to-sanaa. */
+export const bare = (t: string) => t.replace(/^(to|a|an|the|ett|en|der|die|das|le|la|les|el|los|las)\s+/, '');
 /** Kirjoitetun vastauksen tarkistus: vaihtoehdot erotetaan /, ; tai pilkulla ja välilyönnillä. Pieni kirjoitusvirhe = melkein. */
 export function checkTyped(given: string, right: string): 'ok' | 'near' | 'no' {
   if (gapRight(given, right)) return 'ok';
   const g = normAnswer(given);
-  const alts = [right, ...right.split(/\s*[/;]\s*|,\s+/)].map(normAnswer).filter(Boolean);
+  // sanaston merkinnät eivät kuulu vastaukseen: "hund (en)", "hund -en -ar"
+  const noForms = (t: string) => t.replace(/\([^)]*\)/g, ' ').replace(/(?:[\s,]+-[\p{L}]*)+\s*$/u, '');
+  const parts = [right, ...right.split(/\s*[/;]\s*|,\s+/)];
+  const alts = [...parts, ...parts.map(noForms), noForms(right)].map(normAnswer).filter(Boolean);
   if (alts.includes(g)) return 'ok';
   // ä/a, é/e: oikea sana ilman pisteitä on melkein oikein
   const fold = (t: string) => bare(t.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));

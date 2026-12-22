@@ -201,15 +201,21 @@ export default function Kartta({ page }: { page: Page }) {
     });
     fresh.current = { id, started: false };
     setTimeout(() => {
-      const box = wrap.current?.querySelector('.excalidraw');
+      const w = wrap.current;
+      const box = w?.querySelector('.excalidraw');
+      // jos käyttäjä ehtii jo kirjoittaa, tekstiä ei enää valita: seuraava kirjain korvaisi ensimmäisen
+      let typed = false;
+      const onInput = () => (typed = true);
+      w?.addEventListener('input', onInput, true);
       box?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
       setTimeout(() => {
+        w?.removeEventListener('input', onInput, true);
         a.updateScene({
           appState: { currentItemFontSize: before.currentItemFontSize, currentItemStrokeColor: before.currentItemStrokeColor, currentItemTextAlign: before.currentItemTextAlign } as Any,
           captureUpdate: CaptureUpdateAction.NEVER,
         });
         const ta = wrap.current?.querySelector<HTMLTextAreaElement>('textarea.excalidraw-wysiwyg');
-        ta?.select();
+        if (!typed) ta?.select();
       }, 30);
     }, 30);
   };

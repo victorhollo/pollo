@@ -2096,3 +2096,11 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
   .pbar .acts .btn { padding: 0 9px; white-space: nowrap; }
 }
 @media (max-width: 640px) { .kysy-ask { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); } }
+
+/* Uusi sanasto: esikatselu */
+.sana-list { max-height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+.sana-list h3 { margin: 0 0 6px; }
+.sana-list ul { list-style: none; margin: 0; padding: 0; }
+.sana-list li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 12px; padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.sana-list li.dup > * { color: var(--muted); font-weight: 400; }
+.sana-list li > .small { grid-column: 1 / -1; }

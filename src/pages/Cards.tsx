@@ -120,6 +120,7 @@ export function CardsPage({ query }: { query: URLSearchParams }) {
           <a href={href(crumb.to)}>{crumb.label}</a>
         </div>
         <div className="acts">
+          <a className="btn ghost" href={href(mod ? `sanasto?moduuli=${mod.id}` : 'sanasto')}>＋ Sanasto</a>
           <CardExport cards={list} name={`Kortit ${mod?.code ?? sub?.name ?? 'kaikki'}`} tags={[(msub ?? sub)?.code, mod?.code].filter((x): x is string => !!x)} label={list.length < cards.length ? `Vie nämä ${list.length} tekstinä…` : 'Vie tekstinä…'} />
         </div>
       </div>

@@ -18,6 +18,7 @@ import { JaksoPage } from './pages/Jakso';
 import { create, kindsFor, ModulePage, NEW_KINDS, type NewKind } from './pages/Module';
 import { NewMaterial } from './pages/NewMaterial';
 import { KirjanmerkkiPage } from './pages/Kirjanmerkki';
+import { SanastoPage } from './pages/Sanasto';
 import { PageView } from './pages/Page';
 import { Review } from './pages/Review';
 import { Settings } from './pages/Settings';
@@ -138,6 +139,7 @@ export function App() {
     else if (page === 'muistiinpanot') body = <NotesPage />;
     else if (page === 'roskakori') body = <Trash />;
     else if (page === 'asetukset') body = <Settings />;
+    else if (page === 'sanasto') body = <SanastoPage key={query.toString()} moduleId={query.get('moduuli') ?? undefined} />;
     else if (page === 'kirjanmerkki') body = <KirjanmerkkiPage />;
     else if (page === 'tekoaly') body = <ApuriPage key={query.toString()} query={query} />;
     else if (page === 'kuulustelu') body = <KuulusteluPage key={query.toString()} query={query} />;

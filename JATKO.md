@@ -40,6 +40,10 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
+## Muutos 22.12. ilta (kierros 13, julkaistu)
+- Uusi sanasto `#/sanasto?moduuli=` (pages/Sanasto.tsx, lib/sanasto.ts): lista tai kuvat (tekoäly) → sivu per kappale + sanakortit; tuplat saman oppiaineen korteista pois. `checkTyped` ohittaa taivutusmerkinnät (hund -en -ar). Testi `k13a.cjs`.
+- Kartta: solmun ensimmäinen kirjain ei enää katoa (tekstin valinta ohitetaan, jos on jo kirjoitettu). Testi `k13b.cjs`.
+
 ## Muutos 22.12. (kierros 12, julkaistu)
 - Tekoäly-sivu `#/tekoaly` (Apuri.tsx, Lisää-valikossa Kysyn tilalla), Kuulustelu `#/kuulustelu` (tila sessionStorage `pollo.kuulustelu`), Tarkista ratkaisu `#/ratkaisu`. Kehotteet `src/lib/apuri.ts`.
 - Suoratoisto: `ask({onText})` ai.ts, näyttö `LiveMd` + `useStream` (components/Live.tsx). Ei-SSE-vastaus toimii kuten ennen.

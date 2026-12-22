@@ -185,6 +185,10 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
                   </a>
                   </>
                 )}
+                <a role="menuitem" className="mi" href={href(`sanasto?moduuli=${id}`)} onClick={() => close()}>
+                  <b>Uusi sanasto</b>
+                  <span className="small muted">Kappaleen sanat korteiksi listasta tai kuvista</span>
+                </a>
                 <a role="menuitem" className="mi" href={href(`ratkaisu?moduuli=${id}`)} onClick={() => close()}>
                   <b>Tarkista ratkaisu</b>
                   <span className="small muted">Kuva omasta laskusta, Pöllö etsii virheen</span>
