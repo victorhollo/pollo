@@ -136,7 +136,7 @@ export function Home() {
 
   return (
     <>
-      <BackupNudge />
+      {!soon && <BackupNudge />}
       {(over || nowMods.length === 0) && (
         <div className="card inset spread gap24">
           <span>{over ? `Jakso ${jn} on päättynyt.` : 'Tähän jaksoon ei ole vielä valittu moduuleja.'}</span>
@@ -147,6 +147,8 @@ export function Home() {
       )}
       <Ensiaskeleet mods={nowMods} />
       {soon && <ExamPlan d={d} head={<ExamBanner exams={exams} />} />}
+      {/* koe on tärkeämpi kuin varmuuskopio */}
+      {soon && <BackupNudge />}
       <div className="board">
         <aside className="today">
           <div className="eyebrow">Tänään · {dayFmt(new Date())}</div>

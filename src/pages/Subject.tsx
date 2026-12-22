@@ -2,7 +2,8 @@ import { Ring, hueStyle } from '../components/ui';
 import { cardsOfModule, jaksoLabel, pagesOf, updateSubject, useData } from '../lib/db';
 import { href } from '../lib/router';
 import { kindSummary, KINDS, readH, type HKind, type HResult } from '../lib/harjoitus';
-import { daysTo, memory, plural } from '../lib/stats';
+import { upcoming } from '../lib/exam';
+import { daysTo, memory, minutesFor, plural, todayQueue } from '../lib/stats';
 import { examsOf, nextYo } from '../lib/yo';
 import { longDay } from '../components/DatePick';
 import { Missing } from './Module';
@@ -15,6 +16,11 @@ export function SubjectPage({ id }: { id: string }) {
   if (!s) return <Missing />;
   const mods = d.modules.filter((m) => m.subjectId === id).sort((a, b) => (a.jakso ?? '9').localeCompare(b.jakso ?? '9') || a.code.localeCompare(b.code, 'fi'));
   const subPages = new Set(mods.flatMap((m) => pagesOf(d, m.id).map((p) => p.id)));
+  const cards = d.cards.filter((c) => subPages.has(c.pageId));
+  const mem = memory(cards);
+  const due = todayQueue(d, (c) => subPages.has(c.pageId)).length;
+  const exam = upcoming(d).find((u) => u.m.subjectId === id);
+  const avg = average(mods);
   return (
     <div className="narrow">
       <div className="crumb"><a href={href('')}>Etusivu</a></div>
@@ -24,10 +30,6 @@ export function SubjectPage({ id }: { id: string }) {
           <h1 className="sr">{s.name}</h1>
           <input className="title-in" aria-label="Oppiaineen nimi" key={s.name} defaultValue={s.name} onBlur={(e) => e.target.value.trim() && updateSubject(id, { name: e.target.value.trim() })} />
         </div>
-        <div className="row" style={{ gap: 0 }}>
-          {d.cards.some((c) => subPages.has(c.pageId)) && <a className="btn ghost" href={href(`kortit?aine=${id}`)}>Kortit</a>}
-          {mods.some((m) => pagesOf(d, m.id).length) && <a className="btn ghost" href={href(`kysy?aine=${id}`)}>Kysy materiaalista</a>}
-        </div>
       </div>
       {examsOf(s.code).length > 0 && (
         <p className="small">
@@ -36,11 +38,24 @@ export function SubjectPage({ id }: { id: string }) {
           </a>
         </p>
       )}
-      {(() => {
-        const a = average(mods);
-        return a && <p className="small sub-avg">Keskiarvo <b>{fmtAvg(a.avg)}</b> · {plural(a.n, 'arvosana', 'arvosanaa')}</p>;
-      })()}
-      <div className="pages">
+      {subPages.size > 0 && (
+        <section className="card dark sub-now" aria-label="Tilanne nyt">
+          <dl>
+            {mem !== null && <div><dt>Muistissa</dt><dd>{Math.round(mem * 100)}<small> %</small></dd></div>}
+            <div><dt>Kerrattavana</dt><dd>{due}</dd></div>
+            {exam && <div><dt>{exam.yo ? 'YO-koe' : `Koe, ${exam.m.code}`}</dt><dd>{exam.days ? <>{exam.days}<small> pv</small></> : <small>tänään</small>}</dd></div>}
+            {avg && <div className="sub-avg"><dt>Keskiarvo</dt><dd>{fmtAvg(avg.avg)}</dd></div>}
+          </dl>
+          <div className="row">
+            {due > 0 && <a className="btn go" href={href(`kertaa?aine=${id}`)}>Kertaa {due} · {minutesFor(due)} min</a>}
+            <a className={'btn' + (due ? '' : ' go')} href={href(`kuulustelu?aine=${id}`)}>Kuulustelu</a>
+            <a className="btn ghost" href={href(`kysy?aine=${id}`)}>Kysy materiaalista</a>
+            {cards.length > 0 && <a className="btn ghost" href={href(`kortit?aine=${id}`)}>Kortit</a>}
+          </div>
+        </section>
+      )}
+      {!subPages.size && avg && <p className="small sub-avg">Keskiarvo <b>{fmtAvg(avg.avg)}</b> · {plural(avg.n, 'arvosana', 'arvosanaa')}</p>}
+      <div className="pages stagger">
         {mods.map((m) => (
           <a key={m.id} className="pagerow subrow" href={href(`moduuli/${m.id}`)}>
             <b className="mcode">{m.code}</b>

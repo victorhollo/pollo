@@ -8,7 +8,7 @@ import { isLukio } from '../lib/taso';
 import { plural } from '../lib/stats';
 import { Drop } from './Drop';
 
-const MORE = ['viikko', 'kortit', 'kysy', 'opinnot', 'yo', 'tilastot', 'asetukset', 'roskakori'];
+const MORE = ['viikko', 'kortit', 'kysy', 'tekoaly', 'kuulustelu', 'ratkaisu', 'opinnot', 'yo', 'tilastot', 'asetukset', 'roskakori'];
 
 const Ico = ({ children }: { children: ReactNode }) => (
   <svg className="ico-s" width="22" height="22" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -22,7 +22,7 @@ function moreLinks(d: Data): ([string, string, string] | null)[] {
   const putki = streak(d);
   return [
     ['kortit', 'Kortit', d.cards.length ? `${plural(d.cards.length, 'kortti', 'korttia')}, haku ja muokkaus` : 'Kaikki kortit yhdessä'],
-    ['kysy', 'Kysy', 'Vastaus omista muistiinpanoista'],
+    ['tekoaly', 'Tekoäly', 'Kysy, kuulustelu ja ratkaisun tarkistus'],
     ...(lukio
       ? ([
           ['opinnot', 'Opinnot', 'Opintopisteet ja YO-kokeet'],

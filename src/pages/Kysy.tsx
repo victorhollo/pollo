@@ -1,9 +1,11 @@
 // Kysy materiaalista: kysymys omista sivuista, vastaus lähdeviitteineen. Tekoäly vain napista, omalla avaimella.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '../App';
+import { LiveMd, useStream } from '../components/Live';
 import { ModulePicker } from '../components/ModulePicker';
+import { ScopePick, scopeName, scopeOf } from '../components/ScopePick';
 import { hasKey } from '../lib/ai';
-import { addPage, useData, type Data } from '../lib/db';
+import { addPage, useData } from '../lib/db';
 import { answer, answerHtml, citeHref, passagesOf, rank, scopePages, turnNote, type Passage, type Scope, type Turn } from '../lib/kysy';
 import { hasMath, useMath, withMath } from '../lib/math';
 import { href } from '../lib/router';
@@ -25,20 +27,11 @@ const save = (s: Scope, t: Turn[]) => {
   }
 };
 
-const scopeName = (d: Data, s: Scope) => {
-  if (s.kind === 'moduuli') {
-    const m = d.modules.find((x) => x.id === s.id);
-    return m ? `${m.code} ${m.name}`.trim() : 'Moduuli';
-  }
-  if (s.kind === 'aine') return d.subjects.find((x) => x.id === s.id)?.name ?? 'Oppiaine';
-  return 'Kaikki sivut';
-};
-
 export function KysyPage({ query }: { query: URLSearchParams }) {
   const d = useData()!;
-  const [scope, setScope] = useState<Scope>(() =>
-    query.get('moduuli') ? { kind: 'moduuli', id: query.get('moduuli')! } : query.get('aine') ? { kind: 'aine', id: query.get('aine')! } : { kind: 'kaikki' },
-  );
+  const [scope, setScope] = useState<Scope>(() => scopeOf(query));
+  const live = useStream();
+  const [asking, setAsking] = useState('');
   const [turns, setTurns] = useState<Turn[]>(() => load(scope));
   const [q, setQ] = useState(query.get('q') ?? '');
   const [busy, setBusy] = useState(false);
@@ -61,13 +54,15 @@ export function KysyPage({ query }: { query: URLSearchParams }) {
   const modId = (t: Turn) => (scope.kind === 'moduuli' ? scope.id : d.pages.find((p) => p.id === t.sources[0]?.pageId)?.moduleId);
   const back = scope.kind === 'moduuli' ? `moduuli/${scope.id}` : scope.kind === 'aine' ? `oppiaine/${scope.id}` : '';
 
-  const send = async (question: string) => {
+  /** find = millä sanoilla sivuista haetaan, jos muulla kuin kysymyksellä (jatkokysymykset) */
+  const send = async (question: string, find?: string) => {
     question = question.trim();
     if (!question || busy) return;
     setErr('');
+    if (!find) topic.current = question;
     const prev = turns.at(-1);
     // jatkokysymys ("entä sen vaiheet?") haetaan myös edellisen kysymyksen sanoilla
-    let hits = rank(passages, question);
+    let hits = rank(passages, find ?? question);
     if (prev && hits.length < 3) hits = [...hits, ...rank(passages, `${prev.q} ${question}`).filter((p) => !hits.includes(p))].slice(0, 8);
     const sources = hits.map((p: Passage) => ({ pageId: p.page.id, where: p.where, heading: p.heading, at: p.at }));
     if (!ai) {
@@ -76,9 +71,11 @@ export function KysyPage({ query }: { query: URLSearchParams }) {
       return;
     }
     setBusy(true);
+    setAsking(question);
+    live.reset();
     abort.current = new AbortController();
     try {
-      const a = await answer(question, turns.filter((t) => t.ai), hits, abort.current.signal);
+      const a = await answer(question, turns.filter((t) => t.ai), hits, abort.current.signal, live.push);
       setTurns((ts) => [...ts, { q: question, a: a.trim(), sources, ai: true, at: Date.now() }]);
       setQ('');
     } catch (e) {
@@ -89,6 +86,20 @@ export function KysyPage({ query }: { query: URLSearchParams }) {
   };
   useEffect(() => void end.current?.scrollIntoView({ block: 'nearest' }), [turns.length, busy]);
 
+  // jatkonappien aihe on viimeisin itse kirjoitettu kysymys
+  const topic = useRef('');
+  // Opiskeluapurin kysymys lähetetään heti (nappia on jo painettu), mutta ei uudelleen sivua päivitettäessä
+  const auto = useRef(false);
+  useEffect(() => {
+    if (auto.current || query.get('heti') !== '1' || !q) return;
+    auto.current = true;
+    const to = new URLSearchParams(query);
+    to.delete('heti');
+    to.delete('q');
+    history.replaceState(history.state, '', `#/kysy${to.size ? '?' + to : ''}`);
+    void send(q);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const keep = (i: number, mid: string) => {
     const t = turns[i];
     const p = addPage({ moduleId: mid, type: 'muistiinpano', title: t.q.slice(0, 80), body: turnNote(t) });
@@ -97,10 +108,6 @@ export function KysyPage({ query }: { query: URLSearchParams }) {
     toast('Tallennettu muistiinpanoksi.');
   };
 
-  const groups = d.subjects
-    .map((s) => ({ s, ms: d.modules.filter((m) => m.subjectId === s.id && d.pages.some((p) => p.moduleId === m.id && !p.deleted && p.body.trim())) }))
-    .filter((g) => g.ms.length);
-
   return (
     <div className="narrow kysy">
       <div className="crumb"><a href={href(back)}>{scope.kind === 'kaikki' ? 'Etusivu' : scopeName(d, scope)}</a></div>
@@ -108,26 +115,7 @@ export function KysyPage({ query }: { query: URLSearchParams }) {
       <h1 className="h1">Mitä haluat tietää?</h1>
       <div className="kysy-scope">
         <label htmlFor="kysy-scope">Haetaan</label>
-        <select
-          id="kysy-scope"
-          value={`${scope.kind}:${scope.id ?? ''}`}
-          onChange={(e) => {
-            const [kind, id] = e.target.value.split(':');
-            setScope(kind === 'kaikki' ? { kind: 'kaikki' } : { kind: kind as Scope['kind'], id });
-          }}
-        >
-          <option value="kaikki:">Kaikki sivut</option>
-          {groups.map(({ s, ms }) => (
-            <optgroup key={s.id} label={s.name}>
-              <option value={`aine:${s.id}`}>Koko oppiaine: {s.name}</option>
-              {ms.map((m) => (
-                <option key={m.id} value={`moduuli:${m.id}`}>
-                  {m.code} {m.name}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
+<ScopePick d={d} id="kysy-scope" scope={scope} onPick={setScope} disabled={busy} />
         <span className="small muted">{plural(pages.length, 'sivu', 'sivua')}</span>
         {turns.length > 0 && (
           <button className="btn ghost" onClick={() => setTurns([])}>
@@ -161,13 +149,21 @@ export function KysyPage({ query }: { query: URLSearchParams }) {
         ))}
         {busy && (
           <div className="kysy-turn">
-            <div className="kysy-q">{q}</div>
+            <div className="kysy-q">{asking}</div>
+            {live.text && <LiveMd className="kysy-a" text={live.text} busy />}
             <div className="progress">
-              <div className="spin" /> Haetaan sivuistasi ja kirjoitetaan vastausta…
+              <div className="spin" /> {live.text ? 'Kirjoitetaan…' : 'Haetaan sivuistasi…'}
               <button className="btn ghost" onClick={() => abort.current?.abort()}>
                 Keskeytä
               </button>
             </div>
+          </div>
+        )}
+        {!busy && ai && turns.at(-1)?.ai && (
+          <div className="kysy-ex" role="group" aria-label="Jatka">
+            {['Selitä helpommin', 'Anna esimerkki', 'Kysy minulta tästä yksi kysymys'].map((x) => (
+              <button key={x} className="pill kysy-exq" onClick={() => void send(x, topic.current || turns.at(-1)!.q)}>{x}</button>
+            ))}
           </div>
         )}
         <div ref={end} />

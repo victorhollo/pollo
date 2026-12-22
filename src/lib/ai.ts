@@ -79,6 +79,8 @@ interface Req {
   json?: boolean;
   maxTokens?: number;
   signal?: AbortSignal;
+  /** Teksti sitä mukaa kuin se syntyy (koko tähänastinen teksti). Uusi yritys toisella mallilla alkaa alusta. */
+  onText?: (soFar: string) => void;
 }
 
 const sleep = (ms: number, signal?: AbortSignal) =>
@@ -132,6 +134,7 @@ async function call(provider: Provider, model: string, key: string, req: Req): P
         body: JSON.stringify({
           model,
           max_tokens: max,
+          ...(req.onText ? { stream: true } : {}),
           system: req.system,
           messages: [
             {
@@ -166,6 +169,7 @@ async function call(provider: Provider, model: string, key: string, req: Req): P
         body: JSON.stringify({
           model,
           ...extra,
+          ...(req.onText ? { stream: true } : {}),
           ...(req.json ? { response_format: { type: 'json_object' } } : {}),
           messages: [
             { role: 'system', content: req.system },
@@ -180,6 +184,11 @@ async function call(provider: Provider, model: string, key: string, req: Req): P
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw new AiError('Keskeytetty.');
     throw new AiError(`Yhteys palveluun ${name} epäonnistui. Tarkista verkkoyhteys.`);
+  }
+  if (res.ok && req.onText && res.body && /event-stream/.test(res.headers.get('content-type') ?? '')) {
+    const text = await readStream(res.body, provider, name, req);
+    if (!text.trim()) throw new NextModelError(`${name} palautti tyhjän vastauksen. Yritä uudelleen.`);
+    return text;
   }
   const body = await res.text().catch(() => '');
   if (!res.ok) {
@@ -223,6 +232,54 @@ async function call(provider: Provider, model: string, key: string, req: Req): P
   return text;
 }
 
+/** Yksi suoratoiston rivi: uusi teksti, loppu tai virhe. */
+export function streamPart(provider: Provider, line: string): { text?: string; end?: boolean; error?: string } {
+  const m = /^data:\s*(.*)$/.exec(line.trim());
+  if (!m || !m[1]) return {};
+  if (m[1] === '[DONE]') return { end: true };
+  try {
+    const raw = JSON.parse(m[1]);
+    const j = Array.isArray(raw) ? raw[0] : raw;
+    if (j.error) return { error: String(j.error.message ?? 'virhe') };
+    if (provider === 'anthropic')
+      return j.type === 'content_block_delta' && j.delta?.type === 'text_delta' ? { text: j.delta.text } : j.type === 'message_stop' ? { end: true } : {};
+    const c = j.choices?.[0];
+    return { text: c?.delta?.content || undefined, end: !!c?.finish_reason };
+  } catch {
+    return {};
+  }
+}
+
+async function readStream(body: ReadableStream<Uint8Array>, provider: Provider, name: string, req: Req): Promise<string> {
+  const rd = body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  let text = '';
+  let end = false;
+  const take = (line: string) => {
+    const x = streamPart(provider, line);
+    if (x.error) throw new NextModelError(`${name} on juuri nyt ruuhkautunut. Yritä hetken päästä.`);
+    if (x.end) end = true;
+    if (x.text) req.onText!((text += x.text));
+  };
+  try {
+    for (;;) {
+      const { done, value } = await rd.read();
+      buf += done ? dec.decode() : dec.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = done ? '' : lines.pop()!;
+      lines.forEach(take);
+      if (done) break;
+    }
+  } catch (e) {
+    if (req.signal?.aborted) throw new AiError('Keskeytetty.');
+    if (e instanceof AiError) throw e;
+    throw new AiError('Yhteys katkesi kesken vastauksen. Yritä uudelleen.');
+  }
+  if (!end) throw new AiError('Vastaus katkesi kesken. Yritä uudelleen.');
+  return text;
+}
+
 export function parseJson<T>(t: string): T {
   const s = t.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
   const a = s.indexOf('{');
@@ -251,7 +308,7 @@ export function chunks(text: string, size = PROVIDERS[loadAi().provider].chunk):
   return out;
 }
 
-const LANG =
+export const LANG =
   'Kirjoita samalla kielellä kuin lähdeteksti, paitsi jos käyttäjä pyytää toista kieltä. Jos lähde on suomeksi, käytä hyvää, luontevaa yleiskieltä.';
 const ONLY = 'Käytä vain lähdetekstin tietoja. Älä keksi faktoja, joita tekstissä ei ole.';
 
@@ -430,9 +487,10 @@ function shuffleOptions(qs: QuizQ[]): QuizQ[] {
 }
 
 /** A quick explanation for a card the user keeps forgetting. */
-export function explainCard(front: string, back: string, context: string, signal?: AbortSignal): Promise<string> {
+export function explainCard(front: string, back: string, context: string, signal?: AbortSignal, onText?: (t: string) => void): Promise<string> {
   return ask({
     signal,
+    onText,
     maxTokens: 1500,
     system: `Selität opiskelijalle kertauskortin asian niin, että se jää mieleen. ${LANG}
 Vastaa lyhyesti (enintään 90 sanaa): selitä asia toisin sanoin ja anna yksi muistisääntö tai esimerkki. Ei otsikoita.`,

@@ -121,7 +121,7 @@ export interface Turn {
 }
 
 /** Vastaus omista sivuista. Lähteet [n] viittaavat annettuihin paloihin. */
-export async function answer(question: string, history: Turn[], ps: Passage[], signal?: AbortSignal): Promise<string> {
+export async function answer(question: string, history: Turn[], ps: Passage[], signal?: AbortSignal, onText?: (t: string) => void): Promise<string> {
   const budget = Math.min(14000, Math.floor(PROVIDERS[loadAi().provider].chunk * 0.7));
   let used = 0;
   const src = ps
@@ -134,6 +134,7 @@ export async function answer(question: string, history: Turn[], ps: Passage[], s
     .join('\n\n');
   return ask({
     signal,
+    onText,
     maxTokens: 3000,
     system: `Vastaat lukiolaisen kysymykseen hänen omien muistiinpanojensa ja materiaaliensa perusteella. Lähteet on numeroitu [1], [2] …
 - Käytä lähteitä ja merkitse jokaisen asian perään, mistä lähteestä se on, hakasulkeissa: [2] tai [1, 3]. Älä keksi lähdenumeroita.

@@ -31,7 +31,7 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 - Valinta testissä: `.ProseMirror` focus → Control+Home → Shift+End (klikkaus ei tee valintaa). Puhelimella kupla peittää työkalurivin, paina ensin End.
 - Esittelysivun pohja: `~/pollo-tests/k9.tpl.html`, rakennus `python3 ~/pollo-tests/mkshow.py` (kuvat JPEG-upotuksina).
 
-## Julkaisu (vain luvalla)
+## Julkaisu (aina heti muutoksen jälkeen)
 1. `git push origin main`, `npm run build`
 2. Kloonaa gh-pages tuoreena, `git rm -rf .`, kopioi `dist/.`, `touch .nojekyll`, commit "Julkaisu", push.
 3. Odota: `gh api repos/victorhollo/pollo/pages/builds/latest` → built.
@@ -39,6 +39,12 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
+
+## Muutos 22.12. (kierros 12, julkaistu)
+- Tekoäly-sivu `#/tekoaly` (Apuri.tsx, Lisää-valikossa Kysyn tilalla), Kuulustelu `#/kuulustelu` (tila sessionStorage `pollo.kuulustelu`), Tarkista ratkaisu `#/ratkaisu`. Kehotteet `src/lib/apuri.ts`.
+- Suoratoisto: `ask({onText})` ai.ts, näyttö `LiveMd` + `useStream` (components/Live.tsx). Ei-SSE-vastaus toimii kuten ennen.
+- Kertaus: vihje, muistisääntö, usein unohtuvan kortin uudelleenmuotoilu, loppunäkymä. Oppiainesivun tilannekortti. Pöllö-hahmo `Owl`. Listojen porrastus luokalla `.stagger`.
+- Testit `k12a.cjs` (toiminnot), `k12b.cjs` (axe).
 
 ## Muutos 21.12. (julkaistu)
 - Pöllö-kirjanmerkki: ohjesivu `#/kirjanmerkki`, koodi `src/lib/kirjanmerkki.ts` (itsenäinen funktio, toString → javascript:). Testi `k11b.cjs` tarvitsee `cd ~/pollo-tests/kirja && python3 -m http.server 4380` ja `4381`.

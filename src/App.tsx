@@ -25,6 +25,9 @@ import { SubjectPage } from './pages/Subject';
 import { Trash } from './pages/Trash';
 import { CardsPage } from './pages/Cards';
 import { KysyPage } from './pages/Kysy';
+import { ApuriPage } from './pages/Apuri';
+import { KuulusteluPage } from './pages/Kuulustelu';
+import { RatkaisuPage } from './pages/Ratkaisu';
 import { YoPage } from './pages/Yo';
 import { TilastotPage } from './pages/Tilastot';
 import { Yhdista } from './pages/Yhdista';
@@ -107,6 +110,16 @@ export function App() {
   }, []);
   useEffect(() => setModal(''), [parts.join('/')]);
 
+  // sivun vaihto: sisältö nousee kevyesti paikalleen (ei saman sivun välilehdillä eikä kirjoittaessa)
+  const main = useRef<HTMLElement>(null);
+  const seen = useRef(false);
+  useEffect(() => {
+    if (!data) return;
+    if (seen.current && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+      main.current?.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+    seen.current = true;
+  }, [parts[0], parts[1], !data]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const page = parts[0] ?? '';
   const due = data ? todayQueue(data).length : 0;
   let body = null;
@@ -126,6 +139,9 @@ export function App() {
     else if (page === 'roskakori') body = <Trash />;
     else if (page === 'asetukset') body = <Settings />;
     else if (page === 'kirjanmerkki') body = <KirjanmerkkiPage />;
+    else if (page === 'tekoaly') body = <ApuriPage key={query.toString()} query={query} />;
+    else if (page === 'kuulustelu') body = <KuulusteluPage key={query.toString()} query={query} />;
+    else if (page === 'ratkaisu') body = <RatkaisuPage key={query.toString()} query={query} />;
     else if (page === 'yo') body = <YoPage />;
     else if (page === 'tilastot') body = <TilastotPage />;
     else if (page === 'opinnot') body = <OpinnotPage />;
@@ -155,7 +171,7 @@ export function App() {
           <Nav d={data} page={page} due={due} />
         </div>
       </header>
-      <main>
+      <main ref={main}>
         {data && <SyncBar />}
         {body}
       </main>

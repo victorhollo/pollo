@@ -175,12 +175,20 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
                     <b>Kysy muistiinpanoista</b>
                     <span className="small muted">Tekoäly vastaa tämän moduulin sivuista</span>
                   </a>
+                  <a role="menuitem" className="mi" href={href(`kuulustelu?moduuli=${id}`)} onClick={() => close()}>
+                    <b>Kuulustelu</b>
+                    <span className="small muted">Pöllö kysyy, sinä selität omin sanoin</span>
+                  </a>
                   <a role="menuitem" className="mi" href={href(`tiivistelma?moduuli=${id}`)} onClick={() => close()}>
                     <b>Tiivistelmä</b>
                     <span className="small muted">Moduulin sivut tiiviisti yhdessä</span>
                   </a>
                   </>
                 )}
+                <a role="menuitem" className="mi" href={href(`ratkaisu?moduuli=${id}`)} onClick={() => close()}>
+                  <b>Tarkista ratkaisu</b>
+                  <span className="small muted">Kuva omasta laskusta, Pöllö etsii virheen</span>
+                </a>
                 <button role="menuitem" className="mi" onClick={() => (close(), setAsk((n) => n + 1))}>
                   <b>Kysymys opettajalle</b>
                   <span className="small muted">Kirjoita ylös, mitä haluat kysyä</span>

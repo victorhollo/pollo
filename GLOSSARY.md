@@ -215,6 +215,18 @@ Pöllö aukeaa ja toimii ilman yhteyttä, kun se on kerran avattu verkossa. Vain
 **Asennettu sovellus**:
 Pöllö lisättynä laitteen aloitusnäytölle tai sovelluksiin, jolloin se aukeaa omaan ikkunaansa.
 
+## Tekoälyapuri
+
+**Kuulustelu**:
+Tekoäly kysyy opiskelijan omista muistiinpanoista, ja opiskelija selittää omin sanoin. Vastaus on hallussa, osin tai ei vielä.
+_Vältä_: visa (valmiit vaihtoehdot), koe
+
+**Ratkaisun tarkistus**:
+Palaute opiskelijan omasta ratkaisusta: missä vaiheessa virhe on, tai pelkkä vihje.
+
+**Muistisääntö**:
+Mielikuva, lyhenne tai riimi, joka johtaa kortin vastaukseen.
+
 ## Arki
 
 **Keskity**:

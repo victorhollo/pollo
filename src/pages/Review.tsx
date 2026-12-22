@@ -4,8 +4,11 @@ import { CardEdit } from '../components/CardEdit';
 import { CardImg } from '../components/CardImg';
 import { OccImg } from '../components/Occlusion';
 import { MathText } from '../components/MathText';
+import { betterCard, hintCard, mnemonic, type QA } from '../lib/apuri';
+import { LiveMd, useStream } from '../components/Live';
+import { Owl } from '../components/Owl';
 import { explainCard, hasKey, sameTaskNewNumbers, type TaskVariant } from '../lib/ai';
-import { deleteCard, getData, liveCards, logReview, moduleOfPage, restoreCard, setPaused, subjectOf, undoReview, updatePage, useData, type Card } from '../lib/db';
+import { addCardsUndo, deleteCard, getData, liveCards, logReview, moduleOfPage, restoreCard, setPaused, subjectOf, undoReview, updateCard, updatePage, useData, type Card } from '../lib/db';
 import { langOf, speak } from '../lib/speak';
 import { checkTyped, shortAnswer } from '../lib/typed';
 import { tex } from '../lib/math';
@@ -23,7 +26,14 @@ export const LEECH = 4;
 
 const TYPE_KEY = 'pollo.kirjoita';
 
-type Step = { queue: string[]; done: number; again: number; shown: boolean; undo: () => void };
+type Step = { queue: string[]; done: number; again: number; shown: boolean; marks: Mark[]; undo: () => void };
+type Mark = { id: string; g: number };
+type Help = 'vihje' | 'selitys' | 'muisti';
+const HELP: Record<Help, [title: string, busy: string]> = {
+  vihje: ['Vihje', 'Mietitään vihjettä…'],
+  selitys: ['Selitys', 'Selitetään…'],
+  muisti: ['Muistisääntö', 'Keksitään muistisääntöä…'],
+};
 
 export function Review({ query }: { query: URLSearchParams }) {
   const d = useData()!;
@@ -54,7 +64,12 @@ export function Review({ query }: { query: URLSearchParams }) {
   const [shown, setShown] = useState(false);
   const [done, setDone] = useState(0);
   const [again, setAgain] = useState(0);
-  const [why, setWhy] = useState<{ id: string; text: string; busy: boolean } | null>(null);
+  const [why, setWhy] = useState<{ id: string; kind: Help; text: string; busy: boolean; err?: boolean } | null>(null);
+  const live = useStream();
+  const [marks, setMarks] = useState<Mark[]>([]);
+  /** Usein unohtuvan kortin uusi muotoilu, ennen kuin se otetaan käyttöön. */
+  const [better, setBetter] = useState<{ id: string; list?: QA[]; err?: string } | null>(null);
+  const betterCtrl = useRef<AbortController | null>(null);
   const [alt, setAlt] = useState<{ id: string; v?: TaskVariant; err?: string; open?: boolean; added?: boolean } | null>(null);
   const [editing, setEditing] = useState(false);
   const [typing, setTyping] = useState(() => {
@@ -118,14 +133,16 @@ export function Review({ query }: { query: URLSearchParams }) {
   const clear = () => {
     ctrl.current?.abort();
     altCtrl.current?.abort();
+    betterCtrl.current?.abort();
     setWhy(null);
+    setBetter(null);
     setAlt(null);
     setEditing(false);
     setTyped(null);
     setInput('');
   };
   const push = (undo: () => void) => {
-    const s = { queue, done, again, shown, undo };
+    const s = { queue, done, again, shown, marks, undo };
     steps.current.push(s);
     bump((x) => x + 1);
     // ilmoituksen Kumoa = Peru, jos mitään ei ole tehty välissä
@@ -140,6 +157,7 @@ export function Review({ query }: { query: URLSearchParams }) {
     setDone(s.done);
     setAgain(s.again);
     setShown(s.shown);
+    setMarks(s.marks);
     bump((x) => x + 1);
   };
   const pause = () => {
@@ -162,7 +180,7 @@ export function Review({ query }: { query: URLSearchParams }) {
   };
   const submitTyped = () => {
     if (input.trim()) setTyped({ given: input.trim(), res: checkTyped(input, expected) });
-    setShown(true);
+    reveal();
   };
   const toggleTyping = (on: boolean) => {
     setTyping(on);
@@ -173,7 +191,13 @@ export function Review({ query }: { query: URLSearchParams }) {
     }
   };
 
-  const rate = (g: number) => {
+  const reveal = () => {
+    // vihje on tehtävänsä tehnyt, kun vastaus näkyy
+    if (why?.kind === 'vihje') (ctrl.current?.abort(), setWhy(null));
+    setShown(true);
+  };
+  /** soft = napilla tai pyyhkäisyllä arvioitu: seuraava kortti nousee esiin. Näppäimillä vaihto on heti. */
+  const rate = (g: number, soft = false) => {
     if (!card || !srs) return;
     const key = queue[0];
     clear();
@@ -186,6 +210,7 @@ export function Review({ query }: { query: URLSearchParams }) {
       requeue = next.due < Date.now() + 20 * 60000;
     } else push(() => {});
     setDone((n) => n + 1);
+    setMarks((m) => [...m, { id: card.id, g }]);
     if (g === 1) setAgain((n) => n + 1);
     setQueue((q) => {
       const rest = q.slice(1);
@@ -195,6 +220,8 @@ export function Review({ query }: { query: URLSearchParams }) {
       return [...rest.slice(0, at), key, ...rest.slice(at)];
     });
     setShown(false);
+    if (soft && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+      requestAnimationFrame(() => fcRef.current?.animate([{ opacity: 0, transform: 'translateY(10px) scale(.985)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }));
   };
 
   // Pyyhkäisy puhelimella, kun vastaus näkyy: oikealle Osasin, vasemmalle Uudelleen.
@@ -234,7 +261,7 @@ export function Review({ query }: { query: URLSearchParams }) {
       const g = dx > 0 ? 3 : 1;
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return (setDrag(0), rate(g));
       setDrag(dx > 0 ? innerWidth : -innerWidth, true);
-      setTimeout(() => (setDrag(0), rate(g)), 180);
+      setTimeout(() => (setDrag(0), rate(g, true)), 180);
     },
     onPointerCancel: () => ((swipe.current = null), setDrag(0, true)),
   };
@@ -253,7 +280,7 @@ export function Review({ query }: { query: URLSearchParams }) {
       if (k === 'e') (e.preventDefault(), setEditing(true));
       else if (k === 'k' && (sayQ || sayA)) (e.preventDefault(), say(sayA || sayQ));
       else if (onBtn && (e.key === ' ' || e.key === 'Enter')) return;
-      else if (!shown && (e.key === ' ' || e.key === 'Enter')) (e.preventDefault(), setShown(true));
+      else if (!shown && (e.key === ' ' || e.key === 'Enter')) (e.preventDefault(), reveal());
       else if (shown && e.key >= '1' && e.key <= '4') rate(Number(e.key));
       else if (shown && (e.key === ' ' || e.key === 'Enter')) (e.preventDefault(), rate(suggest));
     };
@@ -261,23 +288,64 @@ export function Review({ query }: { query: URLSearchParams }) {
     return () => removeEventListener('keydown', onKey);
   });
 
-  const explain = async () => {
+  /** Muistiinpanon (ja sen lähteen) kohta, josta kortti kertoo. */
+  const context = (card: Card) => {
+    const p = d.pages.find((x) => x.id === card.pageId);
+    const src = p?.sourceId ? d.pages.find((x) => x.id === p.sourceId) : undefined;
+    const text = [p && noteMd(p.body), src?.body].filter(Boolean).join('\n\n');
+    return text ? snippet(text, card.front + ' ' + card.back) : '';
+  };
+  const help = async (kind: Help) => {
     if (!card) return;
     ctrl.current?.abort();
     const c = new AbortController();
     ctrl.current = c;
-    setWhy({ id: card.id, text: '', busy: true });
-    const p = d.pages.find((x) => x.id === card.pageId);
-    const src = p?.sourceId ? d.pages.find((x) => x.id === p.sourceId) : undefined;
-    const text = [p && noteMd(p.body), src?.body].filter(Boolean).join('\n\n');
-    const ctx = text ? snippet(text, card.front + ' ' + card.back) : '';
+    live.reset();
+    setWhy({ id: card.id, kind, text: '', busy: true });
     try {
-      const t = await explainCard(card.front, card.back, ctx, c.signal);
-      setWhy({ id: card.id, text: t, busy: false });
+      const t =
+        kind === 'selitys'
+          ? await explainCard(card.front, card.back, context(card), c.signal, live.push)
+          : await (kind === 'vihje' ? hintCard : mnemonic)(front, answer, c.signal, live.push);
+      if (!c.signal.aborted) setWhy({ id: card.id, kind, text: t, busy: false });
     } catch (e) {
-      if (!c.signal.aborted) setWhy({ id: card.id, text: (e as Error).message, busy: false });
+      if (!c.signal.aborted) setWhy({ id: card.id, kind, text: (e as Error).message, busy: false, err: true });
     }
   };
+  const reword = async () => {
+    if (!card) return;
+    betterCtrl.current?.abort();
+    const c = new AbortController();
+    betterCtrl.current = c;
+    setBetter({ id: card.id });
+    try {
+      const list = await betterCard({ front: card.front, back: card.back }, context(card), c.signal);
+      if (!c.signal.aborted) setBetter({ id: card.id, list });
+    } catch (e) {
+      if (!c.signal.aborted) setBetter({ id: card.id, err: (e as Error).message });
+    }
+  };
+  const useBetter = () => {
+    if (!card || !better?.list) return;
+    const { id, pageId: pid, front: f, back: b, kind, srs: s } = card;
+    const [first, ...rest] = better.list;
+    const more = rest.length ? addCardsUndo(rest.map((x) => ({ pageId: pid, ...x }))) : undefined;
+    // uusi muotoilu aloittaa unohdusten laskun alusta, aikataulu säilyy
+    updateCard(id, { ...first, kind: undefined, srs: { ...s, lapses: 0 } });
+    const undo = push(() => (more?.undo(), updateCard(id, { front: f, back: b, kind, srs: s })));
+    setBetter(null);
+    toast(more?.n ? 'Kortti muotoiltu uudelleen ja jaettu kahteen.' : 'Kortti muotoiltu uudelleen.', undo);
+  };
+  const helpBox = why && why.id === card?.id && (why.kind === 'vihje') !== shown && (
+    <div className={`card inset explain${why.err ? ' bad' : ''}`} onClick={(e) => e.stopPropagation()} role="status">
+      <b className="eyebrow">{why.err ? 'Ei onnistunut' : HELP[why.kind][0]}</b>
+      {why.err ? <p className="small">{why.text}</p> : why.busy && !live.text ? <div className="progress small"><div className="spin" /> {HELP[why.kind][1]}</div> : <LiveMd text={why.busy ? live.text : why.text} busy={why.busy} />}
+    </div>
+  );
+  const helpBtn = (kind: Help, label: string) =>
+    hasKey() && !(why?.id === card?.id && why?.kind === kind && !why.err) && (
+      <button className="btn ghost" onClick={() => void help(kind)}>{label}</button>
+    );
 
   const newNumbers = async () => {
     if (!card?.taskId) return;
@@ -305,12 +373,20 @@ export function Review({ query }: { query: URLSearchParams }) {
   if (!card) {
     const nothing = total.current === 0;
     const fresh = moreNew(d, scope);
+    const hard = [...new Set(marks.filter((m) => m.g === 1).map((m) => m.id))].flatMap((id) => d.cards.find((c) => c.id === id) ?? []);
     return (
       <div className="fc-wrap gap48">
         <h1 className="sr">Kertaus{what ? ': ' + what : ''}</h1>
         <div className="card dark">
           <div className="muted small">{yoMode ? 'YO-kertaus · ' : ''}{what ?? 'Kertaus'}</div>
-          <div className="big-num">{nothing ? '0' : done}</div>
+          {nothing ? (
+            <div className="big-num">0</div>
+          ) : (
+            <div className="rv-top">
+              <div className="big-num">{done}</div>
+              <Owl mood="ilo" size={112} />
+            </div>
+          )}
           <div className="muted">
             {nothing
               ? liveCards(d).some(scope)
@@ -320,6 +396,22 @@ export function Review({ query }: { query: URLSearchParams }) {
                 : 'Ei vielä kortteja. Tee kortteja sivun Kortit-välilehdellä.'
               : `${plural(done, 'kortti', 'korttia')} käyty${again ? `, ${again} unohtui ja kerrattiin uudelleen` : ''}. ${cram ? '' : 'Pöllö näyttää kortit taas, kun ne ovat unohtumassa.'}`}
           </div>
+          {marks.length > 0 && (
+            <div className="rv-split">
+              <div className="rv-bar" aria-hidden="true">
+                {[4, 3, 2, 1].map((g) => {
+                  const n = marks.filter((m) => m.g === g).length;
+                  return n > 0 && <i key={g} className={`g${g}`} style={{ flexGrow: n }} />;
+                })}
+              </div>
+              <ul>
+                {[4, 3, 2, 1].map((g) => {
+                  const n = marks.filter((m) => m.g === g).length;
+                  return n > 0 && <li key={g} className={`g${g}`}><b>{n}</b> {GRADES.find((x) => x.g === g)!.label}</li>;
+                })}
+              </ul>
+            </div>
+          )}
           <div className="row gap24">
             <a className="btn go" href={back}>
               Valmis
@@ -335,7 +427,7 @@ export function Review({ query }: { query: URLSearchParams }) {
               </button>
             )}
             {!nothing && cram && (
-              <button className="btn" onClick={() => (setQueue(build()), setDone(0), setAgain(0))}>
+              <button className="btn" onClick={() => (setQueue(build()), setDone(0), setAgain(0), setMarks([]))}>
                 Harjoittele uudelleen
               </button>
             )}
@@ -351,6 +443,19 @@ export function Review({ query }: { query: URLSearchParams }) {
             )}
           </div>
         </div>
+        {hard.length > 0 && (
+          <section className="card rv-hard" aria-labelledby="rv-hard-h">
+            <h2 id="rv-hard-h">Nämä unohtuivat</h2>
+            <ul className="stagger">
+              {hard.map((c) => (
+                <li key={c.id}>
+                  <MathText text={c.occ ? 'Kuvakortti' : c.front} />
+                  <MathText className="muted" text={c.back} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     );
   }
@@ -394,7 +499,7 @@ export function Review({ query }: { query: URLSearchParams }) {
       <div
         ref={fcRef}
         className={'card fc' + (shown ? ' swipeable' : '')}
-        onClick={() => !shown && !(typing && typeable) && setShown(true)}
+        onClick={() => !shown && !(typing && typeable) && reveal()}
         style={{ cursor: shown || (typing && typeable) ? 'default' : 'pointer' }}
         {...swipeHandlers}
       >
@@ -453,7 +558,23 @@ export function Review({ query }: { query: URLSearchParams }) {
             {leech && (
               <div className="card inset leech small" onClick={(e) => e.stopPropagation()}>
                 <b>Tämä kortti on unohtunut {srs!.lapses} kertaa.</b> Kortti jää paremmin mieleen, kun sen muotoilee toisin: lyhyempi kysymys, oma esimerkki tai kaksi pienempää korttia.
+                {better?.id === card.id && (
+                  <div className="rv-better">
+                    {better.err ? <p>{better.err}</p> : !better.list ? <div className="progress"><div className="spin" /> Muotoillaan…</div> : (
+                      <>
+                        {better.list.map((x, i) => (
+                          <div key={i} className="rv-new"><MathText text={x.front} /><MathText className="muted" text={x.back} /></div>
+                        ))}
+                        <div className="row">
+                          <button className="btn main" onClick={useBetter}>Ota käyttöön</button>
+                          <button className="btn ghost" onClick={() => setBetter(null)}>Pidä vanha</button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
                 <div className="row" style={{ marginTop: 8 }}>
+                  {hasKey() && !card.occ && !card.taskId && card.kind !== 'sana' && (!better || better.err) && <button className="btn main" onClick={() => void reword()}>✦ Muotoile uudelleen</button>}
                   <button className="btn" onClick={() => setEditing(true)}>Muokkaa korttia</button>
                   <button className="btn ghost" onClick={pause}>Laita tauolle</button>
                 </div>
@@ -513,16 +634,14 @@ export function Review({ query }: { query: URLSearchParams }) {
             )}
           </div>
         )}
-        {shown && why?.id === card.id && (
-          <div className="card inset explain small">{why.busy ? <div className="progress"><div className="spin" /> Selitetään…</div> : why.text}</div>
-        )}
+        {helpBox}
       </div>
       )}
       {editing ? null : shown ? (
         <>
           <div className="grades">
             {GRADES.map(({ g, label, key }) => (
-              <button key={g} className={`btn ${g === 1 ? 'again' : g === 4 ? 'easy' : ''} ${g === suggest ? 'main' : ''}`} onClick={() => rate(g)}>
+              <button key={g} className={`btn ${g === 1 ? 'again' : g === 4 ? 'easy' : ''} ${g === suggest ? 'main' : ''}`} onClick={(e) => rate(g, e.detail > 0)}>
                 {label}
                 <small>{times ? fmtInterval(times[g] - Date.now()) : g === 1 ? 'uudelleen pian' : 'pois tästä'}<span className="kb-only"> · {key}</span></small>
               </button>
@@ -538,29 +657,27 @@ export function Review({ query }: { query: URLSearchParams }) {
                 Sama tehtävä uusilla luvuilla
               </button>
             )}
-            {hasKey() && why?.id !== card.id && (
-              <button className="btn ghost" onClick={() => void explain()}>
-                En ymmärrä, selitä
-              </button>
-            )}
+            {helpBtn('selitys', 'En ymmärrä, selitä')}
+            {!card.taskId && helpBtn('muisti', 'Keksi muistisääntö')}
           </div>
         </>
       ) : (
         <>
           {!(typing && typeable) && (
             <div className="grades" style={{ gridTemplateColumns: '1fr' }}>
-              <button className="btn main big" onClick={() => setShown(true)}>
+              <button className="btn main big" onClick={reveal}>
                 Näytä vastaus
               </button>
             </div>
           )}
-          {(anyTypeable || typing) && (
+          {(anyTypeable || typing || hasKey()) && (
             <div className="row rv-more">
-              <label className="row small" style={{ gap: 8 }}>
+              {!card.occ && helpBtn('vihje', 'Anna vihje')}
+              {(anyTypeable || typing) && <label className="row small" style={{ gap: 8 }}>
                 <input type="checkbox" checked={typing} onChange={(e) => toggleTyping(e.target.checked)} /> Kirjoita vastaus ennen kuin näet sen
-              </label>
+              </label>}
               {typing && typeable && (
-                <button className="btn ghost" onClick={() => setShown(true)}>
+                <button className="btn ghost" onClick={reveal}>
                   Näytä vastaus
                 </button>
               )}
