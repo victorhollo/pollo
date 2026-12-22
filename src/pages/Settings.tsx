@@ -142,11 +142,11 @@ export function Settings() {
             <p className="small muted" style={{ margin: 0 }}>
               Muistiinpanot, kortit, visat ja selitykset tehdään tekoälyllä omalla avaimellasi. Avain tallentuu vain tähän selaimeen, ja tekoälyä käytetään vain, kun painat nappia.
             </p>
-            <div className="seg">
+            <div className="seg ai-seg">
               {(Object.keys(PROVIDERS) as Provider[]).map((k) => (
                 <button key={k} className={s.provider === k ? 'on' : ''} onClick={() => upd({ provider: k })}>
                   {PROVIDERS[k].name}
-                  {PROVIDERS[k].free ? ' (ilmainen)' : ''}
+                  <small>{PROVIDERS[k].free ? 'ilmainen' : 'maksullinen'}</small>
                 </button>
               ))}
             </div>

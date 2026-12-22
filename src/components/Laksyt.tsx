@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from '../App';
 import { addLaksy, deleteLaksy, getData, inJakso, restoreLaksy, updateLaksy, useData, type Laksy } from '../lib/db';
-import { chipLabel, dueLabel, schoolDays, showNow, sortLaksyt } from '../lib/laksyt';
+import { chipLabel, dueLabel, schoolDays, shortDay, showNow, sortLaksyt } from '../lib/laksyt';
 import { nextLessonDay } from '../lib/lukkari';
 import { DatePick } from './DatePick';
 
@@ -39,6 +39,10 @@ export function LaksyDialog({ edit, moduleId, onClose }: LaksyOpen & { onClose: 
   const picked = d.modules.find((m) => m.id === mid);
   if (picked && !mods.includes(picked)) mods.unshift(picked);
   const ensi = nextLessonDay(d, picked);
+  // aina viisi valintaa: yksi leveä ja neljä samankokoista. Muu valittu päivä näkyy kohdassa Muu päivä
+  const first = ensi ?? days[0];
+  const rest = days.filter((x) => x !== first).slice(0, 2);
+  const isOther = other || (!!due && due !== first && !rest.includes(due));
   const t = clean(text);
 
   const save = () => {
@@ -88,27 +92,23 @@ export function LaksyDialog({ edit, moduleId, onClose }: LaksyOpen & { onClose: 
         </label>
         <div className="field">
           <span id="lk-when">Mihin mennessä?</span>
-          <div className="seg lk-when" role="group" aria-labelledby="lk-when">
-            {ensi && (
-              <button type="button" className="lk-ensi" aria-pressed={!other && due === ensi} onClick={() => when(ensi)}>
-                Ensi tunniksi · {chipLabel(ensi).replace(/^Huomenna$/, 'huomenna')}
+          <div className="lk-when" role="group" aria-labelledby="lk-when">
+            <button type="button" data-date={chipLabel(first) === 'Huomenna' ? shortDay(first) : undefined} aria-pressed={!isOther && due === first} onClick={() => when(first)}>
+              {ensi ? `Ensi tunniksi · ${chipLabel(ensi).replace(/^Huomenna$/, 'huomenna')}` : chipLabel(first)}
+            </button>
+            {rest.map((x) => (
+              <button key={x} type="button" aria-pressed={!isOther && due === x} onClick={() => when(x)}>
+                {chipLabel(x)}
               </button>
-            )}
-            {days
-              .filter((x) => x !== ensi)
-              .map((x) => (
-                <button key={x} type="button" aria-pressed={!other && due === x} onClick={() => when(x)}>
-                  {chipLabel(x)}
-                </button>
-              ))}
-            <button type="button" aria-pressed={other} onClick={() => when(due, true)}>
+            ))}
+            <button type="button" aria-pressed={isOther} onClick={() => when(due, true)}>
               Muu päivä
             </button>
-            <button type="button" aria-pressed={!other && !due} onClick={() => when(undefined)}>
+            <button type="button" aria-pressed={!isOther && !due} onClick={() => when(undefined)}>
               Ei päivää
             </button>
           </div>
-          {other && <DatePick label="Läksyn päivä" value={due} onChange={(v) => setDue(v)} clearable={false} />}
+          {isOther && <DatePick label="Läksyn päivä" value={due} onChange={(v) => setDue(v)} clearable={false} />}
         </div>
         <label className="field">
           <span>Moduuli</span>

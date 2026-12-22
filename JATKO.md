@@ -45,6 +45,7 @@ Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi l
 - Kirjanmerkki löytää sivun sanastot (taulukot, varjo-osat, laatikot) ja vie ne osoitteessa `#/sanasto?sanat=` valmiiksi listaan. Testi `k13d.cjs` (kirja/studeo2.html, studeo3.html).
 - iPhone: `viewport-fit=cover` + turva-alueet (`env(safe-area-inset-*)`) ylä- ja alapalkissa; uusi kiinteä palkki tarvitsee saman. Tyhjä Muistiinpanot-sivu ohjaa lisäämään aineen. Testi `k14a.cjs`.
 - Puhelin 375 px (Victorin iPhone 13 mini): `k14b.cjs` käy kaikki sivut ja ikkunat läpi (rivittyvät pillerit, ylivuodot, alle 16 px kentät, jotka iPhone zoomaa). Aja se ulkoasumuutosten jälkeen. Puhelintyylit ovat `styles.css`:n lopussa.
+- Ulkoasumuutoksiin käytetään aina design-skilliä (Victorin toive), ja kuva katsotaan ennen julkaisua: napit tasakokoisina riveinä, ei vajaita rivejä. Läksyn päivävalinta `.lk-when` ja tekoälyvalinta `.ai-seg` ovat ruudukkoja, testi `k14c.cjs`.
 - Kartta: solmun ensimmäinen kirjain ei enää katoa (tekstin valinta ohitetaan, jos on jo kirjoitettu). Testi `k13b.cjs`.
 
 ## Muutos 22.12. (kierros 12, julkaistu)
