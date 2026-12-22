@@ -28,6 +28,9 @@ function kirjanmerkki(appUrl: string) {
     const s = w.getComputedStyle(el);
     return s.display !== 'none' && s.visibility !== 'hidden';
   };
+  // Novan sanataulukko: solussa on teksti ja sen tilalla näytettävä "?". Teksti otetaan, vaikka sarake olisi piilotettu.
+  const SHOWN = '.table-shown-block';
+  const MASK = '.table-hidden-block';
   const lenT = (el: Node) => (el.textContent || '').replace(/\s+/g, ' ').trim().length;
   const BLOCKED = new Set<string>();
   const INLINE = /^(inline|inline-block|contents)$/;
@@ -45,11 +48,14 @@ function kirjanmerkki(appUrl: string) {
       if (src && !/^about:|^javascript:/.test(src)) BLOCKED.add(src);
       return null;
     }
-    if (el.matches(SKIP) || !vis(el)) return null;
+    // otsikko voi olla kokonaan nappina (Studeon avattava laatikko): sen teksti säilyy
+    const h = el.tagName === 'BUTTON' ? el.closest('h1,h2,h3,h4,h5,h6') : null;
+    const headBtn = !!h && lenT(h) === lenT(el);
+    if ((el.matches(SKIP) && !headBtn) || el.matches(MASK + ',td [role="button"],th [role="button"]') || (!vis(el) && !el.matches(SHOWN))) return null;
     const st = el.ownerDocument.defaultView!.getComputedStyle(el);
     const tag = el.tagName;
-    let name = KEEP.test(tag) ? tag : INLINE.test(st.display) ? 'SPAN' : 'DIV';
-    if (name === 'SPAN' && +st.fontWeight >= 600) name = 'STRONG';
+    let name = KEEP.test(tag) ? tag : headBtn || INLINE.test(st.display) ? 'SPAN' : 'DIV';
+    if (name === 'SPAN' && !headBtn && +st.fontWeight >= 600) name = 'STRONG';
     else if (name === 'SPAN' && st.fontStyle === 'italic') name = 'EM';
     const out = document.createElement(name);
     if (tag === 'A' && (el as HTMLAnchorElement).href) out.setAttribute('href', (el as HTMLAnchorElement).href);
@@ -73,9 +79,27 @@ function kirjanmerkki(appUrl: string) {
     for (;;) {
       const total = lenT(cur);
       const best = [...cur.children].sort((a, b) => lenT(b) - lenT(a))[0];
-      if (!best || lenT(best) < total * 0.8) return cur;
+      // taulukkoa tai luetteloa ei avata: muuten rivit hajoavat irtotekstiksi
+      if (!best || lenT(best) < total * 0.8 || /^(TABLE|DL|UL|OL)$/.test(best.tagName)) return cur;
       cur = best;
     }
+  };
+  /** Sanaluettelon (dl) parit: [sanat, käännökset]. */
+  const dlPairs = (dl: Element): Element[][][] => {
+    const out: Element[][][] = [];
+    dl.querySelectorAll('dt,dd').forEach((x) => {
+      if (x.closest('dl') !== dl) return;
+      const last = out[out.length - 1];
+      if (x.tagName === 'DD') last?.[1].push(x);
+      else if (last && !last[1].length) last[0].push(x);
+      else out.push([[x], []]);
+    });
+    return out;
+  };
+  const pairsOf = (all: string[][]) => {
+    const rows = all.map((r) => r.filter(Boolean)).filter((r) => r.length);
+    const two = rows.filter((r) => r.length === 2 && r[0].length <= 80 && r[1].length <= 120);
+    return two.length >= 3 && two.length >= rows.length * 0.8 ? two : [];
   };
   // valinta voittaa: jos käyttäjä on maalannut osan, otetaan vain se
   let html = '';
@@ -84,7 +108,22 @@ function kirjanmerkki(appUrl: string) {
     const sel = d.getSelection();
     if (sel && sel.rangeCount && sel.toString().trim().length > 40) {
       const box = d.createElement('div');
-      for (let i = 0; i < sel.rangeCount; i++) box.append(sel.getRangeAt(i).cloneContents());
+      for (let i = 0; i < sel.rangeCount; i++) {
+        const range = sel.getRangeAt(i);
+        let part: Node = range.cloneContents();
+        // pelkät rivit maalattu: taulukon tai luettelon kuori takaisin ympärille
+        const c = range.commonAncestorContainer;
+        let a: Element | null = c.nodeType === 1 ? (c as Element) : c.parentElement;
+        const shell = a?.closest('table,dl');
+        while (shell && a) {
+          const w = a.cloneNode(false);
+          w.appendChild(part);
+          part = w;
+          a = a === shell ? null : a.parentElement;
+        }
+        box.append(part);
+      }
+      box.querySelectorAll(MASK + ',td button,th button,td [role="button"],th [role="button"],[style*="display: none"]:not(' + SHOWN + '),[style*="display:none"]:not(' + SHOWN + ')').forEach((x) => x.remove());
       html = box.innerHTML;
       from = 'valinta';
       break;
@@ -104,6 +143,28 @@ function kirjanmerkki(appUrl: string) {
   BLOCKED.forEach((u) => blocked.push(u));
   const tmp = document.createElement('div');
   tmp.innerHTML = html;
+  tmp.querySelectorAll('tr').forEach((x) => { if (!lenT(x) && !x.querySelector('img')) x.remove(); });
+  tmp.querySelectorAll<HTMLElement>(SHOWN).forEach((x) => x.removeAttribute('style'));
+  // sanaluettelo (dl) taulukoksi, jotta sana ja käännös pysyvät samalla rivillä
+  tmp.querySelectorAll('dl').forEach((dl) => {
+    const g = dlPairs(dl);
+    if (!pairsOf(g.map((r) => r.map((c) => c.map((x) => x.textContent || '').join(', ').trim()))).length) return;
+    const t = document.createElement('table');
+    const put = (tag: string, cells: Node[][]) => {
+      const tr = t.insertRow();
+      cells.forEach((c) => {
+        const td = document.createElement(tag);
+        c.forEach((x, i) => { if (i) td.append(', '); td.append(...x.childNodes); });
+        tr.append(td);
+      });
+    };
+    put('th', [[document.createElement('b')], [document.createElement('b')]]);
+    t.rows[0].cells[0].textContent = 'Sana';
+    t.rows[0].cells[1].textContent = 'Käännös';
+    g.forEach((x) => put('td', x));
+    dl.replaceWith(t);
+  });
+  html = tmp.innerHTML;
   // innerText tarvitsee sivulla olevan elementin, jotta rivinvaihdot tulevat oikein
   tmp.setAttribute('style', 'position:fixed;left:-99999px;top:0;width:800px');
   document.body.append(tmp);
@@ -133,11 +194,12 @@ function kirjanmerkki(appUrl: string) {
   }
   // sanastot (esim. Studeon "Glossary: …"): kaksipalstaiset taulukot myös varjo-osista ja saman osoitteen kehyksistä
   const tidyT = (x: string) => x.replace(/\s+/g, ' ').trim();
+  const gone = (el: Element) => !el.matches(SHOWN) && el.ownerDocument.defaultView!.getComputedStyle(el).display === 'none';
   const cellT = (el: Element): string => {
     let t = '';
     const eat = (node: Node) => {
       if (node.nodeType === 3) t += node.textContent;
-      else if (node.nodeType === 1 && !(node as Element).matches('button,svg,script,style,[role="button"]')) {
+      else if (node.nodeType === 1 && !(node as Element).matches('button,svg,script,style,[role="button"],' + MASK) && !gone(node as Element)) {
         const gap = /^(P|DIV|BR|LI|UL|OL)$/.test((node as Element).tagName) ? ' ' : '';
         t += gap;
         ((node as Element).shadowRoot ?? node).childNodes.forEach(eat);
@@ -153,17 +215,15 @@ function kirjanmerkki(appUrl: string) {
   const dig = (root: ParentNode) => {
     root.querySelectorAll('*').forEach((el) => {
       if (el.id === ID) return;
-      if (el.tagName === 'TABLE') tables.push(el);
+      if (el.tagName === 'TABLE' || el.tagName === 'DL') tables.push(el);
       else if (el.childElementCount >= 3 && /^(DIV|UL|OL|SECTION|DL)$/.test(el.tagName) && !el.closest('nav,header,footer,table')) blocks.push(el);
       if (el.shadowRoot) dig(el.shadowRoot);
     });
   };
   docs.forEach((d) => dig(d));
-  const rowsOf = (list: Element[]) => {
-    const rows = list.map((r) => [...r.children].map(cellT).filter(Boolean)).filter((r) => r.length);
-    const two = rows.filter((r) => r.length === 2 && r[0].length <= 80 && r[1].length <= 120);
-    return two.length >= 3 && two.length >= rows.length * 0.8 ? two : [];
-  };
+  const rowsOf = (list: Element[]) => pairsOf(list.map((r) => [...r.children].map(cellT)));
+  const rowsIn = (t: Element) =>
+    t.tagName === 'DL' ? pairsOf(dlPairs(t).map((r) => r.map((c) => c.map(cellT).filter(Boolean).join(', ')))) : rowsOf([...(t as HTMLTableElement).rows]);
   const up = (el: Element): Element | null => el.parentElement ?? ((el.getRootNode() as ShadowRoot).host || null);
   const titleOf = (el: Element) => {
     let c: Element | null = el;
@@ -175,7 +235,7 @@ function kirjanmerkki(appUrl: string) {
     return '';
   };
   const shown = (el: Element) => el.getClientRects().length > 0;
-  let found = tables.map((t) => ({ el: t, title: titleOf(t), rows: rowsOf([...(t as HTMLTableElement).rows]) })).filter((x) => x.rows.length);
+  let found = tables.map((t) => ({ el: t, title: titleOf(t), rows: rowsIn(t) })).filter((x) => x.rows.length);
   // taulukko voi olla tehty tavallisista laatikoista
   if (!found.length) found = blocks.map((t) => ({ el: t, title: titleOf(t), rows: rowsOf([...t.children]) })).filter((x) => x.rows.length && GLOS.test(x.title));
   // suljettu laatikko kelpaa, jos se on nimetty sanastoksi
