@@ -17,7 +17,12 @@ export interface OwlSceneProps {
 }
 
 const MAX = 12;
-const CARD = 0.105;
+const STARS = 46;
+const CARD = 0.092;
+/** Etusivu, kuvapisteinä: maan korkeus piirtopinnan alareunasta ja pinon väli oikeaan reunaan. Vastaa styles.css:n .today-gr::before-kaarta. */
+const GROUND = 62, EDGE = 26;
+/** Tekstin alue vasemmassa yläkulmassa: pöllö, kuu ja tähdet väistävät sitä. */
+const TEXT = { w: 142, h: 246 };
 /** Laskeutuminen näytetään kerran käynnillä; sen jälkeen pöllö on jo paikallaan. */
 let landed = false;
 
@@ -25,9 +30,9 @@ function cardGeometry() {
   const w = 2.5, h = 1.62, r = 0.2, s = new Shape();
   s.moveTo(-w / 2 + r, -h / 2).lineTo(w / 2 - r, -h / 2).quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r).lineTo(w / 2, h / 2 - r).quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2);
   s.lineTo(-w / 2 + r, h / 2).quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r).lineTo(-w / 2, -h / 2 + r).quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
-  const g = new ExtrudeGeometry(s, { depth: 0.045, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 5, curveSegments: 14 });
+  const g = new ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: true, bevelSize: 0.026, bevelThickness: 0.026, bevelSegments: 5, curveSegments: 14 });
   g.rotateX(-Math.PI / 2);
-  g.translate(0, 0.03, 0);
+  g.translate(0, 0.026, 0);
   return g;
 }
 
@@ -71,14 +76,15 @@ export default function OwlScene({ mood = 'lepo', home, oksa = false, onReady, o
     world.add(owl.root);
     scene.add(world);
     sun.position.set(-3.2, 6.5, 6);
-    Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 5, bottom: -2, near: 1, far: 18 });
+    Object.assign(sun.shadow.camera, { left: -2.6, right: 2.6, top: 2.7, bottom: -2.4, near: 1, far: 18 }); // tiukka rajaus = terävä varjo
     const rim = new DirectionalLight('#CFE6EE', isHome ? 3.2 : 1.6);
     rim.position.set(4, 5, -5);
     scene.add(rim);
 
     const n = Math.min(MAX, Math.max(0, due));
-    const top = isHome ? (n ? n * CARD : 0.62) : 0;
+    const top = isHome ? (n ? n * CARD : 0.4) : 0;
     const perched = oksa || (isHome && !n);
+    const seatX = isHome && n ? 0.24 : 0; // pöllö seisoo pinon oikealla puolella, teksti mahtuu viereen
     const night = isHome || oksa; // kuu ja tähdet taustalla
     const intro = isHome && !landed && !st.calm && n > 0;
     let clock = intro ? 0 : 99;
@@ -113,22 +119,30 @@ export default function OwlScene({ mood = 'lepo', home, oksa = false, onReady, o
       owl.perch();
     }
     let kuu: Mesh | null = null, stars: Points | null = null, starX = 0;
+    const dust: number[] = [];
     if (night) {
       kuu = moon(isHome && n ? 0.14 + 0.86 * share : 1);
       scene.add(kuu);
-      const p = new Float32Array(46 * 3), c = new Float32Array(46 * 3);
+      const p = new Float32Array(STARS * 3), c = new Float32Array(STARS * 3);
       let r = 11;
       const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
-      for (let i = 0; i < 46; i++) {
-        p.set([rnd() * 4.6 - 1.9, rnd() * 5.6 + 0.3, -4 - rnd() * 2], i * 3); // pöllön puolella, ei tekstin alla
+      for (let i = 0; i < STARS; i++) {
+        dust.push(rnd(), rnd());
+        if (oksa) p.set([dust[i * 2] * 4.6 - 1.9, dust[i * 2 + 1] * 5.6 + 0.3, -4 - rnd() * 2], i * 3);
         c.fill(0.25 + rnd() * 0.6, i * 3, i * 3 + 3);
       }
       const g = new BufferGeometry().setAttribute('position', new BufferAttribute(p, 3)).setAttribute('color', new BufferAttribute(c, 3));
-      stars = new Points(g, new PointsMaterial({ size: 2.4, sizeAttenuation: false, vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false }));
-      stars.position.x = 1;
+      const m = new PointsMaterial({ size: 2.6, sizeAttenuation: false, vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false });
+      m.onBeforeCompile = (sh) => void (sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.a *= smoothstep(.5, .3, length(gl_PointCoord - .5)); // pyöreä tähti'));
+      stars = new Points(g, m);
+      stars.frustumCulled = false;
+      if (oksa) stars.position.x = 1;
       scene.add(stars);
-    } else {
-      const floor = new Mesh(new PlaneGeometry(9, 9), new ShadowMaterial({ color: C.ink, opacity: 0.2 }));
+    }
+    if (!perched) {
+      // maa, johon pino tai pöllö luo varjon; etusivulla kapea, ettei varjo nouse taivaalle
+      const floor = new Mesh(new PlaneGeometry(9, isHome ? 1.9 : 9), new ShadowMaterial({ color: isHome ? '#00202F' : C.ink, opacity: isHome ? 0.4 : 0.2 }));
+      floor.position.z = isHome ? 0.8 : 0;
       floor.rotation.x = -Math.PI / 2;
       floor.receiveShadow = true;
       scene.add(floor);
@@ -136,18 +150,37 @@ export default function OwlScene({ mood = 'lepo', home, oksa = false, onReady, o
 
     st.onSize = (w, h) => {
       const tan = Math.tan((camera.fov * Math.PI) / 360);
-      const d = isHome ? 13 : oksa ? Math.max(8.4, 2.15 / (tan * (w / h))) : 9.2; // oksan kärki mahtuu aina
-      const halfH = tan * d;
+      const d = isHome ? 0 : oksa ? Math.max(8.4, 2.15 / (tan * (w / h))) : 9.2; // oksan kärki mahtuu aina
+      const halfH = tan * d; // oksa ja pelkkä pöllö
       const halfW = halfH * (w / h);
       if (isHome) {
-        // pohja = kortit seisovat alareunassa olevan napin päällä, oikeassa laidassa
-        camera.position.set(0, halfH + 0.35, d);
-        camera.lookAt(0, halfH - 0.12, 0);
-        const x = Math.max(0, halfW - 1.62);
-        world.position.set(x, 0.0, 0);
-        kuu!.position.set(x + 0.42, top + 2.05, -2.6);
-        starX = x;
-        sun.target.position.set(x, 1, 0);
+        // Kuvapistettä/yksikkö: pöllö mahtuu tekstin viereen, tai jos taivas on korkea, kasvaa tekstin alle.
+        const tall = h - GROUND, side = Math.min((w - EDGE - TEXT.w) / (seatX ? 2.12 : 2.36), 140, tall / (top + 2.5));
+        const k = Math.max(side, Math.min((tall - TEXT.h) / (top + 2.15), (w * 0.8) / 2.72, 150));
+        const D = h / (2 * tan * k), half = h / (2 * k), y = half - GROUND / k;
+        camera.position.set(0, y + D * 0.1, D);
+        camera.lookAt(0, y, 0);
+        const x = w / (2 * k) - EDGE / k - 1.36;
+        const lift = n ? 0 : clamp(((tall - TEXT.h) / k) * 0.5, 0, 0.6); // oksa nousee, kun tilaa on
+        world.position.set(x, lift, 0);
+        sun.target.position.set(x, 1.5 + lift, 0);
+        // kuu ja tähdet paikoilleen kuvapisteinä
+        camera.updateProjectionMatrix();
+        camera.updateMatrixWorld();
+        const at = (px: number, py: number, z: number) => {
+          const v = new Vector3((px / w) * 2 - 1, 1 - (py / h) * 2, 0.5).unproject(camera).sub(camera.position);
+          return v.multiplyScalar((z - camera.position.z) / v.z).add(camera.position);
+        };
+        const R = Math.min(112, (w - TEXT.w) * 0.48, tall * 0.33), head = tall - (top + lift + 1.75) * k;
+        kuu!.position.copy(at(w - R - 10, Math.max(R + 18, Math.min(head, R + 60 + Math.max(0, h - 440) * 0.4)), -2.6));
+        kuu!.scale.setScalar((R * 2 * tan * (D + 2.6)) / (h * 1.42));
+        const p = stars!.geometry.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          const sx = w * (0.02 + 0.96 * dust[i * 2]), sy = 14 + (h - GROUND - 60) * dust[i * 2 + 1];
+          const v = at(sx, sx < TEXT.w + 24 && sy < TEXT.h ? -50 : sy, -5);
+          p.setXYZ(i, v.x, v.y, v.z);
+        }
+        p.needsUpdate = true;
       } else if (oksa) {
         // leveässä tilassa pöllö siirtyy oikealle, kapeassa keskelle
         const x = Math.max(0, halfW - 2.05);
@@ -168,7 +201,7 @@ export default function OwlScene({ mood = 'lepo', home, oksa = false, onReady, o
 
     const LAND = 0.1 + n * GAP + FALL - 0.12;
     world.rotation.y = isHome ? -0.2 : oksa ? -0.12 : 0;
-    owl.root.position.y = top;
+    owl.root.position.set(seatX, top, 0);
     owl.setMood(isHome && !n ? 'uni' : mood);
     if (st.calm) owl.settle();
     let was = false;
@@ -177,7 +210,7 @@ export default function OwlScene({ mood = 'lepo', home, oksa = false, onReady, o
         clock += dt;
         placeCards();
         const u = clamp((clock - LAND) / 0.62);
-        owl.root.position.set((1 - easeOut(u)) * 1.7, top + (1 - easeOut(u)) * 3.4, (1 - easeOut(u)) * 0.6);
+        owl.root.position.set(seatX + (1 - easeOut(u)) * 1.7, top + (1 - easeOut(u)) * 3.4, (1 - easeOut(u)) * 0.6);
         owl.root.rotation.z = (1 - u) * -0.3;
         owl.flap(u < 1 ? 0.75 + Math.sin(clock * 30) * 0.55 : 0);
         if (u >= 1 && !was) (was = true), owl.land();

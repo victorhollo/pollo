@@ -19,7 +19,7 @@ import { tasoOf } from '../lib/taso';
 import { GeneralHome, TasoPick } from './Yleinen';
 import { Ensiaskeleet } from '../components/Ensiaskeleet';
 import { Widgets } from '../components/Widgets';
-import { Kerrattavat } from '../components/Kerrattavat';
+import { Tanaan } from '../components/Tanaan';
 import { Owl3D } from '../components/Owl';
 
 const index = (d: Data, k?: string) => {
@@ -34,7 +34,7 @@ const isoDay = (iso: string) => {
 };
 /** "BI2-kokeeseen", "BI2- ja KE2-kokeisiin", "BI2-, KE2- ja HI3-kokeisiin" */
 const toExams = (ms: Module[]) => {
-  const c = ms.map((m) => m.code);
+  const c = ms.map((m) => m.code || m.name);
   if (c.length === 1) return <span className="nw">{c[0]}-kokeeseen</span>;
   return (
     <>
@@ -52,7 +52,7 @@ const when = (t: number) => {
 };
 /** "MAA6", "MAA6 ja ÄI5", "MAA6, ÄI5 ja HI3" */
 const joinCodes = (ms: Module[]) => {
-  const c = ms.map((m) => m.code);
+  const c = ms.map((m) => m.code || m.name);
   return c.length === 1 ? c[0] : `${c.slice(0, -1).join(', ')} ja ${c[c.length - 1]}`;
 };
 
@@ -66,6 +66,21 @@ const groups = (xs: { m: Module; n: number | null; date: string }[]) => {
   }
   return out;
 };
+
+/** Seuraavaa koetta myöhemmät kokeet Tänään-palstassa. */
+export function Myohemmat({ xs }: { xs: { m: Module; n: number | null; date: string }[] }) {
+  if (!xs.length) return null;
+  return (
+    <ul className="later">
+      {groups(xs).slice(0, 4).map((g) => (
+        <li key={g.date}>
+          <span>{joinCodes(g.ms)}</span>
+          <span>{isoDay(g.date)} · {g.n} pv</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /** Koeviikon otsikko etusivun yläreunassa, kun seuraavaan kokeeseen on enintään kaksi viikkoa. */
 function ExamBanner({ exams }: { exams: { m: Module; n: number | null; date: string }[] }) {
@@ -152,11 +167,11 @@ export function Home() {
       {/* koe on tärkeämpi kuin varmuuskopio */}
       {soon && <BackupNudge />}
       <div className="board">
-        <aside className="today">
-          <div className="eyebrow">Tänään · {dayFmt(new Date())}</div>
-          <Kerrattavat d={d} />
-          <NowLesson laksy={(moduleId) => setLk({ moduleId })} />
-          <HomeLaksyt open={setLk} />
+        <Tanaan
+          d={d}
+          label={`Tänään · ${dayFmt(new Date())}`}
+          kokeet={
+            <>
           {!soon && (
               <>
             <hr />
@@ -169,16 +184,7 @@ export function Home() {
               </p>
             </div>
           ) : null}
-          {first.length > 0 && exams.length > first.length && (
-            <ul className="later">
-              {groups(exams.slice(first.length)).slice(0, 4).map((g) => (
-                <li key={g.date}>
-                  <span>{joinCodes(g.ms)}</span>
-                  <span>{isoDay(g.date)} · {g.n} pv</span>
-                </li>
-              ))}
-            </ul>
-          )}
+          {first.length > 0 && <Myohemmat xs={exams.slice(first.length)} />}
           {first.length ? null : (
             <div className="ex">
               <span className="num">–</span>
@@ -198,7 +204,12 @@ export function Home() {
                 </span>
               </a>
             )}
-          </aside>
+            </>
+          }
+        >
+          <NowLesson laksy={(moduleId) => setLk({ moduleId })} />
+          <HomeLaksyt open={setLk} />
+        </Tanaan>
 
         <div className="board-r">
         <section className="sheet-t">

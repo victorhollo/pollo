@@ -2173,7 +2173,7 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
 }
 
 /* ---------- 3D: pöllö korttipinon päällä, aktiivisuusmaisema, kääntyvä kortti, kallistuvat kortit (design/style.md) ---------- */
-:root { --lift: 0 1px 2px rgb(0 50 73 / .05), 0 14px 32px -8px rgb(0 50 73 / .1); }
+:root { --maa: #0C4660; --lift: 0 1px 2px rgb(0 50 73 / .05), 0 14px 32px -8px rgb(0 50 73 / .1); }
 .today, .sheet-t, .sheet, .card:not(.inset):not(.fc), .apu-hero, .apu-c { box-shadow: var(--lift); }
 
 .owl3 { position: relative; flex: none; max-width: 100%; }
@@ -2182,19 +2182,42 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
 .owl3 > .owl { position: absolute; inset: 0; margin: auto; width: 62%; height: 62%; transition: opacity .25s var(--out); }
 .owl3.on > .owl { opacity: 0; }
 
-/* Tänään-palsta: pino seisoo oranssin napin päällä */
-.today .due { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: 236px; margin: -8px -32px 0; padding: 0 32px; }
+/* Tänään-palsta: taivas ylhäällä (venyy vapaan tilan mukaan), maa ja tehtävät alhaalla. Rakenne: components/Tanaan.tsx */
+.today { padding: 0; gap: 0; overflow: hidden auto; }
+.today-sky { position: relative; z-index: 1; flex: 1 0 auto; display: flex; flex-direction: column; padding: 32px 32px 0; }
+.today .due { flex: 1; min-height: 294px; padding-top: 16px; }
 .today .due > :not(.owl3) { position: relative; pointer-events: none; }
+.today .due .num { display: block; }
+.today .due .n3 { font-size: 72px; }
 .today .due .lab { margin: 8px 0 0; max-width: 118px; line-height: 1.35; }
 .today .due-min { display: block; font-weight: 400; color: #FFFFFFB3; }
-.owl3-home { position: absolute; inset: -64px 0 -24px; max-width: none; }
-.owl3-home > .owl { inset: auto 32px 32px auto; width: 112px; height: 112px; margin: 0; }
+.owl3-home { position: absolute; inset: 0 0 -36px; max-width: none; }
+.owl3-home > .owl { inset: auto 32px 56px auto; width: 128px; height: 128px; margin: 0; }
+.today-gr { position: relative; flex: none; display: flex; flex-direction: column; gap: 20px; padding: 20px 32px 32px; background: var(--maa); }
+.today-gr::before { content: ''; position: absolute; inset: auto 0 calc(100% - 1px); height: 36px; background: radial-gradient(62% 100% at 50% 100%, var(--maa) 97%, transparent); }
+.today-gr > * { position: relative; }
+.today-gr hr { margin: 0; }
+.today-gr > .lab { margin: 0; }
+.today .lk-first { align-self: stretch; justify-content: center; min-height: 44px; margin: -8px 0 0; }
+.today .later { margin: -8px 0 -8px; }
+.wk7 { display: block; color: #fff; text-decoration: none; border-radius: 16px; margin: -8px -12px; padding: 8px 12px; }
+.wk7-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: var(--s); }
+.wk7-h span { color: #FFFFFFB3; }
+.wk7-b { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.wk7-b > span { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 82px; font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.wk7-b i { width: 100%; border-radius: 4px; background: #5F9EA0; margin: 2px 0 4px; }
+.wk7-b .now i { background: var(--accent); }
+.wk7-b small { font-size: 12px; font-weight: 700; }
+.wk7-b em { font-style: normal; color: #FFFFFFB3; }
+.wk7-b .now em { color: #fff; font-weight: 700; }
+@media (hover: hover) { .wk7:hover { background: #FFFFFF12; } }
+.today[data-fit='1'] .later li:nth-child(n+2), .today:is([data-fit='2'], [data-fit='4']) .later, .today:is([data-fit='3'], [data-fit='4']) .wk7 { display: none; }
 .apu-hero:has(.owl3-oksa) { position: relative; overflow: hidden; min-height: 268px; padding-right: 372px; }
 .owl3-oksa { position: absolute; inset: 0 0 0 auto; width: 364px; }
 .owl3-oksa > .owl { inset: 0 32px 0 auto; margin: auto 0; width: 112px; height: 112px; }
 .apu-hero-t { position: relative; z-index: 1; }
-.go-big { position: relative; box-shadow: 0 5px 0 #CC5218, 0 16px 24px -8px rgb(0 0 0 / .35); transition: transform .12s var(--out), box-shadow .12s var(--out); }
-.go-big:active { transform: translateY(4px); box-shadow: 0 1px 0 #CC5218, 0 4px 8px -4px rgb(0 0 0 / .35); }
+.today .go-big { transition: transform .12s var(--out), background-color .12s var(--out); }
+.today .go-big:active { transform: scale(.98); }
 
 /* tervetuloa */
 /* pöllö seisoo valintalistan yläreunalla */
@@ -2235,11 +2258,13 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
 }
 @media (max-width: 900px) { .hei { padding-top: 0; } .hei > .owl3 { position: relative; inset: auto; margin: -16px 0 0 -16px; width: 168px !important; height: 168px !important; } }
 @media (max-width: 640px) {
-  .today .due { display: flex; align-items: flex-start; gap: 0; min-height: 190px; margin: 0 -16px; padding: 0 16px; }
+  .today { padding: 0; gap: 0; }
+  .today-sky { padding: 16px 16px 0; }
+  .today .due { display: block; min-height: 246px; padding-top: 8px; }
   .today .due .num { font-size: 72px; }
-  .today .go-big { margin-bottom: 8px; }
-  .today .due .lab { margin: 8px 0 0; }
-  .owl3-home { inset: -44px 0 -12px; }
+  .today .due .lab { margin: 4px 0 0; }
+  .today-gr { padding: 16px 16px 20px; gap: 16px; }
+  .wk7 { display: none; }
   .hs { height: 300px; }
   .fc-3d:has(.fc-under) { margin-bottom: 20px; }
   .fc-3d:has(.u2) { margin-bottom: 28px; }

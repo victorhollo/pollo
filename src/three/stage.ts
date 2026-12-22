@@ -22,6 +22,9 @@ export class Stage {
   private seen = true;
   private dead = false;
   private ro: ResizeObserver;
+  private zoomT = 0;
+  /** Piirtopinnan koon yläraja (kuvapisteitä). */
+  private maxPx = matchMedia('(pointer: coarse)').matches ? 1.6e6 : 2.8e6;
   private io: IntersectionObserver;
 
   constructor(readonly canvas: HTMLCanvasElement, { fov = 26, env = 0.55, onLost }: { fov?: number; env?: number; onLost?: () => void } = {}) {
@@ -40,7 +43,7 @@ export class Stage {
     room.dispose();
     pm.dispose();
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(1024, 1024);
+    this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.radius = 5;
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.02;
@@ -51,9 +54,15 @@ export class Stage {
     this.io = new IntersectionObserver(([e]) => ((this.seen = e.isIntersecting), this.seen && this.wake(1500)));
     this.io.observe(canvas);
     document.addEventListener('visibilitychange', this.vis);
+    visualViewport?.addEventListener('resize', this.zoomed);
     canvas.addEventListener('webglcontextlost', (e) => (e.preventDefault(), !this.dead && onLost?.()));
     this.size();
   }
+
+  private zoomed = () => {
+    clearTimeout(this.zoomT);
+    this.zoomT = window.setTimeout(() => this.size(), 180);
+  };
 
   private vis = () => !document.hidden && this.wake(1500);
 
@@ -61,7 +70,10 @@ export class Stage {
     const box = this.canvas.parentElement;
     const w = box?.clientWidth ?? 0, h = box?.clientHeight ?? 0;
     if (!w || !h || this.dead) return;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    // Piirretään näyttöä tarkemmin (reunat silottuvat) ja sormizoomaus mukaan: selain terävöittää vain tekstin, ei piirtopintaa.
+    const px = devicePixelRatio || 1, zoom = visualViewport?.scale ?? 1;
+    const want = Math.min(4, Math.max(2, px * zoom * (px < 3 ? 1.5 : 1)));
+    this.renderer.setPixelRatio(Math.max(Math.min(px, 2), Math.min(want, Math.sqrt(this.maxPx / (w * h)))));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.onSize(w, h);
@@ -95,6 +107,8 @@ export class Stage {
     this.ro.disconnect();
     this.io.disconnect();
     document.removeEventListener('visibilitychange', this.vis);
+    visualViewport?.removeEventListener('resize', this.zoomed);
+    clearTimeout(this.zoomT);
     this.scene.traverse((o) => {
       const m = o as Mesh;
       (m.geometry as BufferGeometry | undefined)?.dispose();

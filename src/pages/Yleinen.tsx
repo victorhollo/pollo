@@ -1,4 +1,4 @@
-import { Kerrattavat } from '../components/Kerrattavat';
+import { Tanaan } from '../components/Tanaan';
 import { Owl3D } from '../components/Owl';
 import { Ensiaskeleet } from '../components/Ensiaskeleet';
 import { Widgets } from '../components/Widgets';
@@ -8,7 +8,7 @@ import { HomeLaksyt, LaksyDialog, type LaksyOpen } from '../components/Laksyt';
 import { addModule, addSubject, cardsOfModule, examDateOf, updateSettings, useData, type Data } from '../lib/db';
 import { daysTo, memory } from '../lib/stats';
 import { TASOT, type Taso } from '../lib/taso';
-import { Jatka, ModRow } from './Home';
+import { Jatka, ModRow, Myohemmat } from './Home';
 import { NewNoteBar } from './Notes';
 
 /** Ensimmäinen kysymys: missä opiskelet. */
@@ -88,7 +88,7 @@ export function GeneralHome() {
   const mods = d.modules.filter((m) => d.subjects.some((s) => s.id === m.subjectId));
   const mem = new Map(mods.map((m) => [m.id, memory(cardsOfModule(d, m.id))]));
   const exams = mods
-    .map((m) => ({ m, n: daysTo(examDateOf(d, m)) }))
+    .map((m) => ({ m, date: examDateOf(d, m) ?? '', n: daysTo(examDateOf(d, m)) }))
     .filter((x) => x.n !== null && x.n >= 0)
     .sort((a, b) => a.n! - b.n!);
   const subs = d.subjects.filter((s) => mods.some((m) => m.subjectId === s.id));
@@ -97,23 +97,27 @@ export function GeneralHome() {
     <>
       <Ensiaskeleet mods={mods} />
       <div className="board">
-        <aside className="today">
-          <div className="eyebrow">Tänään</div>
-          <Kerrattavat d={d} />
+        <Tanaan
+          d={d}
+          label="Tänään"
+          kokeet={
+            exams[0] && (
+              <>
+                <hr />
+                <div className="ex">
+                  <span className="num">{exams[0].n === 0 ? 'Tänään' : `${exams[0].n} pv`}</span>
+                  <p>
+                    {exams[0].m.name}
+                    <small>seuraava koe</small>
+                  </p>
+                </div>
+                <Myohemmat xs={exams.slice(1)} />
+              </>
+            )
+          }
+        >
           <HomeLaksyt open={setLk} />
-          {exams[0] && (
-            <>
-              <hr />
-              <div className="ex">
-                <span className="num">{exams[0].n === 0 ? 'Tänään' : `${exams[0].n} pv`}</span>
-                <p>
-                  {exams[0].m.name}
-                  <small>seuraava koe</small>
-                </p>
-              </div>
-            </>
-          )}
-        </aside>
+        </Tanaan>
         <div className="board-r">
           <section className="sheet-t">
             <div className="tab">
