@@ -131,6 +131,59 @@ function kirjanmerkki(appUrl: string) {
     document.removeEventListener('copy', on, true);
     (window as any).__polloKirja = { html: full, text: plain, words: n, from };
   }
+  // sanastot (esim. Studeon "Glossary: …"): kaksipalstaiset taulukot myös varjo-osista ja saman osoitteen kehyksistä
+  const tidyT = (x: string) => x.replace(/\s+/g, ' ').trim();
+  const cellT = (el: Element): string => {
+    let t = '';
+    const eat = (node: Node) => {
+      if (node.nodeType === 3) t += node.textContent;
+      else if (node.nodeType === 1 && !(node as Element).matches('button,svg,script,style,[role="button"]')) {
+        const gap = /^(P|DIV|BR|LI|UL|OL)$/.test((node as Element).tagName) ? ' ' : '';
+        t += gap;
+        ((node as Element).shadowRoot ?? node).childNodes.forEach(eat);
+        t += gap;
+      }
+    };
+    el.childNodes.forEach(eat);
+    return tidyT(t);
+  };
+  const GLOS = /^(glossary|vocabulary|key ?words|word ?list|sanasto|sanat|ordlista|ordförråd|glosor|wortschatz|vokabeln|vocabulaire|vocabulario)\b/i;
+  const tables: Element[] = [];
+  const blocks: Element[] = [];
+  const dig = (root: ParentNode) => {
+    root.querySelectorAll('*').forEach((el) => {
+      if (el.id === ID) return;
+      if (el.tagName === 'TABLE') tables.push(el);
+      else if (el.childElementCount >= 3 && /^(DIV|UL|OL|SECTION|DL)$/.test(el.tagName) && !el.closest('nav,header,footer,table')) blocks.push(el);
+      if (el.shadowRoot) dig(el.shadowRoot);
+    });
+  };
+  docs.forEach((d) => dig(d));
+  const rowsOf = (list: Element[]) => {
+    const rows = list.map((r) => [...r.children].map(cellT).filter(Boolean)).filter((r) => r.length);
+    const two = rows.filter((r) => r.length === 2 && r[0].length <= 80 && r[1].length <= 120);
+    return two.length >= 3 && two.length >= rows.length * 0.8 ? two : [];
+  };
+  const up = (el: Element): Element | null => el.parentElement ?? ((el.getRootNode() as ShadowRoot).host || null);
+  const titleOf = (el: Element) => {
+    let c: Element | null = el;
+    for (let i = 0; c && i < 7; i++, c = up(c))
+      for (let prevEl = c.previousElementSibling; prevEl; prevEl = prevEl.previousElementSibling) {
+        const t = tidyT(prevEl.textContent || '');
+        if (t) return t.length <= 80 ? t : '';
+      }
+    return '';
+  };
+  const shown = (el: Element) => el.getClientRects().length > 0;
+  let found = tables.map((t) => ({ el: t, title: titleOf(t), rows: rowsOf([...(t as HTMLTableElement).rows]) })).filter((x) => x.rows.length);
+  // taulukko voi olla tehty tavallisista laatikoista
+  if (!found.length) found = blocks.map((t) => ({ el: t, title: titleOf(t), rows: rowsOf([...t.children]) })).filter((x) => x.rows.length && GLOS.test(x.title));
+  // suljettu laatikko kelpaa, jos se on nimetty sanastoksi
+  const open = found.filter((x) => shown(x.el) || GLOS.test(x.title));
+  const gloss = open.length ? open : found;
+  const wordsN = gloss.reduce((k, x) => k + x.rows.length, 0);
+  const wordsText = gloss.map((x) => (x.title ? `# ${x.title}\n` : '') + x.rows.map((r) => r.join('\t')).join('\n')).join('\n\n');
+  (window as any).__polloSanat = wordsText;
   // tulos näkyviin
   const box = document.createElement('div');
   box.id = ID;
@@ -144,10 +197,26 @@ function kirjanmerkki(appUrl: string) {
     box.append(e);
   };
   p('🦉 Pöllö', true);
+  if (wordsN) {
+    p(`Sanasto löytyi: ${wordsN} sanaa.`, true);
+    gloss.slice(0, 6).forEach((x) => p(`${x.title || 'Sanasto'} (${x.rows.length})`));
+    btn('Vie sanat Pöllöön', () => window.open(appUrl.split('#')[0] + '#/sanasto?sanat=' + encodeURIComponent(wordsText), '_blank'), true);
+    btn('Kopioi sanat', () => {
+      navigator.clipboard.writeText(wordsText).then(
+        () => p('Sanat kopioitu. Liitä ne Pöllössä kohtaan Uusi sanasto.'),
+        () => p('Kopiointi ei onnistunut. Käytä nappia Vie sanat Pöllöön.'),
+      );
+    });
+    const hr = document.createElement('div');
+    hr.setAttribute('style', 'height:14px');
+    box.append(hr);
+  }
   if (n >= 20) {
     p(`${copied ? 'Kopioitu' : 'Löytyi'} ${n} sanaa${from === 'valinta' ? ' (maalaamasi osa)' : ''}: ${heads} otsikkoa, ${bolds} lihavointia.`);
-    p(copied ? 'Avaa Pöllö ja liitä (Ctrl+V) tekstikenttään.' : 'Kopiointi ei onnistunut. Kokeile painaa kirjanmerkkiä uudelleen.');
+    p(copied ? (wordsN ? 'Koko sivu muistiinpanoiksi: avaa Pöllö ja liitä (Ctrl+V).' : 'Avaa Pöllö ja liitä (Ctrl+V) tekstikenttään.') : 'Kopiointi ei onnistunut. Kokeile painaa kirjanmerkkiä uudelleen.');
     if (blocked.length) p(`Huom: sivulla on ${blocked.length} kehys, johon ei päästy. Jos kappale puuttuu, avaa kehys alta.`);
+  } else if (wordsN) {
+    // pelkkä sanasto riittää
   } else if (blocked.length) {
     p('Kirjan teksti on kehyksessä, johon kirjanmerkki ei ylety. Avaa kehys omaan välilehteen ja paina kirjanmerkkiä siellä.');
   } else if (imgs) {
@@ -155,7 +224,7 @@ function kirjanmerkki(appUrl: string) {
   } else {
     p('Tekstiä ei löytynyt tältä sivulta. Avaa kappale näkyviin ja kokeile uudelleen, tai maalaa teksti ensin.');
   }
-  if (n >= 20) btn('Avaa Pöllö', () => window.open(appUrl, '_blank'), true);
+  if (n >= 20) btn('Avaa Pöllö', () => window.open(appUrl, '_blank'), !wordsN);
   blocked.slice(0, 3).forEach((u, i) => btn(blocked.length > 1 ? `Avaa kehys ${i + 1}` : 'Avaa kehys', () => window.open(u, '_blank'), n < 20));
   btn('Sulje', () => box.remove());
   document.body.append(box);

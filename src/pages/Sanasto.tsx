@@ -11,7 +11,17 @@ import { plural } from '../lib/stats';
 
 const LANG = /^(EN|RU|SA|RA|ES|IT|VE|JA|KI|PO|LA|B[123]|S2)/i;
 
-export function SanastoPage({ moduleId }: { moduleId?: string }) {
+// kirjanmerkistä tultaessa moduuli ei ole tiedossa: ehdotetaan viimeksi käytettyä
+const LAST = 'pollo.sanasto.moduuli';
+const lastMod = () => {
+  try {
+    return localStorage.getItem(LAST);
+  } catch {
+    return null;
+  }
+};
+
+export function SanastoPage({ moduleId, words }: { moduleId?: string; /** kirjanmerkin tuomat sanat */ words?: string }) {
   const d = useData()!;
   const isLang = (id: string) => LANG.test(d.subjects.find((s) => s.id === id)?.code ?? '');
   // kielten moduulit ensin, niistä tämän jakson ensimmäisenä
@@ -19,9 +29,9 @@ export function SanastoPage({ moduleId }: { moduleId?: string }) {
     const r = (m: typeof a) => (isLang(m.subjectId) ? 0 : 2) + (inJakso(m, d.settings.current) ? 0 : 1);
     return r(a) - r(b) || a.code.localeCompare(b.code, 'fi');
   });
-  const [mod, setMod] = useState(moduleId ?? mods[0]?.id ?? '');
+  const [mod, setMod] = useState(moduleId ?? mods.find((m) => m.id === lastMod())?.id ?? mods[0]?.id ?? '');
   const [name, setName] = useState('');
-  const [text, setText] = useState('');
+  const [text, setText] = useState(words ?? '');
   const [swap, setSwap] = useState(false);
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
@@ -87,6 +97,11 @@ export function SanastoPage({ moduleId }: { moduleId?: string }) {
       first ||= p.id;
     });
     if (!first) return;
+    try {
+      localStorage.setItem(LAST, mod);
+    } catch {
+      /* ei haittaa */
+    }
     toast(`${plural(n, 'sana', 'sanaa')} lisätty kertaukseen.`);
     go(`sivu/${first}/kortit`);
   };
@@ -118,7 +133,7 @@ export function SanastoPage({ moduleId }: { moduleId?: string }) {
             />
           </label>
           <div className="small muted">
-            Yksi sana riville, väliin = tai viiva. Rivi ”Kpl 2” aloittaa uuden kappaleen. Studeosta: maalaa sanataulukko, kopioi ja liitä tähän. Myös Quizletin lista käy. Muista digikirjoista: <a href={href('kirjanmerkki')}>Pöllö-kirjanmerkki</a>.
+            Yksi sana riville, väliin = tai viiva. Rivi ”Kpl 2” aloittaa uuden kappaleen. Helpoin tapa Studeosta: <a href={href('kirjanmerkki')}>Pöllö-kirjanmerkki</a> tuo sanat yhdellä painalluksella. Myös kopioitu taulukko ja Quizletin lista käyvät.
           </div>
           <input ref={fileRef} type="file" multiple hidden accept="image/*" onChange={(e) => (void read([...(e.target.files ?? [])]), (e.target.value = ''))} />
           {busy ? (
