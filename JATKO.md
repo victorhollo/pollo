@@ -40,7 +40,7 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
-## Muutos 22.12. (kierros 16, Tänään-palsta, haara `sivupalkki`, EI julkaistu)
+## Muutos 22.12. (kierros 16, Tänään-palsta, julkaistu)
 - Victorin palaute: pöllö epätarkka, palstassa tyhjä tila, nappi ja pino oudosti. Palsta rakennettu uudelleen: `components/Tanaan.tsx` (korvaa `Kerrattavat.tsx`; Home ja Yleinen), taivas + maa, tuleva viikko, kaikki kokeet myös Yleisessä. Säännöt `design/style.md` kohta 3D.
 - Kun muutat palstaa, katso se korkeuksilla 820–1400, 0 kortilla, ilman kokeita ja viidellä läksyllä.
 
