@@ -66,7 +66,7 @@ export function Harjoitus({ page }: { page: Page }) {
     const t = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(t);
   }, [running]);
-  const left = running ? h.started! + h.timeLimit * 60_000 - now : 0;
+  const left = running ? h.started! + h.timeLimit * 60_000 - Math.max(now, h.started!) : 0;
 
   const k = KINDS[h.kind];
   const ai = hasKey();
