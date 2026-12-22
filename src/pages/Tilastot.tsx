@@ -1,6 +1,7 @@
 // Tilastot: putki, viikon vastaukset, aktiivisuuskalenteri, tulevat päivät, korttien tila, aineiden muisti ja arvosanat.
 // Kaikki lasketaan omista tiedoista tässä laitteessa.
-import { useEffect, useRef, useState, type PointerEvent as PE, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type PointerEvent as PE, type ReactNode } from 'react';
+import { Safe, useIdle } from '../components/Owl';
 import { liveCards, livePages, useData, type Data } from '../lib/db';
 import { average, fmtAvg, overall } from '../lib/grades';
 import { href } from '../lib/router';
@@ -24,6 +25,8 @@ function useTip() {
     edge: string;
     body: ReactNode;
   } | null>(null);
+  const edge = (x: number, w: number) => (x < 110 ? ' l' : x > w - 110 ? ' r' : '');
+  const at = (p: { x: number; y: number; body: ReactNode } | null) => setTip(p && { ...p, edge: edge(p.x, box.current?.clientWidth ?? 0) });
   const show = (el: Element, body: ReactNode) => {
     const b = box.current!.getBoundingClientRect();
     const r = el.getBoundingClientRect();
@@ -32,7 +35,7 @@ function useTip() {
     setTip({
       x,
       y: r.top - b.top,
-      edge: x < 110 ? ' l' : x > b.width - 110 ? ' r' : '',
+      edge: edge(x, b.width),
       body,
     });
   };
@@ -48,7 +51,7 @@ function useTip() {
     </div>
   );
   const leave = (e: PE) => e.pointerType !== 'touch' && setTip(null);
-  return { box, show, leave, view };
+  return { box, show, at, leave, view };
 }
 
 export function Kpis({ d }: { d: Data }) {
@@ -107,7 +110,28 @@ const tipOf = (x: Day) => (
   </>
 );
 
+const Heat3D = lazy(() => import('../three/HeatScene'));
+const view3 = () => {
+  try {
+    return localStorage.getItem('pollo.heat') !== '2d';
+  } catch {
+    return true;
+  }
+};
+
 export function Heat({ d }: { d: Data }) {
+  const [d3, setD3] = useState(view3);
+  const [ready, setReady] = useState(false);
+  const idle = useIdle();
+  const pick = (on: boolean) => {
+    setReady(false);
+    setD3(on);
+    try {
+      localStorage.setItem('pollo.heat', on ? '3d' : '2d');
+    } catch {
+      /* yksityinen selaus */
+    }
+  };
   const weeks = activity(d, 16);
   const days = weeks.flat().filter((x) => !x.future);
   const active = days.filter((x) => x.n > 0);
@@ -127,9 +151,24 @@ export function Heat({ d }: { d: Data }) {
       <div className="ti-head">
         <h2 id="ti-act">Aktiivisuus</h2>
         <span className="small muted">16 viikkoa</span>
+        <div className="seg ti-seg" role="group" aria-label="Näkymä">
+          <button aria-pressed={d3} onClick={() => pick(true)}>Maisema</button>
+          <button aria-pressed={!d3} onClick={() => pick(false)}>Ruudukko</button>
+        </div>
       </div>
       <div className="ti-act">
-        <div className="ti-heat-w" ref={tip.box} onPointerLeave={tip.leave}>
+        <div className={'ti-heat-w' + (d3 ? ' d3' : '')} ref={tip.box} onPointerLeave={tip.leave}>
+          {d3 ? (
+            <div className={'hs' + (ready ? ' on' : '')} role="img" aria-label={summary}>
+              {idle && (
+                <Safe onFail={() => setD3(false)}>
+                  <Suspense fallback={null}>
+                    <Heat3D key={`${total}-${active.length}-${days.length}`} weeks={weeks} months={months} days={['ma', '', 'ke', '', 'pe', '', 'su']} tip={tipOf} onTip={tip.at} onReady={() => setReady(true)} onFail={() => setD3(false)} />
+                  </Suspense>
+                </Safe>
+              )}
+            </div>
+          ) : (
           <div className="ti-heat" role="img" aria-label={summary}>
             <span />
             {months.map((m, i) => (
@@ -148,6 +187,7 @@ export function Heat({ d }: { d: Data }) {
               }),
             ])}
           </div>
+          )}
           {tip.view}
         </div>
         <dl className="ti-side">

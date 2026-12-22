@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '../App';
 import { MathText } from '../components/MathText';
-import { Owl } from '../components/Owl';
+import { Owl, Owl3D } from '../components/Owl';
 import { ScopePick, scopeName, scopeOf } from '../components/ScopePick';
 import { hasKey } from '../lib/ai';
 import { judge, oralQuestions, type OralQ, type Verdict } from '../lib/apuri';
@@ -135,7 +135,7 @@ export function KuulusteluPage({ query }: { query: URLSearchParams }) {
               </>
             )}
           </div>
-          <Owl mood={busy ? 'mietti' : 'lepo'} size={148} />
+          <Owl3D mood={busy ? 'mietti' : 'lepo'} size={220} />
         </section>
         {err && <p className="err" role="alert">{err}</p>}
         {!passages.length ? (
@@ -172,7 +172,7 @@ export function KuulusteluPage({ query }: { query: URLSearchParams }) {
               <button className="btn" onClick={quit}>Valmis</button>
             </div>
           </div>
-          <Owl mood={busy ? 'mietti' : 'ilo'} size={148} />
+          <Owl3D mood={busy ? 'mietti' : 'ilo'} size={220} />
         </section>
         {err && <p className="err" role="alert">{err}</p>}
         <ol className="kuu-sum stagger">

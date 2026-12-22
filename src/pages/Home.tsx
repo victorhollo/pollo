@@ -7,7 +7,7 @@ import { HomeLaksyt, LaksyDialog, type LaksyOpen } from '../components/Laksyt';
 import { Ring, ICON, memClass, pct } from '../components/ui';
 import { updateSettings, cardsOfModule, examDateOf, folderOf, inJakso, jaksoEnd, jaksoKey, kestoLabel, nextJakso, pagesOf, parseJakso, subjectOf, useData, type Data, type Module } from '../lib/db';
 import { go, href } from '../lib/router';
-import { daysTo, memory, plural, todayQueue } from '../lib/stats';
+import { daysTo, memory, plural } from '../lib/stats';
 import { create, kindsFor, NEW_KINDS } from './Module';
 import { Drop } from '../components/Drop';
 import { pageTitle } from '../lib/title';
@@ -19,6 +19,8 @@ import { tasoOf } from '../lib/taso';
 import { GeneralHome, TasoPick } from './Yleinen';
 import { Ensiaskeleet } from '../components/Ensiaskeleet';
 import { Widgets } from '../components/Widgets';
+import { Kerrattavat } from '../components/Kerrattavat';
+import { Owl3D } from '../components/Owl';
 
 const index = (d: Data, k?: string) => {
   if (!k || !d.settings.startYear) return -1;
@@ -104,7 +106,8 @@ export function Home() {
   if (taso !== 'lukio') return <GeneralHome />;
   if (!d.settings.startYear || !d.settings.current)
     return (
-      <div className="narrow gap48">
+      <div className="narrow gap48 hei">
+        <Owl3D size={260} />
         <div className="eyebrow">Tervetuloa</div>
         <h1 className="h1">
           Pöllö pitää kirjaa moduuleistasi ja ajoittaa kertauksen koeviikkoja varten.
@@ -123,7 +126,6 @@ export function Home() {
   const vuosi = year - d.settings.startYear + 1;
   const mem = new Map(d.modules.map((m) => [m.id, memory(cardsOfModule(d, m.id))]));
   const nowMods = d.modules.filter((m) => inJakso(m, cur)).sort((a, b) => (a.palkki ?? 9) - (b.palkki ?? 9));
-  const due = todayQueue(d).length;
   const exams = nowMods
     .map((m) => ({ m, n: daysTo(examDateOf(d, m)), date: examDateOf(d, m)! }))
     .filter((x) => x.n !== null && x.n >= 0)
@@ -152,19 +154,7 @@ export function Home() {
       <div className="board">
         <aside className="today">
           <div className="eyebrow">Tänään · {dayFmt(new Date())}</div>
-          <div className="due">
-            <span className="num">{due}</span>
-            <p className="lab">
-              {due === 1 ? 'kortti' : 'korttia'} kerrattavana{due ? ` · noin ${Math.max(1, Math.round(due * 0.4))} min` : ''}
-            </p>
-          </div>
-          {due > 0 ? (
-            <a className="go-big" href={href('kertaa')}>
-              Aloita kertaus <i>→</i>
-            </a>
-          ) : (
-            <p className="lab" style={{ margin: 0 }}>{d.cards.length ? 'Kaikki kerrattu tältä päivältä.' : 'Kortteja ei vielä ole. Tee niitä muistiinpanoista, niin kertaus alkaa.'}</p>
-          )}
+          <Kerrattavat d={d} />
           <NowLesson laksy={(moduleId) => setLk({ moduleId })} />
           <HomeLaksyt open={setLk} />
           {!soon && (

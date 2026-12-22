@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '../App';
 import { CardEdit } from '../components/CardEdit';
 import { CardImg } from '../components/CardImg';
@@ -6,7 +6,8 @@ import { OccImg } from '../components/Occlusion';
 import { MathText } from '../components/MathText';
 import { betterCard, hintCard, mnemonic, type QA } from '../lib/apuri';
 import { LiveMd, useStream } from '../components/Live';
-import { Owl } from '../components/Owl';
+import { flip, frontOf } from '../lib/flip';
+import { Owl3D } from '../components/Owl';
 import { explainCard, hasKey, sameTaskNewNumbers, type TaskVariant } from '../lib/ai';
 import { addCardsUndo, deleteCard, getData, liveCards, logReview, moduleOfPage, restoreCard, setPaused, subjectOf, undoReview, updateCard, updatePage, useData, type Card } from '../lib/db';
 import { langOf, speak } from '../lib/speak';
@@ -194,6 +195,7 @@ export function Review({ query }: { query: URLSearchParams }) {
   const reveal = () => {
     // vihje on tehtävänsä tehnyt, kun vastaus näkyy
     if (why?.kind === 'vihje') (ctrl.current?.abort(), setWhy(null));
+    etu.current = frontOf(fcRef.current);
     setShown(true);
   };
   /** soft = napilla tai pyyhkäisyllä arvioitu: seuraava kortti nousee esiin. Näppäimillä vaihto on heti. */
@@ -221,11 +223,19 @@ export function Review({ query }: { query: URLSearchParams }) {
     });
     setShown(false);
     if (soft && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-      requestAnimationFrame(() => fcRef.current?.animate([{ opacity: 0, transform: 'translateY(10px) scale(.985)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }));
+      requestAnimationFrame(() => fcRef.current?.animate([{ transform: 'translateY(12px) scale(.965)' }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }));
   };
 
   // Pyyhkäisy puhelimella, kun vastaus näkyy: oikealle Osasin, vasemmalle Uudelleen.
   const fcRef = useRef<HTMLDivElement>(null);
+  // kortti kääntyy ympäri, kun vastaus tulee näkyviin
+  const etu = useRef<HTMLElement | null>(null);
+  const stopFlip = useRef<() => void>(() => {});
+  useLayoutEffect(() => {
+    const f = etu.current;
+    etu.current = null;
+    if (shown && f && fcRef.current) return (stopFlip.current = flip(fcRef.current, f));
+  }, [shown, queue]);
   const swipe = useRef<{ id: number; x: number; y: number; on: boolean } | null>(null);
   const SWIPE = 90;
   const setDrag = (dx: number, anim = false) => {
@@ -248,6 +258,7 @@ export function Review({ query }: { query: URLSearchParams }) {
         if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) return void (swipe.current = null); // vieritys
         if (Math.abs(dx) < 12) return;
         s.on = true;
+        stopFlip.current(); // sormi vie, ei kesken oleva kääntö
         fcRef.current?.setPointerCapture(e.pointerId);
       }
       setDrag(dx);
@@ -384,7 +395,7 @@ export function Review({ query }: { query: URLSearchParams }) {
           ) : (
             <div className="rv-top">
               <div className="big-num">{done}</div>
-              <Owl mood="ilo" size={112} />
+              <Owl3D mood="ilo" size={220} />
             </div>
           )}
           <div className="muted">
@@ -496,9 +507,12 @@ export function Review({ query }: { query: URLSearchParams }) {
           <CardEdit key={card.id} card={card} onDone={() => setEditing(false)} onPause={pause} onDelete={remove} />
         </div>
       ) : (
+      <div className="fc-3d">
+      {left > 1 && <i className="fc-under" />}
+      {left > 2 && <i className="fc-under u2" />}
       <div
         ref={fcRef}
-        className={'card fc' + (shown ? ' swipeable' : '')}
+        className={'card fc' + (shown ? ' swipeable' : typing && typeable ? '' : ' tilt')}
         onClick={() => !shown && !(typing && typeable) && reveal()}
         style={{ cursor: shown || (typing && typeable) ? 'default' : 'pointer' }}
         {...swipeHandlers}
@@ -635,6 +649,7 @@ export function Review({ query }: { query: URLSearchParams }) {
           </div>
         )}
         {helpBox}
+      </div>
       </div>
       )}
       {editing ? null : shown ? (

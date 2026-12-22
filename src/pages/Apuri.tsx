@@ -1,6 +1,6 @@
 // Opiskeluapuri: kaikki tekoälytoiminnot yhdessä paikassa.
 import { useState } from 'react';
-import { Owl } from '../components/Owl';
+import { Owl3D } from '../components/Owl';
 import { ScopePick, scopeName, scopeOf, scopeQuery } from '../components/ScopePick';
 import { hasKey } from '../lib/ai';
 import { useData } from '../lib/db';
@@ -43,7 +43,7 @@ export function ApuriPage({ query }: { query: URLSearchParams }) {
             <ScopePick d={d} id="apu-scope" scope={scope} onPick={setScope} />
           </div>
         </div>
-        <Owl size={148} />
+        <Owl3D size={220} />
       </section>
       {!ai && (
         <p className="apu-key">

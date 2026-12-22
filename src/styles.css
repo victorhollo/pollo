@@ -2171,3 +2171,71 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
   .tiles.compact > .tile:last-child:nth-child(odd):not(:first-child) { grid-column: auto; }
   .tiles.compact .tile { border-radius: 14px; text-align: center; justify-items: center; }
 }
+
+/* ---------- 3D: pöllö korttipinon päällä, aktiivisuusmaisema, kääntyvä kortti, kallistuvat kortit (design/style.md) ---------- */
+:root { --lift: 0 1px 2px rgb(0 50 73 / .05), 0 14px 32px -8px rgb(0 50 73 / .1); }
+.today, .sheet-t, .sheet, .card:not(.inset):not(.fc), .apu-hero, .apu-c { box-shadow: var(--lift); }
+
+.owl3 { position: relative; flex: none; max-width: 100%; }
+.owl3 canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .35s var(--out); cursor: pointer; }
+.owl3.on canvas { opacity: 1; }
+.owl3 > .owl { position: absolute; inset: 0; margin: auto; width: 62%; height: 62%; transition: opacity .25s var(--out); }
+.owl3.on > .owl { opacity: 0; }
+
+/* Tänään-palsta: pino seisoo oranssin napin päällä */
+.today .due { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: 236px; margin: -8px -32px 0; padding: 0 32px; }
+.today .due > :not(.owl3) { position: relative; pointer-events: none; }
+.today .due .lab { margin: 8px 0 0; max-width: 118px; line-height: 1.35; }
+.today .due-min { display: block; font-weight: 400; color: #FFFFFFB3; }
+.owl3-home { position: absolute; inset: -64px 0 -24px; max-width: none; }
+.owl3-home > .owl { inset: auto 32px 32px auto; width: 112px; height: 112px; margin: 0; }
+.go-big { position: relative; box-shadow: 0 5px 0 #CC5218, 0 16px 24px -8px rgb(0 0 0 / .35); transition: transform .12s var(--out), box-shadow .12s var(--out); }
+.go-big:active { transform: translateY(4px); box-shadow: 0 1px 0 #CC5218, 0 4px 8px -4px rgb(0 0 0 / .35); }
+
+/* tervetuloa */
+/* pöllö seisoo valintalistan yläreunalla */
+.hei { position: relative; padding-top: 72px; }
+.hei > .owl3 { position: absolute; right: 24px; top: -34px; z-index: 1; }
+
+/* aktiivisuus maisemana */
+.ti-head:has(.ti-seg) { align-items: center; margin-bottom: 8px; }
+.ti-seg { margin-left: auto; flex: none; height: 44px; }
+.ti-heat-w.d3 { flex: 1 1 560px; }
+.hs { position: relative; height: 380px; }
+.hs canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .3s var(--out); touch-action: pan-y; cursor: grab; }
+.hs canvas.grab { cursor: grabbing; }
+.hs.on canvas, .hs.on .hs-lab { opacity: 1; }
+.hs-lab { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s var(--out); font-size: 12px; line-height: 1; color: var(--muted); }
+.hs-lab span { position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform; }
+
+/* kertauskortti: pino alla, kortti kääntyy ympäri */
+.fc-3d { position: relative; isolation: isolate; perspective: 1600px; }
+.fc-3d:has(.fc-under) { margin-bottom: 28px; }
+.fc-3d:has(.u2) { margin-bottom: 40px; }
+.fc-under { position: absolute; inset: 0; z-index: -1; border-radius: var(--r); background: #FBFBFC; box-shadow: 0 1px 2px rgb(0 50 73 / .14), 0 8px 14px -8px rgb(0 50 73 / .16); transform: translateY(13px) scaleX(.965); }
+.fc-under.u2 { z-index: -2; background: #F3F4F6; transform: translateY(25px) scaleX(.93); }
+.fc-3d > .fc { box-shadow: 0 1px 2px rgb(0 50 73 / .08), 0 10px 20px -8px rgb(0 50 73 / .14); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.fc-ghost { position: absolute; inset: 0 0 auto; pointer-events: none; }
+
+/* kallistus hiiren alla (lib/tilt.ts) */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .tilt, .jt, .apu-c { transition: transform .22s var(--out), box-shadow .22s var(--out), background-color .16s var(--out); transform: perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+  :is(.jt, .apu-c):hover { transform: perspective(700px) translateZ(14px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); box-shadow: 0 2px 4px rgb(0 50 73 / .06), 0 18px 28px -12px rgb(0 50 73 / .28); }
+  :is(.jt, .apu-c):active { transform: perspective(700px) translateZ(0); }
+}
+@media (max-width: 900px) { .hei { padding-top: 0; } .hei > .owl3 { position: relative; inset: auto; margin: -16px 0 0 -16px; width: 168px !important; height: 168px !important; } }
+@media (max-width: 640px) {
+  .today .due { display: flex; align-items: flex-start; gap: 0; min-height: 190px; margin: 0 -16px; padding: 0 16px; }
+  .today .due .num { font-size: 72px; }
+  .today .go-big { margin-bottom: 8px; }
+  .today .due .lab { margin: 8px 0 0; }
+  .owl3-home { inset: -44px 0 -12px; }
+  .apu-hero .owl3 { position: absolute; top: 12px; right: 12px; width: 64px !important; height: 64px !important; }
+  .apu-hero .owl3 > .owl { position: static; width: 52px; height: 52px; }
+  .hs { height: 300px; }
+  .fc-3d:has(.fc-under) { margin-bottom: 20px; }
+  .fc-3d:has(.u2) { margin-bottom: 28px; }
+  .fc-under { transform: translateY(8px) scaleX(.965); }
+  .fc-under.u2 { transform: translateY(16px) scaleX(.93); }
+}
+@media print { .owl3, .hs { display: none; } }

@@ -1,11 +1,12 @@
+import { Kerrattavat } from '../components/Kerrattavat';
+import { Owl3D } from '../components/Owl';
 import { Ensiaskeleet } from '../components/Ensiaskeleet';
 import { Widgets } from '../components/Widgets';
 // Koulutason valinta ja etusivu muille kuin lukiolaisille: aineet ja kurssit ilman jaksoja.
 import { useState } from 'react';
 import { HomeLaksyt, LaksyDialog, type LaksyOpen } from '../components/Laksyt';
 import { addModule, addSubject, cardsOfModule, examDateOf, updateSettings, useData, type Data } from '../lib/db';
-import { href } from '../lib/router';
-import { daysTo, memory, todayQueue } from '../lib/stats';
+import { daysTo, memory } from '../lib/stats';
 import { TASOT, type Taso } from '../lib/taso';
 import { Jatka, ModRow } from './Home';
 import { NewNoteBar } from './Notes';
@@ -13,7 +14,8 @@ import { NewNoteBar } from './Notes';
 /** Ensimmäinen kysymys: missä opiskelet. */
 export function TasoPick() {
   return (
-    <div className="narrow gap48">
+    <div className="narrow gap48 hei">
+      <Owl3D size={260} />
       <div className="eyebrow">Tervetuloa</div>
       <h1 className="h1">Missä opiskelet?</h1>
       <p className="lead">Pöllö muokkautuu sen mukaan. Valinnan voi vaihtaa myöhemmin asetuksista.</p>
@@ -85,7 +87,6 @@ export function GeneralHome() {
   const [lk, setLk] = useState<LaksyOpen | null>(null);
   const mods = d.modules.filter((m) => d.subjects.some((s) => s.id === m.subjectId));
   const mem = new Map(mods.map((m) => [m.id, memory(cardsOfModule(d, m.id))]));
-  const due = todayQueue(d).length;
   const exams = mods
     .map((m) => ({ m, n: daysTo(examDateOf(d, m)) }))
     .filter((x) => x.n !== null && x.n >= 0)
@@ -98,17 +99,7 @@ export function GeneralHome() {
       <div className="board">
         <aside className="today">
           <div className="eyebrow">Tänään</div>
-          <div>
-            <span className="num">{due}</span>
-            <p className="lab">{due === 1 ? 'kortti' : 'korttia'} kerrattavana{due ? ` · noin ${Math.max(1, Math.round(due * 0.4))} min` : ''}</p>
-          </div>
-          {due > 0 ? (
-            <a className="go-big" href={href('kertaa')}>
-              Aloita kertaus <i>→</i>
-            </a>
-          ) : (
-            <p className="lab" style={{ margin: 0 }}>{d.cards.length ? 'Kaikki kerrattu tältä päivältä.' : 'Kortteja ei vielä ole. Tee niitä muistiinpanoista, niin kertaus alkaa.'}</p>
-          )}
+          <Kerrattavat d={d} />
           <HomeLaksyt open={setLk} />
           {exams[0] && (
             <>
