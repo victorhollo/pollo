@@ -35,7 +35,7 @@ export function ApuriPage({ query }: { query: URLSearchParams }) {
               if (q.trim()) go(`kysy?heti=1&q=${encodeURIComponent(q.trim())}${sq.replace('?', '&')}`);
             }}
           >
-            <input type="text" aria-label="Kysy materiaalistasi" placeholder="Kysy omista muistiinpanoistasi…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input type="text" aria-label="Kysy materiaalistasi" placeholder="Kysy muistiinpanoista…" value={q} onChange={(e) => setQ(e.target.value)} />
             <button className="btn go" disabled={!q.trim()}>{ai ? 'Kysy' : 'Hae'}</button>
           </form>
           <div className="apu-scope">

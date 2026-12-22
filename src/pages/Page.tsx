@@ -193,7 +193,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
                 go(`sivu/${id}/kortit`);
               }}
             >
-              ✦ Tee kortit
+              <span className="hide-ph">✦ </span>Tee kortit
             </AiButton>
           )}
           {fold && (

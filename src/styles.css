@@ -853,7 +853,7 @@ input.search { border: 0; border-bottom: 1px solid var(--line); border-radius: 0
 }
 @media (max-width: 640px) {
   .modal:has(.hist) { padding-top: 16px; }
-  .dlg.hist { max-height: calc(100vh - 32px); }
+  .dlg.hist { max-height: calc(100dvh - 32px); }
   .hist-in { grid-template-columns: 1fr; }
   .hist-list { max-height: 28vh; }
   .hist-view { border-left: 0; border-top: 1px solid var(--line); padding: 16px 0 0; max-height: none; }
@@ -2107,3 +2107,29 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
 .sana-list li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 12px; padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .sana-list li.dup > * { color: var(--muted); font-weight: 400; }
 .sana-list li > .small { grid-column: 1 / -1; }
+/* ---------- pienet puhelimet (iPhone 13 mini, 375 px) ---------- */
+@media (max-width: 640px) {
+  /* valitsin voi rivittyä: pyöristys ei saa leikata nappeja, ja rivit täyttyvät */
+  .seg { border-radius: 26px; }
+  .seg:not(.kinds-seg) button { flex: 1 0 auto; justify-content: center; }
+  .card.empty .seg button { padding: 0 6px; }
+  /* 3 + 2 ruutua, ettei viides jää yksin */
+  .dlg .seg.kinds-seg[aria-label='Sivun tyyppi'] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .dlg .seg.kinds-seg[aria-label='Sivun tyyppi'] button { grid-column: span 2; padding: 8px 2px; }
+  .dlg .seg.kinds-seg[aria-label='Sivun tyyppi'] button:nth-child(n + 4) { grid-column: span 3; }
+  /* ikkuna mahtuu ruudulle ja vierii loppuun asti */
+  .modal { padding: calc(16px + env(safe-area-inset-top, 0px)) 16px 0; overflow-y: auto; overscroll-behavior: contain; }
+  .modal > .dlg { margin-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .pick button { padding: 12px; gap: 8px; }
+  .pick b { width: 50px; }
+  .pick button > span { min-width: 0; overflow-wrap: break-word; hyphens: auto; }
+  .hide-ph { display: none; }
+  select { text-overflow: ellipsis; }
+  .pick .here { flex: none; padding: 2px 8px; }
+  .pbar .tabs a, .pbar .acts .btn { padding: 0 7px; }
+}
+/* iPhone zoomaa sivun, jos kentän teksti on alle 16 px */
+@media (max-width: 640px) {
+  :is(input:not([type=checkbox], [type=radio], [type=range], [type=file], .title-in, .search), select, textarea:not(.title-in)):not(.type-ans *) { font-size: 16px !important; }
+  .ed-doc.ProseMirror { font-size: 16px; }
+}

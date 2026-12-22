@@ -146,7 +146,7 @@ export function JaksoPage({ k, osa }: { k?: string; osa?: string }) {
         ))}
       </div>
       <div className="card stack" style={{ marginTop: 8 }}>
-        <input type="text" placeholder="Lisää moduuli… esim. bi2, maa6 tai ekologia" value={q} onChange={(e) => setQ(e.target.value)}
+        <input type="text" placeholder="Lisää moduuli, esim. bi2" value={q} onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && hits[0] && take(hits[0].code, hits[0].name, hits[0].s)} />
         {hits.map((h) => {
           const own = ownOf(h.code);
