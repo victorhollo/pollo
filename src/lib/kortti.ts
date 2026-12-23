@@ -68,15 +68,17 @@ export function flip(el: HTMLElement, front: HTMLElement, foot: HTMLElement | nu
   for (let i = 0; i <= N; i++) {
     const k = i === N ? 1 : s(((i / N) * FLIP) / 1000), a = 180 * k, up = Math.sin(unit(k) * Math.PI);
     const mid = mix(h0, h1, unit(k)) / 2, face = (deg: number, h: number) => `perspective(${P}px) translate3d(0, ${f(mid - h / 2 - up * 12)}px, 0) scale(${f(1 + up * 0.025, 4)}) rotateX(${f(deg, 2)}deg)`;
-    A.push({ transform: face(a, h0) });
-    B.push({ transform: face(a - 180, h1) });
-    sa.push({ opacity: f(up * 0.05, 3) });
+    // puoli vaihtuu kortin ollessa syrjittäin; backface-visibility ei toimi Safarissa, kun kortin sisällä on omia kerroksia
+    if (A.length === i && (i === 0 || a < 90)) A.push({ transform: face(a, h0) }), sa.push({ opacity: f(up * 0.05, 3) });
+    B.push({ transform: face(a - 180, h1), opacity: a < 90 ? 0 : 1 });
     sb.push({ opacity: f(a > 90 ? up * 0.15 : 0.15, 3) });
     cast.push({ transform: `translateY(${f(mid - h1 / 2 + 10 + up * 16)}px) scale(${f(0.97 - up * 0.05, 3)}, ${f(Math.max(0.12, Math.abs(Math.cos((a * Math.PI) / 180))) * (mid / (h1 / 2)), 3)})`, opacity: f(up * 0.6, 3) });
   }
+  A[0].opacity = A[A.length - 2].opacity = 1;
+  A[A.length - 1].opacity = 0; // ei viivaa näkyviin, vaikka poisto myöhästyisi ruudun
   box.append(front);
-  const t = { duration: FLIP, fill: 'backwards' as const }, a = front.animate(A, { duration: FLIP, fill: 'forwards' });
-  const list = [a, el.animate(B, t), part(front, 'fc-shade')!.animate(sa, t), part(el, 'fc-shade')!.animate(sb, t), part(box, 'fc-cast')!.animate(cast, t), ...reflow(box, foot, top, h0, h1), ...buttons(foot, 30)];
+  const t = { duration: FLIP, fill: 'backwards' as const }, half = { duration: ((A.length - 1) / N) * FLIP, fill: 'forwards' as const }, a = front.animate(A, half); // etupuoli poistuu, kun se kääntyy piiloon
+  const list = [a, el.animate(B, t), part(front, 'fc-shade')!.animate(sa, half), part(el, 'fc-shade')!.animate(sb, t), part(box, 'fc-cast')!.animate(cast, t), ...reflow(box, foot, top, h0, h1), ...buttons(foot, 30)];
   a.onfinish = () => front.remove();
   return all(list, () => front.remove());
 }

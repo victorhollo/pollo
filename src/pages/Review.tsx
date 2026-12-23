@@ -319,7 +319,10 @@ export function Review({ query }: { query: URLSearchParams }) {
     const k = pull(d), ok = d.x > 0, tint = el.querySelector<HTMLElement>(':scope > .fc-tint'), tag = el.querySelector<HTMLElement>(ok ? '.sw-ok' : '.sw-no');
     el.style.transform = d.x || d.y ? `translate3d(${d.x}px, ${d.y}px, 0) rotate(${d.r}deg)` : '';
     el.dataset.swipe = d.x > SWIPE / 2 ? 'ok' : d.x < -SWIPE / 2 ? 'no' : '';
-    if (tint) (tint.style.background = SAVY[ok ? 3 : 1]), (tint.style.opacity = k ? String(k * 0.5) : '');
+    if (tint) {
+      if (k) tint.style.background = SAVY[ok ? 3 : 1]; // palatessa sävy säilyy samana
+      tint.style.opacity = k ? String(k * 0.5) : '';
+    }
     if (tag) tag.style.transform = k ? `scale(${0.8 + 0.2 * k})` : '';
     const u = el.parentElement!.querySelector<HTMLElement>(':scope > .fc-under');
     if (u) u.style.transform = k ? under(k) : '';
@@ -359,7 +362,7 @@ export function Review({ query }: { query: URLSearchParams }) {
       if (!s.on) return;
       const d = dragOf(s, e), old = s.log.find(([t]) => e.timeStamp - t < 110), v = old && e.timeStamp > old[0] ? (e.clientX - old[1]) / (e.timeStamp - old[0]) : 0;
       // riittävän pitkälle tai nopea näpäytys samaan suuntaan
-      const far = Math.abs(d.x) >= SWIPE || (Math.abs(d.x) > 24 && Math.abs(v) > 0.45 && Math.sign(v) === Math.sign(d.x));
+      const far = Math.abs(d.x) >= SWIPE || (Math.abs(d.x) > 24 && Math.abs(v) > 0.3 && Math.sign(v) === Math.sign(d.x));
       if (far) rate(d.x > 0 ? 3 : 1, d); // lento jatkuu siitä, mihin sormi jätti kortin
       setDrag(REST);
       if (!far && fcRef.current && !calm()) stop.current = snap(fcRef.current, d);
