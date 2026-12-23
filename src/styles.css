@@ -2170,6 +2170,7 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
   .dlg .seg.kinds-seg button::before { content: none; }
   .dlg .seg.kinds-seg button[aria-pressed="true"] { background: var(--text); color: #fff; }
 }
+@media (max-width: 374px) { .dlg .seg.kinds-seg button:not(:first-child) { flex-direction: column; justify-content: center; gap: 2px; min-height: 58px; padding: 0 4px; } }
 /* suodattimet: sama korkeus, puhelimella yksi vieritettävä rivi */
 .kb-chips button { min-height: 44px; }
 @media (max-width: 640px) {

@@ -40,6 +40,10 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
+## Muutos 23.12. (ikonivika, haara `ikonivika`, EI julkaistu)
+- "Uusi sivu" -ikkunassa näkyi ikonin nimi tekstinä ("sivu", "lasku"), koska kierroksella 22 `NEW_KINDS[k].icon` muuttui merkistä nimeksi ja `App.tsx` jäi vaihtamatta. TypeScript ei huomaa tätä: tulosta ikoni aina `<Ikoni n>`-osalla.
+- Alle 375 px leveällä näytöllä laattojen ikoni on tekstin yläpuolella, jotta "Vastausharjoitus" mahtuu.
+
 ## Muutos 23.12. (kierros 23, kortin napautus, julkaistu)
 - Kertauksessa napautus kääntää kortin edestakaisin (`tap`, `conceal` tiedostossa `Review.tsx`; `flip` sai suunnan). Linkit, napit, tuplanapautus ja pyyhkäisyn loppu eivät käännä. Kysymyspuolella arviot ovat piilossa kuten ennen vastausta; kirjoitettu vastaus säilyy kentässä.
 - Merkki "Käännä takaisin" poistettu: se tarkoitti käännöksen suuntaa mutta näytti napilta. Sanakortissa lukee nyt aina "Sana".
