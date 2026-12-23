@@ -40,10 +40,10 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
-## Muutos 23.12. (kierros 20, pöllön siipi, haara `siipi`, sisältää kierroksen 19, EI julkaistu)
+## Muutos 23.12. (kierros 20, pöllön siipi, julkaistu)
 - `three/owlModel.ts`: `wingShape` (tasapaksu levy taivutetaan vartalon pintaan, mitat `ROOT` ja `TIP` ovat myös varjostimessa), `wingSkin` (väri ja sulan viivat), `arms` (hartiat kääntyvät puolet pään kulmasta).
 
-## Muutos 23.12. (kierros 19, kertauskorttien liike, haara `korttiliike`, EI julkaistu)
+## Muutos 23.12. (kierros 19, kertauskorttien liike, julkaistu)
 - `lib/flip.ts` ja `lib/fly.ts` → `lib/kortti.ts` (kääntö, lento, nousu, paluu, pyyhkäisyn palautus). Vain transform ja opacity, WAAPI.
 - `Review.tsx`: `liike`-ref kertoo, mikä liike ajetaan, kun uusi sisältö on paikallaan; `useLanded` kasvattaa pinon ja luvun laskeutuessa.
 - Uutta: nopea näpäytys arvioi kortin, Peru lennättää kortin takaisin, pinokorteilla arvion sävy.
