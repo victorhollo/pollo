@@ -188,7 +188,7 @@ function Yo({ d }: { d: Data }) {
       <div className="ti-head">
         <h2 id="op-yo">YO-kokeet</h2>
         <a className="small" href={href('yo')}>
-          Valitse kokeet ja kirjoituskerrat <Ikoni n="oikea" s={16} />
+          Valitse kokeet ja kirjoituskerrat<Ikoni n="oikea" s={16} className="per" />
         </a>
       </div>
       {y.kokeet.length > 0 ? (

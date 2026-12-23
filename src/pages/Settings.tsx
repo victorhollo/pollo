@@ -70,7 +70,7 @@ export function Settings() {
               <Ikoni n="viikko" />
             </span>
             <span className="ptitle">Lukujärjestys</span>
-            <span className="date">{d.settings.lukkari ? plural(Object.keys(d.settings.lukkari.cells).length, 'tunti', 'tuntia') + ' viikossa' : 'ei vielä'} <Ikoni n="seuraava" s={14} /></span>
+            <span className="date">{d.settings.lukkari ? plural(Object.keys(d.settings.lukkari.cells).length, 'tunti', 'tuntia') + ' viikossa' : 'ei vielä'}<Ikoni n="seuraava" s={14} className="per" /></span>
           </a>}
           <div className="pagerow soft">
             <span className="ico" aria-hidden="true">

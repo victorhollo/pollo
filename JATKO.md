@@ -40,6 +40,11 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
+## Muutos 23.12. (kierros 23, kortin napautus, haara `kortti-napautus`, EI julkaistu)
+- Kertauksessa napautus kääntää kortin edestakaisin (`tap`, `conceal` tiedostossa `Review.tsx`; `flip` sai suunnan). Linkit, napit, tuplanapautus ja pyyhkäisyn loppu eivät käännä. Kysymyspuolella arviot ovat piilossa kuten ennen vastausta; kirjoitettu vastaus säilyy kentässä.
+- Merkki "Käännä takaisin" poistettu: se tarkoitti käännöksen suuntaa mutta näytti napilta. Sanakortissa lukee nyt aina "Sana".
+- Linkin perässä oleva nuoli: `<Ikoni className="per">` ilman välilyöntiä, ettei väli alleviivaudu.
+
 ## Muutos 23.12. (kierros 22, ikonit, julkaistu)
 - Kaikki ikonit yhdestä sarjasta (Tabler Icons 3.61.0, MIT): `src/lib/ikonit.ts` + `<Ikoni>`. Korvasi tekstimerkit (↶ × → ✓ ✎) ja itse piirretyt SVG:t. Säännöt `design/style.md` kohta Ikonit.
 - Vertailussa olivat Phosphor, Lucide, Hugeicons ja Iconoir; Tabler valittiin pyöreiden kulmien, sopivan viivan ja korttipakka-ikonin takia.

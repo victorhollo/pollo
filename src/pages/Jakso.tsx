@@ -141,7 +141,7 @@ export function JaksoPage({ k, osa }: { k?: string; osa?: string }) {
             <b className="mcode">{m.code}</b>
             <span className="ptitle ell">{m.name}</span>
             <button className="link small muted jcont" onClick={() => setKey(m.jakso!)}>
-              Jatkuu jaksosta {parseJakso(m.jakso!).n} <Ikoni n="seuraava" s={14} />
+              Jatkuu jaksosta {parseJakso(m.jakso!).n}<Ikoni n="seuraava" s={14} className="per" />
             </button>
           </div>
         ))}

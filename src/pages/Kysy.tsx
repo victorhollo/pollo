@@ -237,7 +237,7 @@ function TurnView({ t, onSave }: { t: Turn; onSave: () => void }) {
         <div className="row kysy-acts">
           {saved ? (
             <a className="small" href={href(`sivu/${saved.id}`)}>
-              Tallennettu muistiinpanoksi <Ikoni n="seuraava" s={14} />
+              Tallennettu muistiinpanoksi<Ikoni n="seuraava" s={14} className="per" />
             </a>
           ) : (
             <button className="btn ghost" onClick={onSave}>

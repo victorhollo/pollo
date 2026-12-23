@@ -182,7 +182,7 @@ export function KuulusteluPage({ query }: { query: URLSearchParams }) {
               <div className="spread"><b>{x.topic}</b><span className="kuu-v">{WORD[x.verdict?.score ?? 0]}</span></div>
               <MathText text={x.q} />
               <MathText className="muted" text={x.model} />
-              {d.pages.some((p) => p.id === x.pageId && !p.deleted) && <a className="small" href={citeHref({ ...x, where: '', heading: '' })}>Lue kohta muistiinpanosta <Ikoni n="oikea" s={16} /></a>}
+              {d.pages.some((p) => p.id === x.pageId && !p.deleted) && <a className="small" href={citeHref({ ...x, where: '', heading: '' })}>Lue kohta muistiinpanosta<Ikoni n="oikea" s={16} className="per" /></a>}
             </li>
           ))}
         </ol>

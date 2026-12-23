@@ -406,7 +406,7 @@ export function Arvosanat({ d }: { d: Data }) {
     <section className="card ti-sec" aria-labelledby="ti-gr">
       <div className="ti-head">
         <h2 id="ti-gr">Arvosanat</h2>
-        {rows.length > 0 && <a className="small" href={href('opinnot')}>Päättöarvosanojen arvio <Ikoni n="oikea" s={16} /></a>}
+        {rows.length > 0 && <a className="small" href={href('opinnot')}>Päättöarvosanojen arvio<Ikoni n="oikea" s={16} className="per" /></a>}
       </div>
       {rows.length ? (
         <ul className="ti-bars gr" ref={m3.ref}>

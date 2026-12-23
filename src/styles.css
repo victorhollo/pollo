@@ -56,6 +56,8 @@ kbd { font: 700 var(--s)/1 var(--font); padding: 4px 8px; border-radius: 99px; b
 /* Ikonit (components/Ikoni.tsx): Tabler-sarja, viiva noin 1,7 px. */
 .ik { flex: none; display: inline-block; }
 .ik[width="14"] { vertical-align: calc(.35em - 7px); } .ik[width="16"] { vertical-align: calc(.35em - 8px); } .ik[width="18"] { vertical-align: calc(.35em - 9px); } .ik[width="20"] { vertical-align: calc(.35em - 10px); } .ik[width="22"] { vertical-align: calc(.35em - 11px); }
+/* nuoli linkin perässä: väli ilman alleviivattua välilyöntiä */
+.ik.per { margin-left: .3em; }
 .ico-s { display: none; }
 .bnav { display: none; }
 a.mi { text-decoration: none; color: var(--text); }

@@ -132,7 +132,7 @@ export function Koealue({ m, pages }: { m: Module; pages: Page[] }) {
                 />
                 {p && (
                   <a className="ka-page small" href={href(`sivu/${p.id}`)} aria-label={`Avaa sivu ${pageTitle(p)}`}>
-                    {pageTitle(p)} <Ikoni n="seuraava" s={14} />
+                    {pageTitle(p)}<Ikoni n="seuraava" s={14} className="per" />
                   </a>
                 )}
                 <button className="ka-del" onClick={() => remove(k)} aria-label={`Poista kohta: ${k.text}`} title="Poista kohta">

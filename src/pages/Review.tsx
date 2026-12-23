@@ -254,8 +254,24 @@ export function Review({ query }: { query: URLSearchParams }) {
     // vihje on tehtävänsä tehnyt, kun vastaus näkyy
     if (why?.kind === 'vihje') (ctrl.current?.abort(), setWhy(null));
     const front = copyOf(fcRef.current);
-    if (front) liike.current = { t: 'flip', front, ...mitat() };
+    if (front) liike.current = { t: 'flip', front, dir: 1, ...mitat() };
     setShown(true);
+  };
+  /** Takaisin kysymykseen: sama kääntö toiseen suuntaan. */
+  const conceal = () => {
+    const front = copyOf(fcRef.current);
+    if (front) liike.current = { t: 'flip', front, dir: -1, ...mitat() };
+    setTyped(null);
+    setShown(false);
+  };
+  const turned = useRef(0), swiped = useRef(0);
+  /** Napautus kääntää kortin puolelta toiselle. Linkit ja napit, tuplanapautus ja pyyhkäisyn loppu eivät käännä. */
+  const tap = (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest('a,button,input,textarea,select,label') || e.timeStamp - turned.current < 350 || e.timeStamp - swiped.current < 350) return;
+    if (!shown && typing && typeable) return;
+    turned.current = e.timeStamp;
+    if (shown) conceal();
+    else reveal();
   };
   /** `from` = mihin sormi jätti kortin. */
   const rate = (g: number, from: Drag = REST) => {
@@ -292,7 +308,7 @@ export function Review({ query }: { query: URLSearchParams }) {
   const deck = useRef<HTMLSpanElement>(null), saved = useRef<HTMLSpanElement>(null);
   const foot = useRef<HTMLDivElement>(null);
   // liike alkaa vasta, kun uusi sisältö on paikallaan: kääntö, seuraava kortti tai peruttu kortti
-  type Liike = { top: number; h: number } & ({ t: 'flip'; front: HTMLElement } | { t: 'next'; up?: number } | { t: 'back'; g: number; back: boolean; gone: HTMLElement | null });
+  type Liike = { top: number; h: number } & ({ t: 'flip'; front: HTMLElement; dir: 1 | -1 } | { t: 'next'; up?: number } | { t: 'back'; g: number; back: boolean; gone: HTMLElement | null });
   const liike = useRef<Liike | null>(null);
   const mitat = () => ({ top: foot.current?.getBoundingClientRect().top ?? NaN, h: fcRef.current?.offsetHeight ?? NaN });
   const stop = useRef<() => void>(() => {});
@@ -304,7 +320,7 @@ export function Review({ query }: { query: URLSearchParams }) {
     if (!m && !alku.current) return;
     stop.current();
     if (!m) stop.current = rise(el, foot.current, 0, 0, true);
-    else if (m.t === 'flip') stop.current = flip(el, m.front, foot.current, m.top);
+    else if (m.t === 'flip') stop.current = flip(el, m.front, foot.current, m.top, m.dir);
     else if (m.t === 'next') stop.current = rise(el, foot.current, m.top, m.h, false, m.up);
     else {
       const pile = (m.back ? deck : saved).current;
@@ -363,6 +379,7 @@ export function Review({ query }: { query: URLSearchParams }) {
       if (!s || s.id !== e.pointerId) return;
       swipe.current = null;
       if (!s.on) return;
+      swiped.current = e.timeStamp;
       const d = dragOf(s, e), old = s.log.find(([t]) => e.timeStamp - t < 110), v = old && e.timeStamp > old[0] ? (e.clientX - old[1]) / (e.timeStamp - old[0]) : 0;
       // riittävän pitkälle tai nopea näpäytys samaan suuntaan
       const far = Math.abs(d.x) >= SWIPE || (Math.abs(d.x) > 24 && Math.abs(v) > 0.3 && Math.sign(v) === Math.sign(d.x));
@@ -605,8 +622,8 @@ export function Review({ query }: { query: URLSearchParams }) {
       <div
         ref={fcRef}
         className={'card fc' + (shown ? ' swipeable' : typing && typeable ? '' : ' tilt')}
-        onClick={() => !shown && !(typing && typeable) && reveal()}
-        style={{ cursor: shown || (typing && typeable) ? 'default' : 'pointer' }}
+        onClick={tap}
+        style={{ cursor: !shown && typing && typeable ? 'default' : 'pointer' }}
         {...swipeHandlers}
       >
         {shown && (
@@ -616,7 +633,7 @@ export function Review({ query }: { query: URLSearchParams }) {
           </span>
         )}
         {srs?.state === 0 && !cram && <span className="pill hot" style={{ marginBottom: 20 }}>Uusi</span>}
-        {card.kind === 'sana' && <span className="pill" style={{ marginBottom: 20 }}>{rev ? 'Käännä takaisin' : 'Sana'}</span>}
+        {card.kind === 'sana' && <span className="pill" style={{ marginBottom: 20 }}>Sana</span>}
         {card.kind === 'kivi' && <span className="pill" style={{ marginBottom: 20 }}>Kompastuskivi</span>}
         {card.kind === 'aukko' && <span className="pill" style={{ marginBottom: 20 }}>Täydennä</span>}
         {card.occ ? <OccImg card={card} reveal={shown} /> : card.img && (!rev || shown) && <CardImg id={card.img} />}
@@ -652,12 +669,12 @@ export function Review({ query }: { query: URLSearchParams }) {
               if (p?.type === 'laskuvihko')
                 return (
                   <a className="small src-link" href={href(`sivu/${p.id}`)}>
-                    Laskuvihko: {pageTitle(p)} <Ikoni n="oikea" s={16} />
+                    Laskuvihko: {pageTitle(p)}<Ikoni n="oikea" s={16} className="per" />
                   </a>
                 );
               return p && p.type === 'muistiinpano' ? (
                 <a className="small src-link" href={href(`sivu/${p.id}${card.quote ? `?kohta=${card.id}` : ''}`)}>
-                  {card.quote ? 'Kohta muistiinpanossa' : 'Muistiinpano'}: {pageTitle(p)} <Ikoni n="oikea" s={16} />
+                  {card.quote ? 'Kohta muistiinpanossa' : 'Muistiinpano'}: {pageTitle(p)}<Ikoni n="oikea" s={16} className="per" />
                 </a>
               ) : null;
             })()}

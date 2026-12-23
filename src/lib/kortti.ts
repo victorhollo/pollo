@@ -60,14 +60,14 @@ function buttons(foot: HTMLElement | null, wait: number): Animation[] {
   );
 }
 
-/** Kääntö: molemmat puolet kiertävät samaa akselia samalla jousella, valo tulee ylhäältä. */
-export function flip(el: HTMLElement, front: HTMLElement, foot: HTMLElement | null, top: number): Stop {
+/** Kääntö: molemmat puolet kiertävät samaa akselia samalla jousella, valo tulee ylhäältä. `front` = väistyvä puoli, `dir` -1 = takaisin. */
+export function flip(el: HTMLElement, front: HTMLElement, foot: HTMLElement | null, top: number, dir: 1 | -1 = 1): Stop {
   const box = el.parentElement!, h0 = parseFloat(front.style.height), h1 = el.offsetHeight, s = spring(0.84, 11);
   const P = Math.max(1700, 4 * Math.max(h0, h1)); // pitkä vastaus ei saa levitä reunojen yli
   const A: Keyframe[] = [], B: Keyframe[] = [], sa: Keyframe[] = [], sb: Keyframe[] = [], cast: Keyframe[] = [], N = 40;
   for (let i = 0; i <= N; i++) {
     const k = i === N ? 1 : s(((i / N) * FLIP) / 1000), a = 180 * k, up = Math.sin(unit(k) * Math.PI);
-    const mid = mix(h0, h1, unit(k)) / 2, face = (deg: number, h: number) => `perspective(${P}px) translate3d(0, ${f(mid - h / 2 - up * 12)}px, 0) scale(${f(1 + up * 0.025, 4)}) rotateX(${f(deg, 2)}deg)`;
+    const mid = mix(h0, h1, unit(k)) / 2, face = (deg: number, h: number) => `perspective(${P}px) translate3d(0, ${f(mid - h / 2 - up * 12)}px, 0) scale(${f(1 + up * 0.025, 4)}) rotateX(${f(deg * dir, 2)}deg)`;
     // puoli vaihtuu kortin ollessa syrjittäin; backface-visibility ei toimi Safarissa, kun kortin sisällä on omia kerroksia
     if (A.length === i && (i === 0 || a < 90)) A.push({ transform: face(a, h0) }), sa.push({ opacity: f(up * 0.05, 3) });
     B.push({ transform: face(a - 180, h1), opacity: a < 90 ? 0 : 1 });
