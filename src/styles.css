@@ -565,6 +565,39 @@ input.kb-q { border: 1px solid var(--line); background: var(--card); border-radi
 .opt.right { border-color: var(--good); background: #E9F1F1; }
 .opt.wrong { border-color: var(--bad); background: #F8ECED; }
 .opt:disabled { cursor: default; }
+/* visan laatat: oikea paksuus, painallus uppoaa ja oikea vastaus kääntyy ympäri */
+.opts.vls { gap: 21px; padding-bottom: 14px; }
+.opt.vl { position: relative; display: block; padding: 0; border: 0; border-radius: 18px; background: none; perspective: 900px; perspective-origin: 50% 560px; animation: vl-in .42s calc(var(--i) * 45ms) var(--out) backwards; }
+.opt.vl::before { content: ''; position: absolute; inset: 12px 10px -8px; border-radius: 18px; background: rgb(0 50 73 / .07); box-shadow: 0 8px 18px rgb(0 50 73 / .16); }
+.vl-b { display: block; position: relative; transform-style: preserve-3d; transform-origin: 50% 50% -7px; transition: transform .16s var(--out); }
+.vl-b > i { position: absolute; inset: 0; border-radius: 18px; background: #BCC9D1; }
+.vl-f, .vl-t { display: flex; gap: 14px; align-items: center; padding: 15px 18px; border-radius: 18px; background: #F4F6F8; color: var(--text); backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: background .2s ease, color .2s ease; }
+.vl-f { position: relative; }
+.vl-t { position: absolute; inset: 0; align-items: center; background: var(--good); color: #fff; font-weight: 700; transform: translateZ(-14px) rotateX(180deg); }
+.vl-f .k { width: 30px; height: 30px; padding: 0; justify-content: center; align-self: center; }
+.vl-t svg { flex: none; }
+@media (hover: hover) { .opt.vl:hover:not(:disabled) .vl-b { transform: translateZ(9px); } }
+.opt.vl:active:not(:disabled) .vl-b { transform: translateZ(-13px); transition-duration: .07s; }
+.opt.vl.off .vl-b, .opt.vl.wrong .vl-b { transform: translateZ(-8px); }
+.opt.vl.off .vl-f { background: #E4E8EC; color: var(--muted); }
+.opt.vl.wrong .vl-f { background: #F3D9DB; }
+.opt.vl.wrong .vl-b > i { background: #D9A9AE; }
+.opt.vl.wrong .vl-b { animation: vl-no .36s var(--out); }
+.opt.vl.right { z-index: 1; }
+.opt.vl.right .vl-b { transform: rotateX(-180deg); animation: vl-ok .66s .06s cubic-bezier(.4, 0, .2, 1) backwards; }
+.opt.vl.right .vl-b > i { background: #2F6B6B; }
+@keyframes vl-in { from { opacity: 0; transform: translateY(18px); } }
+@keyframes vl-no { 0% { transform: translateZ(-13px); } 25% { transform: translate3d(-5px, 0, -11px); } 55% { transform: translate3d(4px, 0, -10px); } 80% { transform: translate3d(-2px, 0, -9px); } }
+@keyframes vl-ok { 0% { transform: translateZ(-13px); } 45% { transform: translateZ(88px) rotateX(-84deg); } 82% { transform: translateZ(10px) rotateX(-186deg); } 100% { transform: rotateX(-180deg); } }
+/* tulosrivi: laatat lentävät riviin ja litistyvät */
+.visa-r { display: flex; flex-wrap: wrap; gap: 5px; max-width: 460px; margin: 12px 0 14px; perspective: 700px; perspective-origin: 50% 320px; }
+.visa-r span { position: relative; flex: 1 1 24px; max-width: 42px; height: 34px; transform-style: preserve-3d; animation: vr-in .7s calc(.12s + var(--i) * 55ms) cubic-bezier(.2, 1.1, .4, 1) backwards; }
+.visa-r i { position: absolute; inset: 0; border-radius: 9px; background: var(--c2); animation: vr-flat .5s calc(.95s + var(--n, 10) * 55ms) var(--out) backwards; }
+.visa-r i:last-child { background: var(--c); }
+.visa-r .ok { --c: #7DBAB6; --c2: #4B8683; } .visa-r .osa { --c: #DDBB82; --c2: #A98747; } .visa-r .no { --c: #E9AEB3; --c2: #B2747A; }
+@keyframes vr-in { from { opacity: 0; transform: translate3d(0, 130px, 160px) rotateX(-210deg); } 40% { opacity: 1; } }
+@keyframes vr-flat { from { transform: translateZ(var(--z)); } }
+@media (prefers-reduced-motion: reduce) { .opt.vl, .opt.vl .vl-b, .visa-r span, .visa-r i { animation: none !important; transition: none; } }
 
 /* upload */
 .drop { border: 1.5px dashed var(--muted); border-radius: var(--r); padding: 32px; text-align: center; color: var(--muted); cursor: pointer; transition: border-color .15s, background .15s; }
@@ -2018,6 +2051,23 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
 .paja.on .spin { display: none; }
 .paja.on .paja-t { flex-direction: column; align-items: flex-start; }
 @media (max-width: 640px) { .paja:has(.paja-b) { flex-direction: column; align-items: stretch; } .paja-b { width: 100%; height: 204px; } .paja.on .paja-t { flex-direction: row; align-items: center; } }
+/* moduulien kirjahylly: napit ovat kirjojen selkiä, 3D piirtyy samoihin kohtiin */
+.kh { position: relative; overflow: hidden; border-radius: var(--r2); background: #D5DBE1; }
+.kh-c { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.kh-r { display: flex; align-items: flex-end; gap: 3px; padding: 0 20px 10px; position: relative; }
+.kh-r::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 0; height: 10px; border-radius: 4px; background: #5F8E95; }
+.kh-k { flex: none; padding: 0; border: 0; border-radius: 4px; background: var(--c); color: var(--t); font: 700 16px var(--sans, inherit); cursor: pointer; display: grid; place-items: center; overflow: hidden; }
+.kh-k span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
+.kh-k[aria-pressed='true'] { outline: 3px solid var(--text); outline-offset: 1px; }
+.kh[data-kh] .kh-r::after { opacity: 0; }
+.kh[data-kh] .kh-k { opacity: 0; }
+.kh[data-kh] .kh-k:focus-visible { opacity: 1; background: none; color: transparent; outline: 3px solid var(--text); outline-offset: 1px; z-index: 1; }
+.kh-i { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; min-height: 48px; margin-top: 12px; }
+/* jakson vaihtuminen: kansiot koko näytöllä */
+.kansiot { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; background: var(--bg); animation: kan-in .16s var(--out); transition: opacity .24s ease; cursor: pointer; }
+.kansiot.off { opacity: 0; pointer-events: none; }
+.kansiot-c { max-width: 100%; }
+@keyframes kan-in { from { opacity: 0; } }
 .lennokki { position: fixed; z-index: 60; pointer-events: none; opacity: 0; }
 .kuu-dots { display: flex; gap: 6px; margin: 8px 0 24px; }
 .kuu-dots i { flex: 1; height: 6px; border-radius: 99px; background: var(--card3); transition: background .2s ease; }

@@ -179,6 +179,9 @@ export class Engine {
     ctx.drawImage(this.gl.domElement, 0, this.gl.domElement.height - cv.height, cv.width, cv.height, 0, 0, cv.width, cv.height);
   }
 
+  /** Montako näkymää pitää moottoria varattuna lepotilassa. */
+  hold = 0;
+
   add(p: Play) {
     clearTimeout(this.rest);
     this.plays.add(p);
@@ -188,7 +191,7 @@ export class Engine {
   /** Pitää moottorin valmiina vielä hetken, jos mikään ei liiku. */
   keep(ms: number) {
     clearTimeout(this.rest);
-    if (!this.plays.size) this.rest = window.setTimeout(() => this.dispose(), ms);
+    if (!this.plays.size && !this.hold) this.rest = window.setTimeout(() => this.dispose(), ms);
   }
 
   drop(p: Play) {

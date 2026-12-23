@@ -86,9 +86,10 @@ export function stageOn(host: HTMLElement, cls: string, w: number, h: number, k:
       root.visible = false;
       s.target.position.set(0, 0, 0);
     },
-    close() {
+    /** `still` = viimeinen kuva jää näkyviin. */
+    close(still = false) {
       e.scene.remove(root);
-      cv.remove();
+      if (!still) cv.remove();
       root.traverse((o) => {
         const m = o as Mesh;
         m.geometry?.dispose();

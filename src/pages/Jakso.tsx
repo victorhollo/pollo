@@ -1,5 +1,6 @@
 // Jakson aloitus: moduulit LOPS-listasta, palkit ja koeviikon päivät.
 import { useEffect, useState } from 'react';
+import { useKansiot } from '../lib/kansiot';
 import { toast } from '../App';
 import { DatePick } from '../components/DatePick';
 import { LukkariEdit } from '../components/Lukkari';
@@ -37,6 +38,8 @@ export function JaksoPage({ k, osa }: { k?: string; osa?: string }) {
     if (osa === 'lukujarjestys') document.getElementById('lj-h')?.scrollIntoView({ block: 'start' });
   }, [osa]);
   const [key, setKey] = useState(k ?? d.settings.current ?? guessJakso());
+  const cur = d.settings.current;
+  const vaihda = useKansiot(cur ? parseJakso(cur).n : null, parseJakso(key).n, key !== cur && !!d.settings.startYear);
   const [q, setQ] = useState('');
   const [custom, setCustom] = useState<{ code: string; name: string } | null>(null);
   const first = !d.settings.startYear;
@@ -254,9 +257,12 @@ export function JaksoPage({ k, osa }: { k?: string; osa?: string }) {
             className="btn go big"
             disabled={!d.settings.startYear}
             onClick={() => {
+              const label = jaksoLabel(d, key);
               updateSettings({ current: key });
-              toast(`${jaksoLabel(d, key)} aloitettu.`);
-              go('');
+              vaihda(() => {
+                toast(`${label} aloitettu.`);
+                go('');
+              });
             }}
           >
             Aloita tämä jakso

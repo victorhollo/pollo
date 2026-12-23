@@ -1,4 +1,5 @@
 // Opinnot: opintopisteet, suunnitelma jaksoittain, päättöarvosanojen arvio ja YO-kokeiden kokoonpano.
+import { Kirjahylly } from '../components/Kirjahylly';
 import { useData, type Data } from '../lib/db';
 import { fmtAvg } from '../lib/grades';
 import { aineittain, OPPIMAARA, PAIKALLINEN_OP, ryhmaOf, suunnitelma, VALINNAISET_MIN, yhteensa, yoKokoonpano, type ModInfo, type Tila } from '../lib/opinnot';
@@ -240,6 +241,7 @@ export function OpinnotPage() {
       ) : (
         <>
           <Kpis d={d} current={current} />
+          <Kirjahylly d={d} />
           <Suunnitelma d={d} current={current} />
           <Aineittain d={d} current={current} />
           <Yo d={d} />

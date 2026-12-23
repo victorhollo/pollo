@@ -1,9 +1,10 @@
 // Visan tekeminen: monivalinta, aukko (kirjoita puuttuva sana) ja avoin kysymys (tekoäly pisteyttää).
 // Lopuksi väärin menneet ehdotetaan korteiksi.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { toast } from '../App';
 import { gapRight, gradeOpen, hasKey } from '../lib/ai';
 import { addCardsUndo, type QuizQ } from '../lib/db';
+import { Ikoni } from './Ikoni';
 import { Koepaperi } from './Koepaperi';
 
 export type QQ = QuizQ & { pageId?: string };
@@ -17,6 +18,23 @@ interface Resp {
 }
 
 const maxOf = (q: QQ) => (q.kind === 'avoin' ? (q.max ?? 2) : 1);
+/** Laatan paksuus: ohuita kerroksia, jotta pyöreät kulmatkin ovat kolmiulotteisia. */
+const LAYERS = [2, 4, 6, 8, 10, 12, 14];
+
+/** Tulosrivi: kysymykset lentävät laattoina paikoilleen ja litistyvät tavalliseksi kaavioksi. */
+function Tulosrivi({ marks }: { marks: ('ok' | 'osa' | 'no')[] }) {
+  const n = (m: string) => marks.filter((x) => x === m).length;
+  return (
+    <div className="visa-r" style={{ '--n': marks.length } as CSSProperties} role="img" aria-label={`Oikein ${n('ok')}, osittain ${n('osa')}, väärin ${n('no')}`}>
+      {marks.map((m, i) => (
+        <span key={i} className={m} style={{ '--i': i } as CSSProperties}>
+          {[8, 6, 4, 2, 0].map((z) => <i key={z} style={{ '--z': `${-z}px` } as CSSProperties} />)}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 const fmt = (n: number) => n.toLocaleString('fi-FI');
 const rightText = (q: QQ) => (q.kind ? (q.text ?? '').split('/')[0].trim() : q.options[q.answer]);
 
@@ -74,6 +92,7 @@ export function QuizRun({ qs, pageId, again, fresh, onFinish, koe }: { qs: QQ[];
   if (finished) {
     const wrong = qs.map((x, k) => ({ x, k })).filter(({ k }) => (rs[k]?.points ?? 0) < (rs[k]?.max ?? 1));
     const sel = pick ?? wrong.map(() => true);
+    const marks = qs.map((x, k): 'ok' | 'osa' | 'no' => ((rs[k]?.points ?? 0) >= maxOf(x) ? 'ok' : (rs[k]?.points ?? 0) > 0 ? 'osa' : 'no'));
     const add = () => {
       const list = wrong
         .filter((_, j) => sel[j])
@@ -89,12 +108,13 @@ export function QuizRun({ qs, pageId, again, fresh, onFinish, koe }: { qs: QQ[];
     return (
       <div className="stack fc-wrap">
         <div className={'card dark' + (koe ? ' kp-c' : '')}>
-          {koe && <Koepaperi name={koe} points={fmt(points)} max={total} marks={qs.map((x, k) => ((rs[k]?.points ?? 0) >= maxOf(x) ? 'ok' : (rs[k]?.points ?? 0) > 0 ? 'osa' : 'no'))} />}
+          {koe && <Koepaperi name={koe} points={fmt(points)} max={total} marks={marks} />}
           <div className="kp-r">
           <div className="muted small">Tulos</div>
           <div className="big-num">
             {fmt(points)}/{total}{allMc ? '' : ' p'}
           </div>
+          {!koe && <Tulosrivi marks={marks} />}
           <div className="muted">{points === total ? 'Täydet pisteet.' : points / total >= 0.7 ? 'Hyvä. Katso vielä väärät alta.' : 'Kertaa väärät alta ja yritä uudelleen.'}</div>
           {koe && <p className="muted small kp-note">Leiman arvosana on Pöllön arvio pisteistä. Oma opettajasi voi käyttää toista asteikkoa.</p>}
           <div className="row gap24">
@@ -142,16 +162,28 @@ export function QuizRun({ qs, pageId, again, fresh, onFinish, koe }: { qs: QQ[];
           <div className="q">{q.q}</div>
         </div>
         {!q.kind ? (
-          <div className="opts">
+          <div className="opts vls" key={i}>
             {q.options.map((o, k) => (
               <button
                 key={k}
-                className={`opt ${answered && k === q.answer ? 'right' : ''} ${answered && k === r.pick && k !== q.answer ? 'wrong' : ''}`}
+                className={`opt vl ${answered ? (k === q.answer ? 'right' : k === r.pick ? 'wrong' : 'off') : ''}`}
+                style={{ '--i': k } as CSSProperties}
                 disabled={answered}
                 onClick={() => put({ pick: k, points: k === q.answer ? 1 : 0, max: 1, done: true })}
               >
-                <span className="k">{k + 1}</span>
-                {o}
+                <span className="vl-b">
+                  {LAYERS.map((z) => <i key={z} style={{ transform: `translateZ(${-z}px)` }} aria-hidden="true" />)}
+                  <span className="vl-f">
+                    <span className="k">{k + 1}</span>
+                    {o}
+                  </span>
+                  {answered && k === q.answer && (
+                    <span className="vl-t" aria-hidden="true">
+                      <Ikoni n="ok" s={20} />
+                      {o}
+                    </span>
+                  )}
+                </span>
               </button>
             ))}
           </div>

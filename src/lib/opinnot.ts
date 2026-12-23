@@ -30,7 +30,7 @@ export function lopsInfo(subjectCode: string, moduleCode: string): { op: number;
   return hit ? { op: hit[3], laji: hit[2] ? 'pakollinen' : 'valtakunnallinen' } : { op: PAIKALLINEN_OP, laji: 'paikallinen' };
 }
 
-const jaksoNum = (k: string) => {
+export const jaksoNum = (k: string) => {
   const { year, n } = parseJakso(k);
   return year * 10 + n;
 };
