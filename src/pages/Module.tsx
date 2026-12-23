@@ -1,4 +1,5 @@
 import { isLukio } from '../lib/taso';
+import { Kalenteri } from '../components/Kalenteri';
 import { Kysymykset } from '../components/Kysymykset';
 import { startFocus } from '../lib/focus';
 import { useEffect, useRef, useState } from 'react';
@@ -219,7 +220,9 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
         </div>
       </div>
       <div className="mod-head" style={hueStyle(s?.hue)}>
-        <div>
+        <div className="mod-t">
+          {(daysTo(exam) ?? -1) >= 0 && <Kalenteri small date={exam!} days={daysTo(exam)!} />}
+          <div>
           <div className="eyebrow">
             {s?.name}
             {m.jakso ? ` · ${jaksoLabel(d, m.jakso)}` : ''}
@@ -234,6 +237,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
             {cc.total > 0 ? ` · muisti ${pct(mem)}` : ''}
             {ex ? ` · ${ex.toLowerCase()}` : exam ? ` · koe oli ${new Date(exam).toLocaleDateString('fi-FI')}` : ''}
             {m.grade != null ? ` · arvosana ${m.grade}` : ''}
+          </div>
           </div>
         </div>
         {(cc.total > 0 || bare.length > 0) && (

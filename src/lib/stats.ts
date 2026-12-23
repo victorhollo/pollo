@@ -142,6 +142,29 @@ export function bestStreak(d: Data): number {
   return best;
 }
 
+export interface Mitali {
+  n: 7 | 30 | 100;
+  /** Montako kertaa putki on yltänyt tähän. */
+  times: number;
+  /** Ensimmäinen ja viimeisin saantipäivä. */
+  first?: number;
+  last?: number;
+  /** Nykyinen putki. */
+  now: number;
+}
+
+/** Putken mitalit: päivät, joina 7, 30 tai 100 päivän putki on täyttynyt. */
+export function medals(d: Data, at = Date.now()): Mitali[] {
+  const days = [...answersByDay(d).keys()].sort((a, b) => a - b), now = streak(d, at);
+  const got: Record<number, number[]> = { 7: [], 30: [], 100: [] };
+  let run = 0;
+  days.forEach((t, i) => {
+    run = i && addDays(days[i - 1], 1) === t ? run + 1 : 1;
+    got[run]?.push(t);
+  });
+  return ([7, 30, 100] as const).map((n) => ({ n, times: got[n].length, first: got[n][0], last: got[n].at(-1), now }));
+}
+
 /** Vastaukset aikavälillä [from, to): kortit + visakysymykset. */
 export function answersIn(d: Data, from: number, to: number): number {
   let n = 0;

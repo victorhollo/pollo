@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Card, Data } from './db';
-import { activity, answersIn, bestStreak, forecast, level, streak, subjectMemory, weekAnswers } from './stats';
+import { activity, answersIn, bestStreak, forecast, level, medals, streak, subjectMemory, weekAnswers } from './stats';
 
 const NOW = new Date(2026, 11, 15, 14, 30); // tiistai 15.12.2026
 const at = (m: number, day: number, h = 12) => +new Date(2026, m - 1, day, h);
@@ -111,5 +111,16 @@ describe('tilastot', () => {
     expect(m[0].mem!).toBeLessThan(0.5);
     expect(m[1].mem!).toBeGreaterThan(0.9);
     expect(m[2].mem).toBeNull();
+  });
+});
+
+describe('mitalit', () => {
+  it('laskee täyttyneet putket ja nykyisen putken', () => {
+    const now = new Date(2026, 11, 20, 12).getTime(), day = (n: number) => new Date(2026, 11, 20 - n, 12).getTime();
+    // 8 päivää putkeen nyt, sitä ennen tauko ja 31 päivän putki
+    const days = [...Array.from({ length: 8 }, (_, i) => i), ...Array.from({ length: 31 }, (_, i) => i + 10)];
+    const m = medals({ log: days.map((n) => ({ at: day(n) })), quizzes: [] } as never, now);
+    expect(m.map((x) => [x.n, x.times, x.now])).toEqual([[7, 2, 8], [30, 1, 8], [100, 0, 8]]);
+    expect(new Date(m[0].last!).getDate()).toBe(19);
   });
 });

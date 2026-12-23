@@ -59,7 +59,7 @@ export function Harjoituskoe({ moduleId }: { moduleId: string }) {
         {days !== null && days >= 0 ? ` Koe ${days === 0 ? 'tänään' : days === 1 ? 'huomenna' : `${days} päivän päästä`}.` : ''}
       </p>
       {start && qs.length > 0 && !prog ? (
-        <QuizRun key={run} qs={qs} again={() => setRun((r) => r + 1)} fresh={() => (setStart(false), void make())} />
+        <QuizRun key={run} qs={qs} koe={`${m.code} ${m.name}`.trim()} again={() => setRun((r) => r + 1)} fresh={() => (setStart(false), void make())} />
       ) : (
         <div className="card empty">
           {prog ? (

@@ -2,7 +2,7 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { OwlSceneProps } from '../three/OwlScene';
 
-type OwlMood = 'lepo' | 'mietti' | 'ilo';
+export type OwlMood = 'lepo' | 'mietti' | 'ilo' | 'uni';
 
 /** Litteä pöllö: pienet koot ja vara, jos 3D ei toimi. */
 export function Owl({ mood = 'lepo', size = 96 }: { mood?: OwlMood; size?: number }) {
@@ -48,9 +48,20 @@ export function useIdle() {
   return on;
 }
 
+/** Kuun vaihe: 0 = uusikuu, 1 = täysikuu. */
+export function Kuu({ share }: { share: number }) {
+  const k = Math.min(1, Math.max(0, share)), rx = 9 * Math.abs(1 - 2 * k);
+  return (
+    <svg className="kuuv" viewBox="-10 -10 20 20" aria-hidden="true">
+      <circle r="9" className="kuuv-d" />
+      {k > 0.01 && <path className="kuuv-l" d={`M0 -9A9 9 0 0 1 0 9A${rx.toFixed(2)} 9 0 0 ${k > 0.5 ? 1 : 0} 0 -9Z`} />}
+    </svg>
+  );
+}
+
 /** Kolmiulotteinen pöllö. Pienessä tilassa (alle 90 px) ja ilman WebGL:ää näkyy litteä pöllö. */
-export function Owl3D({ mood = 'lepo', size = 200, home, oksa }: { mood?: OwlMood; size?: number; home?: OwlSceneProps['home']; oksa?: boolean }) {
-  const fill = !!home || !!oksa; // koko tulee paneelista (styles.css)
+export function Owl3D({ mood = 'lepo', size = 200, home, oksa, kuu }: { mood?: OwlMood; size?: number; home?: OwlSceneProps['home']; oksa?: boolean; kuu?: OwlSceneProps['kuu'] }) {
+  const fill = !!home || !!oksa || !!kuu; // koko tulee paneelista (styles.css)
   const box = useRef<HTMLDivElement>(null);
   const idle = useIdle();
   const [ready, setReady] = useState(false);
@@ -60,13 +71,14 @@ export function Owl3D({ mood = 'lepo', size = 200, home, oksa }: { mood?: OwlMoo
   }, []);
   const fail = () => setFlat(true);
   return (
-    <div ref={box} className={(home ? 'owl3 owl3-home' : oksa ? 'owl3 owl3-oksa' : 'owl3') + (ready && !flat ? ' on' : '')} style={fill ? undefined : { width: size, height: size }} aria-hidden="true">
+    <div ref={box} className={(home ? 'owl3 owl3-home' : kuu ? 'owl3 owl3-kuu' : oksa ? 'owl3 owl3-oksa' : 'owl3') + (ready && !flat ? ' on' : '')} style={fill ? undefined : { width: size, height: size }} aria-hidden="true">
       {(!fill || flat) && <Owl mood={mood} size={fill ? 112 : size} />}
+      {kuu && flat && <Kuu share={kuu.share} />}
       {idle && !flat && (
         <Safe onFail={fail}>
           <Suspense fallback={null}>
             {/* uusi piirtopinta, kun pino muuttuu: vanhaa ei voi käyttää uudelleen */}
-            <Scene key={home ? `${home.due}-${Math.round(home.share * 100)}` : 'yksin'} mood={mood} home={home} oksa={oksa} onReady={() => setReady(true)} onFail={fail} />
+            <Scene key={home ? `${home.due}-${Math.round(home.share * 100)}` : 'yksin'} mood={mood} home={home} oksa={oksa} kuu={kuu} onReady={() => setReady(true)} onFail={fail} />
           </Suspense>
         </Safe>
       )}

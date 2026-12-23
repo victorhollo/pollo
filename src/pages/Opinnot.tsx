@@ -2,6 +2,7 @@
 import { useData, type Data } from '../lib/db';
 import { fmtAvg } from '../lib/grades';
 import { aineittain, OPPIMAARA, PAIKALLINEN_OP, ryhmaOf, suunnitelma, VALINNAISET_MIN, yhteensa, yoKokoonpano, type ModInfo, type Tila } from '../lib/opinnot';
+import { useMorph } from '../lib/morph';
 import { href } from '../lib/router';
 import { SubTabs } from '../components/ui';
 import { guessJakso } from './Jakso';
@@ -25,7 +26,7 @@ function Kpis({ d, current }: { d: Data; current: string }) {
   const rows = aineittain(d, current).filter((r) => r.avg !== null);
   const arviot = rows.map((r) => pyorista(r.avg!));
   const ka = arviot.length ? arviot.reduce((a, b) => a + b, 0) / arviot.length : null;
-  const pct = (n: number) => `${Math.min(100, (n / OPPIMAARA) * 100)}%`;
+  const m3 = useMorph<HTMLDivElement>('blocks');
   return (
     <section className="card dark op-kpis" aria-label="Yhteenveto">
       <div className="ti-kpis">
@@ -58,12 +59,13 @@ function Kpis({ d, current }: { d: Data; current: string }) {
           <p className="muted small">{ka === null ? 'Arvosanoista moduulien sivuilla' : `${rows.length} aineen päättöarvosanoista`}</p>
         </div>
       </div>
-      <div className="op-bar" role="img" aria-label={`Suoritettu ${y.done} op, suunniteltu yhteensä ${y.planned} op, oppimäärä ${OPPIMAARA} op`}>
-        <span className="pl" style={{ width: pct(y.planned) }} />
-        <span className="dn" style={{ width: pct(y.done) }} />
+      <div className="op-w" ref={m3.ref} role="img" aria-label={`Suoritettu ${y.done} op, suunniteltu yhteensä ${y.planned} op, oppimäärä ${OPPIMAARA} op`}>
+        {Array.from({ length: OPPIMAARA }, (_, i) => (
+          <i key={i} className={i < y.done ? 'dn' : i < y.planned ? 'pl' : 'no'} />
+        ))}
       </div>
       <p className="op-bar-k small">
-        <span><i className="dn" /> suoritettu</span>
+        <span><i className="dn" /> suoritettu, 1 ruutu = 1 op</span>
         <span><i className="pl" /> suunniteltu</span>
         <span className="muted">{y.planned >= OPPIMAARA ? 'Suunnitelma riittää 150 opintopisteeseen.' : `Suunnitelmasta puuttuu vielä ${op(OPPIMAARA - y.planned)}.`}</span>
       </p>

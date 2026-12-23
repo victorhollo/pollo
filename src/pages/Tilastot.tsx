@@ -1,6 +1,7 @@
 // Tilastot: putki, viikon vastaukset, aktiivisuuskalenteri, tulevat päivät, korttien tila, aineiden muisti ja arvosanat.
 // Kaikki lasketaan omista tiedoista tässä laitteessa.
 import { useEffect, useRef, useState, type PointerEvent as PE, type ReactNode } from 'react';
+import { Mitalit } from '../components/Mitalit';
 import { useMorph, useRoll, useSeen } from '../lib/morph';
 import { liveCards, livePages, useData, type Data } from '../lib/db';
 import { average, fmtAvg, overall } from '../lib/grades';
@@ -53,7 +54,7 @@ function useTip() {
   return { box, show, leave, view };
 }
 
-function Luku({ v }: { v: string | number }) {
+export function Luku({ v }: { v: string | number }) {
   return (
     <span className="num" ref={useRoll<HTMLSpanElement>(String(v))}>
       {String(v)}
@@ -503,6 +504,7 @@ export function TilastotPage() {
       <SubTabs items={[['tilastot', 'Tilastot'], ['viikko', 'Viikko']]} on="tilastot" label="Tilastot" />
       <Kpis d={d} />
       <Heat d={d} />
+      <Mitalit d={d} />
       <Opiskelu d={d} />
       <div className="ti-two">
         <Forecast d={d} />

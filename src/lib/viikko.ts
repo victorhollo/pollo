@@ -27,6 +27,8 @@ export function viikko(d: Data, now = Date.now()) {
     from,
     answers: answersIn(d, from, to),
     prev: answersIn(d, from - 7 * DAY, from),
+    /** Vastaukset päivittäin, vanhin ensin. */
+    week: Array.from({ length: 7 }, (_, i) => ({ t: from + i * DAY + DAY / 2, n: answersIn(d, from + i * DAY, from + (i + 1) * DAY) })),
     correct: log.length ? Math.round((log.filter((l) => l.rating > 1).length / log.length) * 100) : null,
     days: new Set([...log.map((l) => start(l.at)), ...d.quizzes.filter((q) => inWeek(q.at)).map((q) => start(q.at))]).size,
     newCards: liveCards(d).filter((c) => inWeek(c.created)).length,

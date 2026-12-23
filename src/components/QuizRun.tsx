@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from '../App';
 import { gapRight, gradeOpen, hasKey } from '../lib/ai';
 import { addCardsUndo, type QuizQ } from '../lib/db';
+import { Koepaperi } from './Koepaperi';
 
 export type QQ = QuizQ & { pageId?: string };
 interface Resp {
@@ -19,7 +20,7 @@ const maxOf = (q: QQ) => (q.kind === 'avoin' ? (q.max ?? 2) : 1);
 const fmt = (n: number) => n.toLocaleString('fi-FI');
 const rightText = (q: QQ) => (q.kind ? (q.text ?? '').split('/')[0].trim() : q.options[q.answer]);
 
-export function QuizRun({ qs, pageId, again, fresh, onFinish }: { qs: QQ[]; pageId?: string; again: () => void; fresh?: () => void; onFinish?: (points: number, max: number) => void }) {
+export function QuizRun({ qs, pageId, again, fresh, onFinish, koe }: { qs: QQ[]; pageId?: string; again: () => void; fresh?: () => void; onFinish?: (points: number, max: number) => void; /** Harjoituskoe: moduulin nimi, tulos näytetään koepaperina. */ koe?: string }) {
   const [i, setI] = useState(0);
   const [rs, setRs] = useState<Resp[]>([]);
   const [draft, setDraft] = useState('');
@@ -87,15 +88,19 @@ export function QuizRun({ qs, pageId, again, fresh, onFinish }: { qs: QQ[]; page
     };
     return (
       <div className="stack fc-wrap">
-        <div className="card dark">
+        <div className={'card dark' + (koe ? ' kp-c' : '')}>
+          {koe && <Koepaperi name={koe} points={fmt(points)} max={total} marks={qs.map((x, k) => ((rs[k]?.points ?? 0) >= maxOf(x) ? 'ok' : (rs[k]?.points ?? 0) > 0 ? 'osa' : 'no'))} />}
+          <div className="kp-r">
           <div className="muted small">Tulos</div>
           <div className="big-num">
             {fmt(points)}/{total}{allMc ? '' : ' p'}
           </div>
           <div className="muted">{points === total ? 'Täydet pisteet.' : points / total >= 0.7 ? 'Hyvä. Katso vielä väärät alta.' : 'Kertaa väärät alta ja yritä uudelleen.'}</div>
+          {koe && <p className="muted small kp-note">Leiman arvosana on Pöllön arvio pisteistä. Oma opettajasi voi käyttää toista asteikkoa.</p>}
           <div className="row gap24">
             <button className="btn go" onClick={again}>Tee uudelleen</button>
             {fresh && <button className="btn" onClick={fresh}>Uudet kysymykset</button>}
+          </div>
           </div>
         </div>
         {wrong.length > 0 && (

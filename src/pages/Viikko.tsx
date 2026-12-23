@@ -4,13 +4,37 @@ import { hmin } from '../lib/focus';
 import { shortDay } from '../lib/laksyt';
 import { href } from '../lib/router';
 import { SubTabs } from '../components/ui';
+import { useMorph } from '../lib/morph';
 import { minutesFor, plural } from '../lib/stats';
+import { Luku } from './Tilastot';
 import { pageTitle } from '../lib/title';
 import { viikko } from '../lib/viikko';
 
 const dm = (t: number) => new Date(t).toLocaleDateString('fi-FI', { day: 'numeric', month: 'numeric' });
 const wd = (t: number) => new Date(t).toLocaleDateString('fi-FI', { weekday: 'long' });
 const KIND = { kokeet: 'Koe', yo: 'YO', laksyt: 'Läksy' } as const;
+
+const wds = (t: number) => new Date(t).toLocaleDateString('fi-FI', { weekday: 'short' });
+
+/** Viikko päivä kerrallaan: kortit putoavat pinoihin ja asettuvat pylväiksi. */
+function Paivat({ week }: { week: { t: number; n: number }[] }) {
+  const m3 = useMorph<HTMLOListElement>('decks');
+  const max = Math.max(...week.map((x) => x.n));
+  return (
+    <ol className="ti-fc vk-fc" ref={m3.ref}>
+      {week.map((x, i) => (
+        <li key={x.t} className={i === 6 ? 'now' : ''}>
+          <span className="sr">{`${i === 6 ? 'Tänään' : wd(x.t)}: ${plural(x.n, 'vastaus', 'vastausta')}`}</span>
+          <span className="plot" aria-hidden="true">
+            {x.n > 0 && <b className="val">{x.n}</b>}
+            {x.n > 0 && <span className="bar" style={{ height: `${Math.max(5, (x.n / max) * 100)}%` }} />}
+          </span>
+          <span className="lab" aria-hidden="true">{i === 6 ? 'tänään' : wds(x.t)}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 export function ViikkoPage() {
   const d = useData()!;
@@ -44,12 +68,13 @@ export function ViikkoPage() {
           <p className="muted">Viikko oli hiljainen. Yksikin lyhyt kertaus tai muistiinpano näkyy täällä ensi kerralla.</p>
         ) : (
           <>
+            {past.answers > 0 && <Paivat week={past.week} />}
             <dl className="vk-stats">
               {stats.map(([k, v, note]) => (
                 <div key={k}>
                   <dt>{k}</dt>
                   <dd>
-                    <span className="num">{v}</span>
+                    <Luku v={v} />
                     {note && <span className="small muted">{note}</span>}
                   </dd>
                 </div>

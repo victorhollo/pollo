@@ -1,4 +1,5 @@
 // Päänäkymä B "Arkki": tänään-palsta + jakson moduulit numeroituna arkilla + muistiaikajana (koko lukio).
+import { MitaliJuhla } from '../components/Mitalit';
 import { TuntiKysymykset } from '../components/Kysymykset';
 import { BackupNudge } from '../components/BackupNudge';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
@@ -163,6 +164,7 @@ export function Home() {
         </div>
       )}
       <Ensiaskeleet mods={nowMods} />
+      <MitaliJuhla d={d} />
       {soon && <ExamPlan d={d} head={<ExamBanner exams={exams} />} />}
       {/* koe on tärkeämpi kuin varmuuskopio */}
       {soon && <BackupNudge />}

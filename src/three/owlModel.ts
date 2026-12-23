@@ -48,6 +48,8 @@ const geometry = () =>
       beak: sculpt((x, y, z) => smin(b1(x, y, z), b2(x, y, z), 0.07), [0, 0, 0.07], 48, 40),
     };
   })());
+/** Muovailee pöllön valmiiksi joutilaana hetkenä. */
+export const prebuildOwl = () => void geometry();
 
 /* ---------- pinta ---------- */
 /** Pää kääntyy kiertämällä samaa pintaa: kaulan kohdalla kierto alkaa vähitellen. */

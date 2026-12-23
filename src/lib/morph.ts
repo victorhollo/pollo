@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { Kind } from '../three/morph';
 
 let gl: boolean | undefined;
-const hasGL = () => {
+export const hasGL = () => {
   if (gl !== undefined) return gl;
   try {
     const c = document.createElement('canvas').getContext('webgl2');
@@ -13,10 +13,10 @@ const hasGL = () => {
     return (gl = false);
   }
 };
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Kutsuu kerran, kun elementistä näkyy kunnolla. */
-function onSeen(el: Element, go: () => void) {
+export function onSeen(el: Element, go: () => void) {
   const io = new IntersectionObserver(
     ([e]) => {
       if (!e.isIntersecting || (e.intersectionRatio < 0.45 && e.intersectionRect.height < innerHeight * 0.4)) return;
@@ -33,6 +33,20 @@ function onSeen(el: Element, go: () => void) {
  * Elementin `data-m3`: `wait` = piilossa, `on` = 3D piirtää palat, `done` = tavallinen kaavio.
  * Jos 3D ei lataudu hetkessä tai laite ei osaa sitä, tavallinen kaavio näkyy heti.
  */
+/** Valmistelee 3D:n joutilaana hetkenä juuri ennen kuin sitä tarvitaan. */
+export function usePrewarm(soon: boolean) {
+  useEffect(() => {
+    if (!soon || calm() || !hasGL()) return;
+    const go = () => void Promise.all([import('../three/morph'), import('../three/owlModel')]).then(([m, owl]) => (m.warm(), setTimeout(owl.prebuildOwl, 60))).catch(() => {});
+    if (!window.requestIdleCallback) {
+      const t = setTimeout(go, 700); // Safari: odota, että kortti ehtii lentää
+      return () => clearTimeout(t);
+    }
+    const id = requestIdleCallback(go, { timeout: 3000 });
+    return () => cancelIdleCallback(id);
+  }, [soon]);
+}
+
 export function useMorph<T extends HTMLElement>(kind: Kind, delay = 0) {
   const ref = useRef<T>(null);
   const [round, setRound] = useState(0);

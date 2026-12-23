@@ -1,5 +1,6 @@
 // YO-tila: kirjoitettavat aineet ja päivät, viikkosuunnitelma YO-päivään ja aineiden kokonaiskuva.
 import { useState } from 'react';
+import { Kalenteri } from '../components/Kalenteri';
 import { DatePick, longDay } from '../components/DatePick';
 import { Ring, SubTabs, memClass, pct } from '../components/ui';
 import { cardsOfModule, jaksoLabel, pagesOf, updateSubject, useData, type Data, type Subject } from '../lib/db';
@@ -57,10 +58,13 @@ export function YoPage() {
       <h1 className="h1">YO-kokeet</h1>
       <SubTabs items={[['opinnot', 'Opinnot'], ['yo', 'YO-kokeet']]} on="yo" label="Opinnot" />
       {first ? (
+        <div className="yo-eka">
+        <Kalenteri date={first.date} days={first.days} />
         <p className="lead">
           Ensimmäinen koe on {inDays(first.days)}: <b>{first.s.name}</b>
           {examsOf(first.s.code).length > 1 ? `, ${EXAM_NAME[first.exam]}` : ''} {longDay(first.date)}.
         </p>
+        </div>
       ) : (
         <p className="lead">Merkitse aineet, jotka kirjoitat. Pöllö tekee kertaussuunnitelman ja ajastaa kortit YO-päivään.</p>
       )}

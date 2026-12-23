@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { MitaliJuhla } from '../components/Mitalit';
 import { toast } from '../App';
 import { CardEdit } from '../components/CardEdit';
 import { CardImg } from '../components/CardImg';
@@ -7,6 +8,8 @@ import { MathText } from '../components/MathText';
 import { betterCard, hintCard, mnemonic, type QA } from '../lib/apuri';
 import { LiveMd, useStream } from '../components/Live';
 import { flip, frontOf } from '../lib/flip';
+import { fly } from '../lib/fly';
+import { useMorph, usePrewarm } from '../lib/morph';
 import { Owl3D } from '../components/Owl';
 import { explainCard, hasKey, sameTaskNewNumbers, type TaskVariant } from '../lib/ai';
 import { addCardsUndo, deleteCard, getData, liveCards, logReview, moduleOfPage, restoreCard, setPaused, subjectOf, undoReview, updateCard, updatePage, useData, type Card } from '../lib/db';
@@ -28,13 +31,44 @@ export const LEECH = 4;
 const TYPE_KEY = 'pollo.kirjoita';
 
 type Step = { queue: string[]; done: number; again: number; shown: boolean; marks: Mark[]; undo: () => void };
-type Mark = { id: string; g: number };
+/** `back` = kortti palasi vielä pakkaan. */
+type Mark = { id: string; g: number; back?: boolean };
 type Help = 'vihje' | 'selitys' | 'muisti';
 const HELP: Record<Help, [title: string, busy: string]> = {
   vihje: ['Vihje', 'Mietitään vihjettä…'],
   selitys: ['Selitys', 'Selitetään…'],
   muisti: ['Muistisääntö', 'Keksitään muistisääntöä…'],
 };
+
+/** Pieni 3D-korttipino. Uusi kortti näkyy vasta, kun lentävä kortti laskeutuu. */
+function Pino({ n, ref, back = false }: { n: number; ref: React.Ref<HTMLSpanElement>; back?: boolean }) {
+  const first = useRef(true);
+  useEffect(() => void (first.current = false), []);
+  return (
+    <span className={'pino' + (back ? ' pino-b' : '')} aria-hidden="true" ref={ref}>
+      <i className="pohja" />
+      {Array.from({ length: Math.min(12, n) }, (_, i) => (
+        <i key={i} className={first.current ? '' : 'uusi'} style={{ '--i': i } as React.CSSProperties} />
+      ))}
+    </span>
+  );
+}
+
+/** Arviot yhteensä: korttipinot, jotka jaetaan rinnakkain palkiksi. */
+function Jako({ marks }: { marks: Mark[] }) {
+  const m3 = useMorph<HTMLDivElement>('piles', 0.35);
+  const rows = [4, 3, 2, 1].map((g) => ({ g, n: marks.filter((m) => m.g === g).length })).filter((x) => x.n);
+  return (
+    <div className="rv-split">
+      <div className="rv-bar" aria-hidden="true" ref={m3.ref}>
+        {rows.map((x) => <i key={x.g} className={`g${x.g}`} data-n={x.n} style={{ flexGrow: x.n }} />)}
+      </div>
+      <ul>
+        {rows.map((x) => <li key={x.g} className={`g${x.g}`}><b>{x.n}</b> {GRADES.find((y) => y.g === x.g)!.label}</li>)}
+      </ul>
+    </div>
+  );
+}
 
 export function Review({ query }: { query: URLSearchParams }) {
   const d = useData()!;
@@ -86,6 +120,7 @@ export function Review({ query }: { query: URLSearchParams }) {
   const steps = useRef<Step[]>([]);
   const [, bump] = useState(0);
   const total = useRef(queue.length);
+  usePrewarm(queue.length > 0 && queue.length <= 2); // tulospinot valmiiksi ennen viimeistä korttia
   const ctrl = useRef<AbortController | null>(null);
   const altCtrl = useRef<AbortController | null>(null);
   const cur = queue[0] ? parseKey(queue[0]) : null;
@@ -199,7 +234,7 @@ export function Review({ query }: { query: URLSearchParams }) {
     setShown(true);
   };
   /** soft = napilla tai pyyhkäisyllä arvioitu: seuraava kortti nousee esiin. Näppäimillä vaihto on heti. */
-  const rate = (g: number, soft = false) => {
+  const rate = (g: number, soft = false, dx = 0) => {
     if (!card || !srs) return;
     const key = queue[0];
     clear();
@@ -211,8 +246,9 @@ export function Review({ query }: { query: URLSearchParams }) {
       push(() => undoReview(key, before, at));
       requeue = next.due < Date.now() + 20 * 60000;
     } else push(() => {});
+    fly(fcRef.current, (requeue ? deck : saved).current, requeue, dx);
     setDone((n) => n + 1);
-    setMarks((m) => [...m, { id: card.id, g }]);
+    setMarks((m) => [...m, { id: card.id, g, back: requeue }]);
     if (g === 1) setAgain((n) => n + 1);
     setQueue((q) => {
       const rest = q.slice(1);
@@ -228,6 +264,7 @@ export function Review({ query }: { query: URLSearchParams }) {
 
   // Pyyhkäisy puhelimella, kun vastaus näkyy: oikealle Osasin, vasemmalle Uudelleen.
   const fcRef = useRef<HTMLDivElement>(null);
+  const deck = useRef<HTMLSpanElement>(null), saved = useRef<HTMLSpanElement>(null);
   // kortti kääntyy ympäri, kun vastaus tulee näkyviin
   const etu = useRef<HTMLElement | null>(null);
   const stopFlip = useRef<() => void>(() => {});
@@ -271,8 +308,8 @@ export function Review({ query }: { query: URLSearchParams }) {
       if (Math.abs(dx) < SWIPE) return setDrag(0, true);
       const g = dx > 0 ? 3 : 1;
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return (setDrag(0), rate(g));
-      setDrag(dx > 0 ? innerWidth : -innerWidth, true);
-      setTimeout(() => (setDrag(0), rate(g, true)), 180);
+      rate(g, true, dx); // lento jatkuu siitä, mihin sormi jätti kortin
+      setDrag(0);
     },
     onPointerCancel: () => ((swipe.current = null), setDrag(0, true)),
   };
@@ -388,6 +425,7 @@ export function Review({ query }: { query: URLSearchParams }) {
     return (
       <div className="fc-wrap gap48">
         <h1 className="sr">Kertaus{what ? ': ' + what : ''}</h1>
+        {!nothing && <MitaliJuhla d={d} wait={3600} />}
         <div className="card dark">
           <div className="muted small">{yoMode ? 'YO-kertaus · ' : ''}{what ?? 'Kertaus'}</div>
           {nothing ? (
@@ -407,22 +445,7 @@ export function Review({ query }: { query: URLSearchParams }) {
                 : 'Ei vielä kortteja. Tee kortteja sivun Kortit-välilehdellä.'
               : `${plural(done, 'kortti', 'korttia')} käyty${again ? `, ${again} unohtui ja kerrattiin uudelleen` : ''}. ${cram ? '' : 'Pöllö näyttää kortit taas, kun ne ovat unohtumassa.'}`}
           </div>
-          {marks.length > 0 && (
-            <div className="rv-split">
-              <div className="rv-bar" aria-hidden="true">
-                {[4, 3, 2, 1].map((g) => {
-                  const n = marks.filter((m) => m.g === g).length;
-                  return n > 0 && <i key={g} className={`g${g}`} style={{ flexGrow: n }} />;
-                })}
-              </div>
-              <ul>
-                {[4, 3, 2, 1].map((g) => {
-                  const n = marks.filter((m) => m.g === g).length;
-                  return n > 0 && <li key={g} className={`g${g}`}><b>{n}</b> {GRADES.find((x) => x.g === g)!.label}</li>;
-                })}
-              </ul>
-            </div>
-          )}
+          {marks.length > 0 && <Jako marks={marks} />}
           <div className="row gap24">
             <a className="btn go" href={back}>
               Valmis
@@ -471,7 +494,7 @@ export function Review({ query }: { query: URLSearchParams }) {
     );
   }
 
-  const left = queue.length;
+  const left = queue.length, ready = marks.filter((m) => !m.back).length;
   const sayBtn = (text: string) =>
     text ? (
       <button className="say" title="Kuuntele (K)" aria-label={`Kuuntele: ${text}`} onClick={(e) => (e.stopPropagation(), say(text))}>
@@ -493,13 +516,19 @@ export function Review({ query }: { query: URLSearchParams }) {
             </button>
           )}
           <span>
-            {cram ? 'Harjoittelu, ei vaikuta aikatauluun · ' : ''}
-            {left} jäljellä
+            {cram ? 'Harjoittelu, ei vaikuta aikatauluun' : ''}
+            <span className="sr">{left} jäljellä</span>
           </span>
         </span>
       </div>
-      <div className="bar" style={{ marginBottom: 16 }}>
-        <i style={{ width: `${Math.min(100, (done / Math.max(1, done + left)) * 100)}%` }} />
+      <div className="rv-pinot">
+        <Pino n={left} ref={deck} back />
+        <span className="small muted"><b>{left}</b> pakassa</span>
+        <div className="bar">
+          <i style={{ width: `${Math.min(100, (done / Math.max(1, done + left)) * 100)}%` }} />
+        </div>
+        <span className="small muted"><b>{ready}</b> muistissa</span>
+        <Pino n={ready} ref={saved} />
       </div>
       {editing ? (
         <div className="cards-tbl rv-edit">

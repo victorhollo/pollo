@@ -12,6 +12,8 @@ export interface OwlSceneProps {
   home?: { due: number; share: number };
   /** Pöllö istuu oksalla kuun edessä; oksa tulee paneelin oikeasta reunasta. */
   oksa?: boolean;
+  /** Keskity-ajastin: iso kuu täyttyy (0–1), pöllö valvoo oksalla sen vieressä. `foot` = tekstille varattu tila alhaalla (px). */
+  kuu?: { share: number; foot?: number };
   onReady?: () => void;
   onFail?: () => void;
 }
@@ -55,9 +57,11 @@ function moon(share: number) {
   return new Mesh(new SphereGeometry(1.42, 64, 48), m);
 }
 
-export default function OwlScene({ mood = 'lepo', home, oksa = false, onReady, onFail }: OwlSceneProps) {
+export default function OwlScene({ mood = 'lepo', home, oksa: branch = false, kuu: ajastin, onReady, onFail }: OwlSceneProps) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const api = useRef<{ mood: (m: Mood) => void } | null>(null);
+  const api = useRef<{ mood: (m: Mood) => void; moon: (share: number) => void } | null>(null);
+  const timer = !!ajastin, oksa = branch || timer, foot = ajastin?.foot ?? 0, start = useRef(0);
+  start.current = ajastin?.share ?? 1;
   const cb = useRef({ onReady, onFail });
   cb.current = { onReady, onFail };
   const due = home?.due ?? -1, share = home ? Math.round(home.share * 100) / 100 : 0, isHome = !!home;
@@ -121,7 +125,7 @@ export default function OwlScene({ mood = 'lepo', home, oksa = false, onReady, o
     let kuu: Mesh | null = null, stars: Points | null = null, starX = 0;
     const dust: number[] = [];
     if (night) {
-      kuu = moon(isHome && n ? 0.14 + 0.86 * share : 1);
+      kuu = moon(isHome && n ? 0.14 + 0.86 * share : timer ? (st.calm ? start.current : 0) : 1);
       scene.add(kuu);
       const p = new Float32Array(STARS * 3), c = new Float32Array(STARS * 3);
       let r = 11;
@@ -148,8 +152,27 @@ export default function OwlScene({ mood = 'lepo', home, oksa = false, onReady, o
       scene.add(floor);
     }
 
+    // Ajastin mitoitetaan kuvapisteinä: kuu vasemmalle vapaaseen tilaan, pöllö oikealle eikä koskaan kuun eteen.
+    const timerSize = (w: number, h: number, tan: number) => {
+      const H = h - foot, tallBox = H > w * 1.15, ow = clamp(Math.min(H * (tallBox ? 0.3 : 0.52), w * 0.36), 60, 380);
+      const k = ow / 2.35, D = h / (2 * tan * k), half = h / 2;
+      camera.position.set(0, 0, D);
+      camera.lookAt(0, 0, 0);
+      const feet = tallBox ? H * 0.9 : H * 0.5 + ow * 0.52, ox = w - ow * (w > 700 ? 0.95 : 0.68);
+      world.position.set((ox - w / 2) / k, (half - feet) / k, 0);
+      sun.target.position.set(world.position.x, world.position.y + 1, 0);
+      const free = tallBox ? w : ox - ow * 0.6, R = Math.min(tallBox ? H * 0.23 : H * 0.36, free * 0.4, 290);
+      const mx = tallBox ? w * 0.42 : free / 2 + (w > 700 ? 20 : 6), my = tallBox ? H * 0.32 : H * 0.5, far = (D + 2.6) / D / k;
+      kuu!.position.set((mx - w / 2) * far, (half - my) * far, -2.6);
+      kuu!.scale.setScalar((R * far) / 1.42);
+      const p = stars!.geometry.attributes.position, deep = (D + 5) / D / k;
+      for (let i = 0; i < p.count; i++) p.setXYZ(i, (w * (0.02 + 0.96 * dust[i * 2]) - w / 2) * deep, (half - 10 - (H - 20) * dust[i * 2 + 1]) * deep, -5);
+      p.needsUpdate = true;
+      stars!.position.x = starX = 0;
+    };
     st.onSize = (w, h) => {
       const tan = Math.tan((camera.fov * Math.PI) / 360);
+      if (timer) return timerSize(w, h, tan);
       const d = isHome ? 0 : oksa ? Math.max(8.4, 2.15 / (tan * (w / h))) : 9.2; // oksan kärki mahtuu aina
       const halfH = tan * d; // oksa ja pelkkä pöllö
       const halfW = halfH * (w / h);
@@ -204,8 +227,11 @@ export default function OwlScene({ mood = 'lepo', home, oksa = false, onReady, o
     owl.root.position.set(seatX, top, 0);
     owl.setMood(isHome && !n ? 'uni' : mood);
     if (st.calm) owl.settle();
-    let was = false;
+    let was = false, lit = start.current;
+    const fill = kuu ? (kuu.material as ShaderMaterial).uniforms.k : { value: 0 };
     st.step = (dt) => {
+      const wax = timer && Math.abs(lit - fill.value) > 0.0015;
+      if (wax) fill.value += (lit - fill.value) * Math.min(1, dt * 2.6);
       if (clock < 6) {
         clock += dt;
         placeCards();
@@ -218,7 +244,7 @@ export default function OwlScene({ mood = 'lepo', home, oksa = false, onReady, o
       }
       const busy = st.calm ? false : owl.step(dt);
       if (stars) stars.position.x += (starX - owl.look.x * 0.16 - stars.position.x) * Math.min(1, dt * 3);
-      return busy || clock < 6;
+      return busy || wax || clock < 6;
     };
 
     const move = (e: PointerEvent) => {
@@ -234,17 +260,27 @@ export default function OwlScene({ mood = 'lepo', home, oksa = false, onReady, o
       addEventListener('pointermove', move, { passive: true });
       canvas.addEventListener('click', tap);
     }
-    api.current = { mood: (m) => (owl.setMood(m), st.calm && owl.settle(), st.wake(6000)) };
-    st.wake(st.calm ? 200 : 9000);
-    const ready = requestAnimationFrame(() => requestAnimationFrame(() => cb.current.onReady?.()));
+    api.current = { mood: (m) => (owl.setMood(m), st.calm && owl.settle(), st.wake(6000)), moon: (s) => ((lit = s), st.calm && (fill.value = s), Math.abs(s - fill.value) > 0.004 && st.wake(60)) };
+    let gone = false, ready = 0;
+    const begin = () => {
+      if (gone) return;
+      st.wake(st.calm ? 200 : 9000);
+      ready = requestAnimationFrame(() => requestAnimationFrame(() => cb.current.onReady?.()));
+    };
+    st.renderer.compileAsync(scene, camera).then(begin, begin); // litteä pöllö näkyy, kunnes varjostimet ovat valmiit
     return () => {
+      gone = true;
       cancelAnimationFrame(ready);
       removeEventListener('pointermove', move);
       canvas.removeEventListener('click', tap);
       api.current = null;
       st.dispose();
     };
-  }, [isHome, due, share, oksa]);
+  }, [isHome, due, share, oksa, timer, foot]);
+
+  useEffect(() => {
+    if (ajastin) api.current?.moon(ajastin.share);
+  }, [ajastin?.share]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!isHome) api.current?.mood(mood);

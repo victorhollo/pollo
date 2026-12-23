@@ -1,10 +1,10 @@
 // 3D → 2D: kaavion palat nousevat pystyyn, ja koko kaavio kääntyy lopuksi tasoksi täsmälleen sivun oman kaavion päälle.
 // Yksi piirtäjä riittää kaikille kaavioille: jokainen kuva kopioidaan kaavion omalle piirtopinnalle.
-import { BoxGeometry, BufferAttribute, BufferGeometry, Color, DirectionalLight, DynamicDrawUsage, Group, Matrix4, Mesh, MeshStandardMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShadowMaterial, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { Color, Group, Matrix4, Mesh, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Vector3 } from 'three';
+import { Boxes, frozen, getEngine, type Play } from './engine';
 import { C, clamp, easeOut } from './stage';
 
-export type Kind = 'tiles' | 'cols' | 'rows' | 'stack';
+export type Kind = 'tiles' | 'cols' | 'rows' | 'stack' | 'decks' | 'piles' | 'blocks';
 /** Katselukulma alussa: kallistus, kierto ja pyöräytys (rad). Lopussa kaikki ovat nollia. */
 type Pose = { rx: number; ry: number; rz: number };
 type Chart = { n: number; from: Pose; to: Pose; turn: number; time: number; floor?: number; /** Lisätila korkeudessa ja leveydessä (px) sekä valon suunta. */ air?: number; side?: number; light?: [number, number, number]; draw: (b: Boxes, t: number, k: number) => void };
@@ -14,69 +14,13 @@ const inOut = (t: number) => ((t = clamp(t)), t < 0.5 ? 8 * t ** 4 : 1 - (-2 * t
 const back = (t: number, s = 1.5) => ((t = clamp(t) - 1), 1 + (s + 1) * t ** 3 + s * t ** 2);
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
-/* ---------- Pyöristetyt palikat, koko lasketaan joka kuvaan uudelleen, jotta kulmat eivät veny ---------- */
-const cube = (() => {
-  const SEG = 7, g = new BoxGeometry(2, 2, 2, SEG, SEG, SEG), p = g.attributes.position, n: number[] = [], s: number[] = [];
-  for (let i = 0; i < p.count; i++) {
-    const a = [p.getX(i), p.getY(i), p.getZ(i)];
-    const v = a.map((c) => Math.sign(c) * Math.tan((((Math.abs(c) - 1 / SEG) / (1 - 1 / SEG)) * Math.PI) / 4));
-    const l = Math.hypot(...v);
-    n.push(...v.map((c) => c / l));
-    s.push(...a.map(Math.sign));
-  }
-  return { n, s, idx: [...g.index!.array], count: p.count };
-})();
-
-class Boxes extends BufferGeometry {
-  private p: Float32Array;
-  private c: Float32Array;
-  constructor(readonly n: number) {
-    super();
-    const V = cube.count, nor = new Float32Array(n * V * 3), idx = new Uint32Array(n * cube.idx.length);
-    this.p = new Float32Array(n * V * 3);
-    this.c = new Float32Array(n * V * 3);
-    for (let i = 0; i < n; i++) {
-      nor.set(cube.n, i * V * 3);
-      for (let j = 0; j < cube.idx.length; j++) idx[i * cube.idx.length + j] = cube.idx[j] + i * V;
-    }
-    this.setAttribute('position', new BufferAttribute(this.p, 3).setUsage(DynamicDrawUsage));
-    this.setAttribute('normal', new BufferAttribute(nor, 3));
-    this.setAttribute('color', new BufferAttribute(this.c, 3).setUsage(DynamicDrawUsage));
-    this.setIndex(new BufferAttribute(idx, 1));
-  }
-  /** Palikka reunoineen; `cut` leikkaa pohjan suoraksi (pylväs seisoo viivalla). */
-  set(i: number, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, r: number, cut = false) {
-    if (cut) y0 -= r;
-    const h = [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2], m = [(x1 + x0) / 2, (y1 + y0) / 2, (z1 + z0) / 2];
-    const q = h.map((v) => Math.max(0, Math.min(r, v)));
-    const { n, s, count } = cube, o = i * count * 3;
-    for (let j = 0; j < count * 3; j += 3)
-      for (let a = 0; a < 3; a++) this.p[o + j + a] = m[a] + s[j + a] * (h[a] - q[a]) + n[j + a] * q[a];
-    if (cut) for (let j = 1; j < count * 3; j += 3) this.p[o + j] = Math.max(this.p[o + j], y0 + r);
-  }
-  hide(i: number) {
-    this.p.fill(0, i * cube.count * 3, (i + 1) * cube.count * 3);
-  }
-  tint(i: number, c: Color) {
-    const o = i * cube.count * 3;
-    for (let j = 0; j < cube.count * 3; j += 3) (this.c[o + j] = c.r), (this.c[o + j + 1] = c.g), (this.c[o + j + 2] = c.b);
-  }
-  flush() {
-    this.attributes.position.needsUpdate = this.attributes.color.needsUpdate = true;
-  }
-  /** Rajojen kulmat (kaavion sovittamiseen ruutuun). */
-  bounds(f: (v: Vector3) => void) {
-    const v = new Vector3();
-    for (let i = 0; i < this.p.length; i += 9) f(v.set(this.p[i], this.p[i + 1], this.p[i + 2]));
-  }
-}
-
 /* ---------- Kaaviot: mitat luetaan sivun omasta kaaviosta ---------- */
-/** Elementin väri; läpikuultava väri lasketaan valkoisen kortin päälle. */
+const rgba = (el: Element) => (getComputedStyle(el).backgroundColor.match(/[\d.]+/g) ?? ['0', '0', '0']).map(Number);
+/** Elementin väri; läpikuultava väri lasketaan kaavion oman kortin (valkoinen tai tumma) päälle. */
 const colorOf = (el: Element) => {
-  const [r, g, b, a = 1] = (getComputedStyle(el).backgroundColor.match(/[\d.]+/g) ?? ['0', '0', '0']).map(Number);
-  const w = (v: number) => (v * a + 255 * (1 - a)) / 255;
-  return new Color().setRGB(w(r), w(g), w(b), SRGBColorSpace);
+  const [r, g, b, a = 1] = rgba(el), under = rgba(el.closest('.card')!);
+  const w = (v: number, i: number) => (v * a + under[i] * (1 - a)) / 255;
+  return new Color().setRGB(w(r, 0), w(g, 1), w(b, 2), SRGBColorSpace);
 };
 const ORANGE = new Color(C.tangerine), WHITE = new Color(C.white);
 
@@ -219,104 +163,145 @@ function stack(host: HTMLElement): Chart {
     },
   };
 }
-const CHART = { tiles, cols, rows, stack };
-
-/* ---------- Yhteinen piirtäjä ---------- */
-type Play = { step: (dt: number) => boolean; end: () => void };
-let engine: Engine | null = null;
-
-class Engine {
-  gl: WebGLRenderer;
-  scene = new Scene();
-  sun = new DirectionalLight('#ffffff', 2.5);
-  flat = { value: 0 };
-  mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.52, metalness: 0 });
-  shade = new ShadowMaterial({ color: C.ink, opacity: 0.2 });
-  plays = new Set<Play>();
-  private raf = 0;
-  private last = 0;
-  private rest = 0;
-  private dead = false;
-  private w = 0;
-  private h = 0;
-
-  constructor() {
-    const gl = (this.gl = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' }));
-    gl.setClearColor(0, 0);
-    gl.setPixelRatio(1);
-    gl.outputColorSpace = SRGBColorSpace;
-    gl.toneMapping = NeutralToneMapping;
-    gl.shadowMap.enabled = true;
-    gl.shadowMap.type = PCFShadowMap;
-    const pm = new PMREMGenerator(gl), room = new RoomEnvironment();
-    this.scene.environment = pm.fromScene(room, 0.04).texture;
-    this.scene.environmentIntensity = 0.62;
-    room.dispose();
-    pm.dispose();
-    this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
-    this.sun.shadow.radius = 5;
-    this.sun.shadow.bias = -0.0005;
-    this.sun.shadow.normalBias = 0.7;
-    this.scene.add(this.sun, this.sun.target);
-    // lopussa valo häipyy ja jäljelle jää sivun oma väri
-    this.mat.onBeforeCompile = (s) => {
-      s.uniforms.uFlat = this.flat;
-      s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uFlat;\nvoid main() {').replace('#include <dithering_fragment>', '#include <dithering_fragment>\n\tgl_FragColor.rgb = mix(gl_FragColor.rgb, sRGBTransferOETF(vec4(vColor.rgb, 1.0)).rgb, uFlat);');
-    };
-    gl.domElement.addEventListener('webglcontextlost', () => this.dispose());
-  }
-
-  /** Piirtopinta kasvaa tarvittaessa, muttei kutistu kesken. */
-  fit(w: number, h: number) {
-    if (w > this.w || h > this.h) this.gl.setSize((this.w = Math.max(w, this.w)), (this.h = Math.max(h, this.h)), false);
-  }
-
-  add(p: Play) {
-    clearTimeout(this.rest);
-    this.plays.add(p);
-    if (!this.raf) (this.last = 0), (this.raf = requestAnimationFrame(this.tick));
-  }
-
-  drop(p: Play) {
-    this.plays.delete(p);
-    clearTimeout(this.rest);
-    if (!this.plays.size) this.rest = window.setTimeout(() => this.dispose(), 6000); // vapauta näytönohjain, kun kaikki on valmista
-  }
-
-  private tick = (now: number) => {
-    const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 0;
-    this.last = now;
-    for (const p of [...this.plays]) if (!p.step(dt)) p.end();
-    this.raf = this.plays.size ? requestAnimationFrame(this.tick) : 0;
+/** Viikko päivä kerrallaan: kortit putoavat pinoiksi, ja pinot tiivistyvät lopuksi pylväiksi. */
+function decks(host: HTMLElement): Chart {
+  const at = reader(host);
+  let first = 0;
+  const list = [...host.querySelectorAll('li')].map((li, i) => {
+    const bar = li.querySelector('.bar'), b = bar && at(bar), k = b ? Math.max(1, Math.min(18, Math.round((b.y1 - b.y0) / 7.5))) : 0;
+    const x = { p: at(li.querySelector('.plot')!), b, k, first, o: i * 0.19, c: bar ? colorOf(bar) : WHITE, r: bar ? parseFloat(getComputedStyle(bar).borderTopLeftRadius) : 0 };
+    first += k;
+    return x;
+  });
+  const N = first, lineC = new Color(getComputedStyle(host.querySelector('.plot')!).borderBottomColor), pale = new Color(C.platinum), tmp = new Color();
+  const wide = Math.max(12, ...list.map((x) => (x.b ? x.b.x1 - x.b.x0 : 0))), base = list[0].p.y0 + 1, STEP = 0.042, FALL = 0.27;
+  const deep = wide * 0.86 + 16, T = Math.max(...list.map((x) => x.o + 0.16 + x.k * STEP + FALL)) + 0.12;
+  return {
+    n: N + list.length,
+    from: { rx: 0.56, ry: -0.7, rz: 0 },
+    to: { rx: 0.44, ry: -0.36, rz: 0 },
+    air: 18,
+    turn: T,
+    time: T + 1.2,
+    floor: base - 5,
+    draw(b, t, k) {
+      list.forEach((x, i) => {
+        const q = easeOut((t - x.o) / 0.4), m = (x.p.x0 + x.p.x1) / 2, w = ((x.p.x1 - x.p.x0) / 2) * (0.4 + 0.6 * q);
+        if (q <= 0) b.hide(N + i);
+        else b.set(N + i, m - w, m + w, base - mix(1, 5, k), base, -mix(0.5, deep + 8, k) * q, 6 * k, mix(0, 2.5, k)), b.tint(N + i, tmp.copy(lineC).lerp(pale, k));
+        if (!x.b) return;
+        const h = (x.b.y1 - x.b.y0) / x.k, hw = mix(x.b.x1 - x.b.x0, x.b.x1 - x.b.x0 + 12, k) / 2;
+        for (let j = 0; j < x.k; j++) {
+          const id = x.first + j, u = (t - x.o - 0.16 - j * STEP) / FALL;
+          if (u <= 0) {
+            b.hide(id);
+            continue;
+          }
+          const v = clamp(u), left = 1 - v, y = base + j * h + (1 - v * v) * 62, dx = Math.sin(i * 7.1 + j * 2.4) * 1.8 * k, top = j === x.k - 1;
+          // päällimmäinen yltää litistyessään alemman kortin yli, ettei väliin jää rakoa
+          b.set(id, m + dx - hw, m + dx + hw, y - (top && j ? h * (1 - k) : 0), y + h - 1.1 * k, -mix(0.5, deep, k), -0.5 * k, mix(top ? x.r : 0, 4.5, k), !j && k < 0.02);
+          b.turn(id, left * 0.42, (Math.sin(i * 3 + j * 1.9) * 0.075 + left * 0.7) * k, left * -0.22);
+          b.tint(id, j % 2 ? tmp.copy(x.c).lerp(WHITE, 0.055 * k) : x.c);
+        }
+      });
+    },
   };
-
-  dispose() {
-    if (this.dead) return;
-    this.dead = true;
-    if (engine === this) engine = null;
-    clearTimeout(this.rest);
-    cancelAnimationFrame(this.raf);
-    for (const p of [...this.plays]) p.end();
-    clearTimeout(this.rest);
-    this.scene.environment?.dispose();
-    this.mat.dispose();
-    this.shade.dispose();
-    this.sun.dispose();
-    this.gl.dispose();
-    this.gl.forceContextLoss();
-  }
 }
+
+/** Kertauksen tulos: arvioidut kortit pinoissa, ja pinot jaetaan lopuksi rinnakkain palkiksi. */
+function piles(host: HTMLElement): Chart {
+  const at = reader(host), els = [...host.children] as HTMLElement[], W = host.clientWidth;
+  let first = 0;
+  const gap = Math.min(128, W / els.length);
+  const list = els.map((el, i) => {
+    const k = Math.min(16, Math.max(1, Number(el.dataset.n)));
+    const x = { ...at(el), c: colorOf(el), r: el.offsetHeight / 2, k, first, m: (i - (els.length - 1) / 2) * gap };
+    first += k;
+    return x;
+  });
+  const most = Math.max(...list.map((x) => x.k)), thick = Math.min(6, 62 / most), tmp = new Color();
+  const cw = Math.min(62, gap * 0.62) / 2, ch = cw * 0.68, FALL = 0.3, STEP = Math.min(0.07, 0.75 / most), T = 0.3 + most * STEP + FALL + list.length * 0.07;
+  return {
+    n: first,
+    from: { rx: -0.98, ry: 0, rz: -0.52 },
+    to: { rx: -1.02, ry: 0, rz: -0.2 },
+    air: 92,
+    light: [-420, 980, 1020],
+    turn: T,
+    time: T + 1.25,
+    draw(b, t) {
+      list.forEach((x, i) => {
+        for (let j = 0; j < x.k; j++) {
+          const id = x.first + j, u = (t - 0.05 - i * 0.07 - j * STEP) / FALL;
+          if (u <= 0) {
+            b.hide(id);
+            continue;
+          }
+          const v = clamp(u), left = 1 - v, s = inOut((t - T - (x.k - 1 - j) * 0.016) / 0.95), far = 1 - s;
+          const end = x.x0 + ((x.x1 - x.x0) * (j + 1)) / x.k, dx = Math.sin(i * 5 + j * 2.3) * 1.7 * far, dy = Math.cos(i * 3 + j * 1.7) * 1.4 * far;
+          const z = j * thick * far + (1 - v * v) * 74 + Math.sin(s * Math.PI) * 12;
+          b.set(id, mix(x.m - cw + dx, x.x0, s), mix(x.m + cw + dx, end, s), mix(-ch + dy, x.y0, s), mix(ch + dy, x.y1, s), 0.3 + z, 0.3 + z + mix(0.4, thick - 0.9, far) + (j / x.k) * 0.3, mix(x.r, 5, far));
+          b.turn(id, left * -0.5, left * 0.35, (Math.sin(i * 2 + j * 1.9) * 0.07 + left * 0.9) * far);
+          b.tint(id, j % 2 ? tmp.copy(x.c).lerp(WHITE, 0.12 * far) : x.c);
+        }
+      });
+    },
+  };
+}
+
+/** Opintopisteet: palikat putoavat torniksi, ja tornin kerrokset liukuvat vierekkäin ruudukoksi (1 ruutu = 1 op). */
+function blocks(host: HTMLElement): Chart {
+  const at = reader(host);
+  const list = ([...host.children] as HTMLElement[]).map((el) => ({ ...at(el), c: colorOf(el), dn: el.className === 'dn', pl: el.className === 'pl' }));
+  const r = parseFloat(getComputedStyle(host.children[0]).borderRadius), W = host.clientWidth;
+  const rows = Math.max(1, list.filter((x) => Math.abs(x.x0 - list[0].x0) < 1).length), cell = list[0].x1 - list[0].x0, pitch = (list[rows]?.x0 ?? list[0].x0 + cell) - list[0].x0;
+  const done = list.filter((x) => x.dn).length;
+  // neliön muotoinen torni, enintään seitsemän kerrosta
+  const F = clamp(Math.ceil(Math.sqrt(done / 7)), 1, Math.max(1, Math.min(rows, Math.floor(done / rows)))), floors = Math.max(1, Math.ceil(done / (F * F)));
+  const mid = (list[0].y0 + list[rows - 1].y1) / 2, tx = list[0].x0 + Math.min(1, done / rows / F - 1) * pitch * 0.5;
+  const FALL = 0.3, STEP = Math.min(0.05, 1.15 / Math.max(1, done)), T = 0.35 + done * STEP + FALL + 0.1, tmp = new Color();
+  return {
+    n: list.length,
+    from: { rx: -0.94, ry: 0, rz: -0.5 },
+    to: { rx: -1, ry: 0, rz: -0.2 },
+    air: 36,
+    light: [-520, 900, 1050],
+    turn: T,
+    time: T + 1.35 + floors * 0.05,
+    draw(b, t, k) {
+      list.forEach((x, i) => {
+        if (!x.dn) {
+          // suunnitellut ja puuttuvat: matalat laatat aaltona vasemmalta
+          const q = easeOut((t - 0.1 - ((x.x0 + W / 2) / W) * 0.6) / 0.45);
+          if (q <= 0) return b.hide(i);
+          const g = ((1 - q) * cell) / 2;
+          b.set(i, x.x0 + g, x.x1 - g, x.y0 + g, x.y1 - g, 0, 0.4 + (x.pl ? 5 : 1.5) * k, mix(r, 1.8, k));
+          return b.tint(i, x.c);
+        }
+        const u = (t - 0.3 - i * STEP) / FALL;
+        if (u <= 0) return b.hide(i);
+        const floor = Math.floor(i / (F * F)), at = i % (F * F), v = clamp(u), left = 1 - v;
+        // ylin kerros lähtee ensin ja kulkee pisimmän matkan
+        const s = inOut((t - T + 0.05 - (floors - 1 - floor) * 0.05) / 0.95), far = 1 - s;
+        const x0 = mix(tx + (at % F) * pitch, x.x0, s), y0 = mix(mid + ((F - 1) / 2 - Math.floor(at / F)) * pitch - cell / 2, x.y0, s), z = floor * pitch * far + (1 - v * v) * 96 + Math.sin(s * Math.PI) * floor * 5;
+        b.set(i, x0, x0 + cell, y0, y0 + cell, z, z + mix(0.5, cell, Math.min(far + k * 0.35, 1) * k), mix(r, 3.4, k));
+        b.turn(i, left * -0.5, left * 0.6, left * 0.4);
+        b.tint(i, floor % 2 ? tmp.copy(x.c).lerp(SHADE, 0.16 * far) : x.c);
+      });
+    },
+  };
+}
+const SHADE = new Color(C.cyan);
+const CHART = { tiles, cols, rows, stack, decks, piles, blocks };
 
 /** Kääntää three-matriisin CSS:ksi (y-akseli osoittaa sivulla alas). */
 const css = (m: Matrix4) => `perspective(${D}px) matrix3d(${m.elements.map((v, i) => (i === 1 || i === 4 || i === 6 || i === 9 || i === 13 ? -v : v).toFixed(6)).join()})`;
 
-/** Pysäytettävä kohta testikuville (vain kehityksessä). */
-const frozen = () => (import.meta.env.DEV ? (window as { __m3at?: number }).__m3at : undefined);
-
 /** Soittaa animaation kaavion päällä. Palauttaa lopetuksen; `done` kutsutaan aina kerran. */
+export { warm } from './engine';
+
 export function play(host: HTMLElement, kind: Kind, delay: number, done: () => void): () => void {
-  const e = (engine ??= new Engine());
+  const e = getEngine();
   const chart = CHART[kind](host);
   if (!chart.n) return done(), () => {};
   const card = host.closest<HTMLElement>('.card')!;
@@ -343,6 +328,7 @@ export function play(host: HTMLElement, kind: Kind, delay: number, done: () => v
 
   const g = new Group(), boxes = new Boxes(chart.n), mesh = new Mesh(boxes, e.mat);
   mesh.castShadow = mesh.receiveShadow = true;
+  mesh.customDepthMaterial = e.depth;
   mesh.frustumCulled = false;
   const ground = new Mesh(new PlaneGeometry(3000, 3000), e.shade);
   ground.receiveShadow = true;
@@ -350,14 +336,14 @@ export function play(host: HTMLElement, kind: Kind, delay: number, done: () => v
   g.add(ground, mesh);
   g.visible = false;
   e.scene.add(g);
-  const R = Math.hypot(h.width, h.height) * 0.62 + 60;
+  const R = Math.hypot(h.width, h.height) * 0.62 + 60, dark = card.classList.contains('dark');
 
   // sovitus: kallistettu kaavio mahtuu omaan tilaansa
   let S = 1, OX = 0, OY = 0;
   chart.draw(boxes, chart.turn - 0.01, 1);
   const room = { w: h.width + Math.min(chart.side ?? 40, 2 * Math.min(h.left - c.left, c.right - h.right)), h: h.height + (chart.air ?? 28) };
   // pylväskaavion yläosa on tyhjää, joten sovitukseen riittää sen alareuna
-  const feet = kind === 'cols' ? [[-1, -1], [1, -1]] : [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+  const feet = kind === 'cols' || kind === 'decks' ? [[-1, -1], [1, -1]] : [[-1, -1], [1, -1], [-1, 1], [1, 1]];
   const v = new Vector3(), M = new Matrix4();
   for (let round = 0; round < 3; round++) {
     g.rotation.set(chart.to.rx, chart.to.ry, chart.to.rz);
@@ -391,15 +377,13 @@ export function play(host: HTMLElement, kind: Kind, delay: number, done: () => v
     boxes.flush();
     e.sun.position.set(...(chart.light ?? [-620, 1050, 820]));
     e.flat.value = clamp((0.42 - k) / 0.4);
-    e.shade.opacity = 0.2 * clamp(k * 1.6 - 0.12);
+    e.shade.color.set(dark ? '#00131D' : C.ink);
+    e.shade.opacity = (dark ? 0.5 : 0.2) * clamp(k * 1.6 - 0.12);
     Object.assign(e.sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 100, far: 3000 });
     e.sun.shadow.camera.updateProjectionMatrix();
     g.visible = true;
-    e.gl.setViewport(0, 0, cv.width, cv.height);
-    e.gl.render(e.scene, cam);
+    e.paint(cv, ctx, cam);
     g.visible = false;
-    ctx.globalCompositeOperation = 'copy';
-    ctx.drawImage(e.gl.domElement, 0, e.gl.domElement.height - cv.height, cv.width, cv.height, 0, 0, cv.width, cv.height);
   };
   const p: Play = {
     step(dt) {

@@ -32,6 +32,7 @@ export class Stage {
     const r = this.renderer;
     r.setClearColor(0, 0);
     r.outputColorSpace = SRGBColorSpace;
+    r.debug.checkShaderErrors = import.meta.env.DEV; // tarkistus pysäyttäisi piirron julkaistussa versiossa
     r.toneMapping = NeutralToneMapping ?? ACESFilmicToneMapping;
     r.shadowMap.enabled = true;
     r.shadowMap.type = PCFShadowMap;
