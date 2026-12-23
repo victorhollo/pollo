@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { toast } from '../App';
 import { gapRight, gradeOpen, hasKey } from '../lib/ai';
 import { addCardsUndo, type QuizQ } from '../lib/db';
+import { calm } from '../lib/morph';
 import { Ikoni } from './Ikoni';
 import { Koepaperi } from './Koepaperi';
 
@@ -21,18 +22,33 @@ const maxOf = (q: QQ) => (q.kind === 'avoin' ? (q.max ?? 2) : 1);
 /** Laatan paksuus: ohuita kerroksia, jotta pyöreät kulmatkin ovat kolmiulotteisia. */
 const LAYERS = [2, 4, 6, 8, 10, 12, 14];
 
-/** Tulosrivi: kysymykset lentävät laattoina paikoilleen ja litistyvät tavalliseksi kaavioksi. */
-function Tulosrivi({ marks }: { marks: ('ok' | 'osa' | 'no')[] }) {
+/** Tulosrivi: laatat kääntyvät aaltona tuloksiksi, pisteet laskevat mukana ja lopuksi rivi on tavallinen kaavio. */
+function Tulosrivi({ marks, gap }: { marks: ('ok' | 'osa' | 'no')[]; gap: number }) {
   const n = (m: string) => marks.filter((x) => x === m).length;
   return (
-    <div className="visa-r" style={{ '--n': marks.length } as CSSProperties} role="img" aria-label={`Oikein ${n('ok')}, osittain ${n('osa')}, väärin ${n('no')}`}>
+    <div className="visa-r" style={{ '--n': marks.length, '--cols': Math.ceil(marks.length / Math.ceil(marks.length / 10)), '--gap': `${gap}ms` } as CSSProperties} role="img" aria-label={`Oikein ${n('ok')}, osittain ${n('osa')}, väärin ${n('no')}`}>
       {marks.map((m, i) => (
         <span key={i} className={m} style={{ '--i': i } as CSSProperties}>
-          {[8, 6, 4, 2, 0].map((z) => <i key={z} style={{ '--z': `${-z}px` } as CSSProperties} />)}
+          <em>
+            {[10, 8, 6, 4, 2].map((z) => <i key={z} style={{ '--z': `${-z}px` } as CSSProperties} />)}
+            <b className="tk" />
+            <b>{m === 'osa' ? null : <Ikoni n={m === 'ok' ? 'ok' : 'sulje'} s={18} />}</b>
+          </em>
         </span>
       ))}
     </div>
   );
+}
+
+/** Pisteet kasvavat samaan tahtiin, kun laatat kääntyvät. */
+function Pisteet({ steps, gap }: { steps: number[]; gap: number }) {
+  const [at, setAt] = useState(() => (calm() ? steps.length : 0));
+  useEffect(() => {
+    if (at >= steps.length) return;
+    const id = setTimeout(() => setAt(at + 1), at ? gap : 660);
+    return () => clearTimeout(id);
+  }, [at, steps.length, gap]);
+  return <span aria-hidden="true">{fmt(steps.slice(0, at).reduce((a, x) => a + x, 0))}</span>;
 }
 
 const fmt = (n: number) => n.toLocaleString('fi-FI');
@@ -92,6 +108,7 @@ export function QuizRun({ qs, pageId, again, fresh, onFinish, koe }: { qs: QQ[];
   if (finished) {
     const wrong = qs.map((x, k) => ({ x, k })).filter(({ k }) => (rs[k]?.points ?? 0) < (rs[k]?.max ?? 1));
     const sel = pick ?? wrong.map(() => true);
+    const gap = Math.min(90, 1100 / qs.length); // pitkäkin visa kääntyy noin sekunnissa
     const marks = qs.map((x, k): 'ok' | 'osa' | 'no' => ((rs[k]?.points ?? 0) >= maxOf(x) ? 'ok' : (rs[k]?.points ?? 0) > 0 ? 'osa' : 'no'));
     const add = () => {
       const list = wrong
@@ -112,9 +129,9 @@ export function QuizRun({ qs, pageId, again, fresh, onFinish, koe }: { qs: QQ[];
           <div className="kp-r">
           <div className="muted small">Tulos</div>
           <div className="big-num">
-            {fmt(points)}/{total}{allMc ? '' : ' p'}
+            {koe ? fmt(points) : <><Pisteet steps={qs.map((_, k) => rs[k]?.points ?? 0)} gap={gap} /><span className="sr">{fmt(points)}</span></>}/{total}{allMc ? '' : ' p'}
           </div>
-          {!koe && <Tulosrivi marks={marks} />}
+          {!koe && <Tulosrivi marks={marks} gap={gap} />}
           <div className="muted">{points === total ? 'Täydet pisteet.' : points / total >= 0.7 ? 'Hyvä. Katso vielä väärät alta.' : 'Kertaa väärät alta ja yritä uudelleen.'}</div>
           {koe && <p className="muted small kp-note">Leiman arvosana on Pöllön arvio pisteistä. Oma opettajasi voi käyttää toista asteikkoa.</p>}
           <div className="row gap24">

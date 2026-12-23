@@ -3,8 +3,8 @@
 import { useEffect, useRef } from 'react';
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Points, PointsMaterial, Quaternion, ShaderMaterial, ShadowMaterial, Shape, SphereGeometry, Vector3, Euler, DirectionalLight } from 'three';
 import { makeOwl, type Mood } from './owlModel';
-import { makeBranch, makeLumi } from './branch';
-import { makeSaa, vuodenaika } from './saa';
+import { makeBranch, makeLumi, makePinolumi } from './branch';
+import { makePudonneet, makeSaa, vuodenaika } from './saa';
 import { C, clamp, easeOut, Stage } from './stage';
 
 export interface OwlSceneProps {
@@ -98,7 +98,7 @@ export default function OwlScene({ mood = 'lepo', home, oksa: branch = false, ku
 
     // korttipino: yksi kortti = yksi kerrattava kortti (enintään 12)
     const M = new Matrix4(), Q = new Quaternion(), P = new Vector3(), S = new Vector3(1, 1, 1);
-    let cards: InstancedMesh | null = null;
+    let cards: InstancedMesh | null = null, peite: { top: Group; foot: Group } | null = null;
     const seat = Array.from({ length: n }, (_, i) => ({ x: Math.sin(i * 2.4) * 0.07, z: Math.cos(i * 1.9) * 0.05, r: Math.sin(i * 1.7 + 0.6) * 0.06 }));
     const FALL = 0.36, GAP = 0.055;
     const placeCards = () => {
@@ -109,6 +109,11 @@ export default function OwlScene({ mood = 'lepo', home, oksa: branch = false, ku
         cards.setMatrixAt(i, M.compose(P.set(s.x, u > 0 ? y : 40, s.z), Q.setFromEuler(new Euler((1 - u) * 0.35, s.r + (1 - u) * 0.9, (1 - u) * -0.25)), S));
       }
       cards.instanceMatrix.needsUpdate = true;
+      if (!peite) return;
+      // lumi tai lehdet tulevat viimeisen kortin mukana, juurella ne ovat valmiina
+      const u = clamp((clock - 0.1 - (n - 1) * GAP) / FALL);
+      peite.top.position.y = top - 0.03 + (1 - u * u) * 4.6;
+      peite.top.visible = u > 0;
     };
     if (isHome && n) {
       cards = new InstancedMesh(cardGeometry(), new MeshStandardMaterial({ color: '#ffffff', roughness: 0.75 }), n);
@@ -117,10 +122,11 @@ export default function OwlScene({ mood = 'lepo', home, oksa: branch = false, ku
       const a = new Color('#EEF1F4'), b = new Color('#A9C0CC');
       for (let i = 0; i < n; i++) cards.setColorAt(i, i % 2 ? b : a);
       world.add(cards);
+      if (season) world.add((peite = season === 'talvi' ? makePinolumi() : makePudonneet()).top, peite.foot);
       placeCards();
     }
     if (perched) {
-      const b = makeBranch();
+      const b = makeBranch(season === 'syksy');
       if (season === 'talvi') b.add(makeLumi());
       b.position.y = top;
       world.add(b);

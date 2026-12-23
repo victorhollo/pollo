@@ -15,7 +15,7 @@ export function useKansiot(from: number | null, to: number, on: boolean) {
           const box = document.createElement('div');
           box.className = 'kansiot';
           box.setAttribute('aria-hidden', 'true');
-          ready.current = { box, ...m.kansiot(box, from, to, Math.min(innerWidth, 820), Math.min(Math.round(innerHeight * 0.7), 520)) };
+          ready.current = { box, ...m.kansiot(box, from, to, innerWidth, Math.min(Math.round(innerHeight * 0.92), 740)) };
         })
         .catch(() => {});
     }, 900);
@@ -37,10 +37,10 @@ export function useKansiot(from: number | null, to: number, on: boolean) {
       removeEventListener('pointerdown', end, true);
       removeEventListener('keydown', end, true);
       next();
-      // uusi sivu piirtyy ensin kansioiden alle, sitten kansiot häipyvät
+      // uusi sivu piirtyy ensin kansioiden alle, sitten kansio kasvaa kohti ja häipyy, joten uusi sivu aukeaa sen sisältä
       requestAnimationFrame(() => requestAnimationFrame(() => {
         r.box.classList.add('off');
-        setTimeout(() => (r.close(), r.box.remove()), 260);
+        setTimeout(() => (r.close(), r.box.remove()), 360);
       }));
     };
     document.body.append(r.box);

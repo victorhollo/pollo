@@ -9,7 +9,7 @@ import type { Kirja } from '../three/kirjat';
 
 const PAINT = [['#003249', '#FFFFFF'], ['#437577', '#FFFFFF'], ['#C3D5DD', '#003249'], ['#2B5E78', '#FFFFFF'], ['#A9CDDA', '#003249'], ['#F4F6F8', '#003249']];
 const PAD = 20, HEAD = 40, TALL = 148, GAP = 3;
-const tall = (id: string) => TALL - [0, 9, 3, 13, 6][[...id].reduce((s, c) => s + c.charCodeAt(0), 0) % 5];
+const tall = (id: string) => TALL - [0, 20, 7, 28, 13][[...id].reduce((s, c) => s + c.charCodeAt(0), 0) % 5];
 
 export function Kirjahylly({ d }: { d: Data }) {
   const box = useRef<HTMLDivElement>(null);

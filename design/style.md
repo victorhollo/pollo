@@ -69,6 +69,7 @@ Sama paletti ja asettelu, syvyys tulee päälle. Jokaisella 3D-elementillä on t
 - **Odotus** (`<Paja>`): kun tekoäly tekee jotain muistiinpanosta, näytetään mitä syntyy (rivit muuttuvat korteiksi, laatoiksi, solmuiksi tai riveiksi). Pyörii vain työn ajan, teksti ja Keskeytä vieressä.
 - **Läksyn lennokki**: alle 1,7 s, koska se nähdään usein. Lentää sivulle, jolla on tilaa, eikä estä napautuksia.
 - **Visan laatat**: paksuus alareunassa, painallus uppoaa, oikea kääntyy ympäri. Lopussa laatat litistyvät tulosriviksi.
+- **Viimeistely**: jokainen esine tulee jostain ja menee jonnekin (ei ilmesty eikä häivy tyhjään), ei koskaan valkoista valkoisella, paperissa ja korteissa on aina sisältöä. Katso kuva kuvalta ennen kuin sanot valmiiksi.
 - **Kirjahylly**: aine = väri, opintopisteet = paksuus. Kirja tulee esiin ja kääntää kantensa; samat tiedot tekstinä hyllyn alla.
 - **Jakson kansiot**: koko näyttö enintään 2 s, aina ohitettavissa.
 - **Vuodenajat** (`three/saa.ts`): lumi joulu-helmikuussa, lehdet syys-marraskuussa. Vain taustalla ja reunoilla, ei koskaan pöllön kasvojen edessä.

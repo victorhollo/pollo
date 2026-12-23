@@ -1,13 +1,51 @@
 // Moduulien kirjahylly: kirjat laskeutuvat hyllyyn, ja napautettu kirja tulee esiin ja kääntää kantensa.
 // Kirjojen selät ovat täsmälleen sivun nappien kohdalla, joten napautus osuu aina oikeaan kirjaan.
-import { BufferGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, SRGBColorSpace } from 'three';
+import { BoxGeometry, BufferGeometry, CanvasTexture, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Shape, SRGBColorSpace } from 'three';
 import { frozen, getEngine, type Play } from './engine';
-import { inOut, mix, out, seg, slab, spring, stageOn, text, type Nayttamo } from './palat';
+import { inOut, mix, out, seg, slab, spring, stageOn, type Nayttamo } from './palat';
 import { clamp } from './stage';
 
 export interface Kirja { code: string; name: string; grade: string; op: string; color: string; ink: string; x: number; y: number; w: number; h: number }
 
 const K = 60, DEEP = 1.62, DIST = 1500, TOP = 70, MAG = 1.3, OUT = 0.7; // sekuntia esiin
+
+const pinta = (cv: HTMLCanvasElement, w: number, h: number) => {
+  const map = new CanvasTexture(cv);
+  map.colorSpace = SRGBColorSpace;
+  map.anisotropy = 4;
+  return new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ map, transparent: true, toneMapped: false, depthWrite: false }));
+};
+
+/** Kannet ja selkä yhtenä kappaleena: selkä on pyöreä ja kansien väliin jää tila sivuille. */
+function kannet(w: number, h: number) {
+  const s = new Shape(), x = w / 2, z = DEEP / 2, r = Math.min(0.17, w * 0.32), t = 0.055, b = 0.014;
+  s.moveTo(-x, -z).lineTo(-x + t, -z).lineTo(-x + t, z - 0.1).lineTo(x - t, z - 0.1).lineTo(x - t, -z).lineTo(x, -z).lineTo(x, z - r);
+  s.absarc(x - r, z - r, r, 0, Math.PI / 2, false).lineTo(-x + r, z).absarc(-x + r, z - r, r, Math.PI / 2, Math.PI, false).lineTo(-x, -z);
+  const g = new ExtrudeGeometry(s, { depth: h - 2 * b, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelOffset: -b, bevelSegments: 2, curveSegments: 8 });
+  g.rotateX(Math.PI / 2);
+  g.translate(0, h / 2 - b, 0);
+  return g;
+}
+
+/** Selän teksti ja kaksi koristeraitaa. */
+function selka(b: Kirja) {
+  const cv = document.createElement('canvas'), R = 3, x = cv.getContext('2d')!, w = b.h, h = b.w * 0.62;
+  cv.width = Math.ceil(w * R);
+  cv.height = Math.ceil(h * R);
+  x.scale(R, R);
+  x.fillStyle = b.ink;
+  x.globalAlpha = 0.5;
+  for (const at of [9, 13, w - 11, w - 15]) x.fillRect(at, 0, 2, h);
+  x.globalAlpha = 1;
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  x.font = '700 16px Archivo, system-ui, sans-serif';
+  x.fillText(b.code, w / 2, h / 2 + 1, w - 44);
+  const m = pinta(cv, w / K, h / K);
+  m.rotation.z = Math.PI / 2;
+  m.position.z = DEEP / 2 + 0.004;
+  return m;
+}
 
 function cover(b: Kirja) {
   const cv = document.createElement('canvas'), R = 4, w = DEEP * K, h = b.h, x = cv.getContext('2d')!;
@@ -30,12 +68,10 @@ function cover(b: Kirja) {
   lines.forEach((l, i) => x.fillText(l, 11, 45 + i * 12.5, w - 20));
   x.fillText(b.op, 11, h - 13);
   x.globalAlpha = 1;
-  x.font = 'italic 400 50px "Instrument Serif", Georgia, serif';
-  x.fillText(b.grade, 9, h - 30);
-  const map = new CanvasTexture(cv);
-  map.colorSpace = SRGBColorSpace;
-  map.anisotropy = 4;
-  const m = new Mesh(new PlaneGeometry(DEEP, h / K), new MeshBasicMaterial({ map, transparent: true, toneMapped: false, depthWrite: false }));
+  x.font = 'italic 400 46px "Instrument Serif", Georgia, serif';
+  x.textAlign = 'right';
+  x.fillText(b.grade, w - 12, h - 13);
+  const m = pinta(cv, DEEP, h / K);
   m.rotation.y = Math.PI / 2;
   return m;
 }
@@ -57,21 +93,25 @@ export function hylly(host: HTMLElement, books: Kirja[], shelves: number[], from
     s = stageOn(host, 'kh-c', w, h, K, 2.4e6);
     s.e.hold++;
     const { root, mat } = s, add = (m: Mesh, to: Group = root) => ((m.castShadow = m.receiveShadow = true), to.add(m), m);
-    const back = add(new Mesh(slab(w / K + 1.4, h / K + 1.4, 0.1, 0.2), mat('#D5DBE1')));
+    const back = add(new Mesh(slab(w / K + 1.4, h / K + 1.4, 0.1, 0.2), mat('#C2CFD7')));
     back.castShadow = false;
     back.position.set(0, Y(h / 2), -DEEP - 0.12);
     for (const y of shelves) {
       const m = add(new Mesh(slab((w - 20) / K, 0.17, DEEP + 0.16, 0.07), mat('#5F8E95')));
       m.position.set(0, Y(y) - 0.085, -DEEP / 2);
     }
-    const geos = new Map<string, BufferGeometry>();
+    for (const side of [-1, 1]) {
+      const m = add(new Mesh(slab(0.17, h / K + 1.4, DEEP + 0.16, 0.05), mat('#5F8E95')));
+      m.position.set(side * X(w - 7), Y(h / 2), -DEEP / 2); // hyllyn sivut kehystävät kirjat
+    }
+    const geos = new Map<string, [BufferGeometry, BufferGeometry]>();
     parts = books.map((b) => {
-      const id = `${b.w}/${b.h}`, o = new Group(), l = text(b.code, (b.h - 18) / K, (b.w - 8) / K, { color: b.ink, size: 0.27, res: 150 });
-      if (!geos.has(id)) geos.set(id, slab(b.w / K, b.h / K, DEEP, 0.06));
-      add(new Mesh(geos.get(id)!, mat(b.color)), o);
-      l.rotation.z = Math.PI / 2;
-      l.position.z = DEEP / 2 + 0.012;
-      o.add(l);
+      const id = `${b.w}/${b.h}`, o = new Group(), bw = b.w / K, bh = b.h / K;
+      if (!geos.has(id)) geos.set(id, [kannet(bw, bh), new BoxGeometry(bw - 0.1, bh - 0.1, DEEP - 0.16).translate(0, 0, 0.01)]);
+      const [shell, block] = geos.get(id)!;
+      add(new Mesh(shell, mat(b.color)), o);
+      add(new Mesh(block, mat('#F1F4F5', 0.95)), o).castShadow = false; // sivut
+      o.add(selka(b));
       root.add(o);
       return { o };
     });

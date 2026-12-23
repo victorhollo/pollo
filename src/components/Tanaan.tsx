@@ -1,5 +1,6 @@
 // Tänään-palsta: yötaivas, pöllö ja päivän korttipino ylhäällä, tehtävät maan päällä alhaalla.
 // Palsta on aina täynnä: taivas venyy vapaan tilan mukaan, ja jos tila loppuu, vähiten tärkeät osat jäävät pois (data-fit 1-4) tai palsta kasvaa sisältönsä mittaiseksi (5).
+import { vuodenaika } from '../lib/vuodenaika';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { type Data } from '../lib/db';
 import { href } from '../lib/router';
@@ -65,7 +66,7 @@ export function Tanaan({ d, label, kokeet, children }: { d: Data; label: string;
           </p>
         </div>
       </div>
-      <div className="today-gr">
+      <div className={'today-gr' + (vuodenaika() === 'talvi' ? ' talvi' : '')}>
         {due > 0 ? (
           <a className="go-big" href={href('kertaa')}>
             Aloita kertaus <i><Ikoni n="oikea" s={20} /></i>

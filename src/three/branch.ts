@@ -54,16 +54,38 @@ export function makeLumi() {
     o.castShadow = o.receiveShadow = true;
     g.add(o);
   };
-  pile([[5.3, 1.32, -0.55], [4.6, 1.1, -0.35], [3.2, 0.66, 0], [1.6, 0.15, 0.34], [0.72, 0, 0.4]], 0.165, 120);
-  pile([[-0.7, -0.04, 0.38], [-1.2, 0.03, 0.35], [-1.64, 0.18, 0.31]], 0.115, 50);
+  pile([[5.3, 1.32, -0.55], [4.6, 1.1, -0.35], [3.2, 0.66, 0], [1.6, 0.15, 0.34], [0.72, 0, 0.4]], 0.215, 120);
+  pile([[-0.7, -0.04, 0.38], [-1.2, 0.03, 0.35], [-1.64, 0.18, 0.31]], 0.155, 50);
   return g;
 }
 
+/** Lumi korttipinon päällä (`top`) ja juurella (`foot`). Pöllön jalat jäävät vapaiksi. */
+export function makePinolumi() {
+  const m = new MeshStandardMaterial({ color: '#F3F7F9', roughness: 0.92 }), top = new Group(), foot = new Group();
+  const half = new SphereGeometry(1, 40, 18, 0, Math.PI * 2, 0, Math.PI / 2);
+  /** Sileä kinos: puolikas ellipsoidi, pohja tasainen. */
+  const kinos = (to: Group, x: number, z: number, sx: number, sy: number, sz: number, turn = 0) => {
+    const o = new Mesh(half, m);
+    o.position.set(x, 0, z);
+    o.scale.set(sx, sy, sz);
+    o.rotation.y = turn;
+    o.castShadow = o.receiveShadow = true;
+    to.add(o);
+  };
+  kinos(top, -0.84, 0.1, 0.46, 0.2, 0.72, 0.12);
+  kinos(top, -0.42, -0.36, 0.6, 0.25, 0.42);
+  kinos(top, 1.08, 0.02, 0.24, 0.11, 0.62);
+  kinos(foot, -1.35, 0.5, 0.95, 0.24, 0.7, -0.2);
+  kinos(foot, -0.7, 0.92, 0.75, 0.13, 0.4);
+  kinos(foot, 1.5, 0.55, 0.85, 0.2, 0.65, 0.25);
+  return { top, foot };
+}
+
 /** Oksa tulee oikealta ja päättyy pöllön vasemmalle puolelle. Yläpinta on kohdassa y = 0, kun x on -0.5…0.5. */
-export function makeBranch() {
+export function makeBranch(syksy = false) {
   const g = new Group();
   const bark = new MeshStandardMaterial({ color: '#4B7F85', roughness: 0.85 });
-  const greens = ['#8CC0B8', '#6BA7A2'].map((color) => new MeshStandardMaterial({ color, roughness: 0.7 }));
+  const greens = (syksy ? ['#D08A4E', '#B9662F'] : ['#8CC0B8', '#6BA7A2']).map((color) => new MeshStandardMaterial({ color, roughness: 0.7 }));
   const add = (geo: BufferGeometry, m = bark) => {
     const o = new Mesh(geo, m);
     o.castShadow = o.receiveShadow = true;
