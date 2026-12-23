@@ -567,8 +567,9 @@ input.kb-q { border: 1px solid var(--line); background: var(--card); border-radi
 .opt:disabled { cursor: default; }
 /* visan laatat: oikea paksuus, painallus uppoaa ja oikea vastaus kääntyy ympäri */
 .opts.vls { gap: 21px; padding-bottom: 14px; }
-.opt.vl { position: relative; display: block; padding: 0; border: 0; border-radius: 18px; background: none; perspective: 900px; perspective-origin: 50% 560px; animation: vl-in .42s calc(var(--i) * 45ms) var(--out) backwards; }
+.opt.vl { position: relative; display: block; padding: 0; border: 0; border-radius: 18px; background: none; animation: vl-in .42s calc(var(--i) * 45ms) var(--out) backwards; }
 .opt.vl::before { content: ''; position: absolute; inset: 12px 10px -8px; border-radius: 18px; background: rgb(0 50 73 / .07); box-shadow: 0 8px 18px rgb(0 50 73 / .16); }
+.vl-p { display: block; perspective: 900px; perspective-origin: 50% 560px; }
 .vl-b { display: block; position: relative; transform-style: preserve-3d; transform-origin: 50% 50% -7px; transition: transform .16s var(--out); }
 .vl-b > i { position: absolute; inset: 0; border-radius: 18px; background: #BCC9D1; }
 .vl-f, .vl-t { display: flex; gap: 14px; align-items: center; padding: 15px 18px; border-radius: 18px; background: #F4F6F8; color: var(--text); backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: background .2s ease, color .2s ease; }

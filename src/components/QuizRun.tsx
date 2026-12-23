@@ -171,18 +171,20 @@ export function QuizRun({ qs, pageId, again, fresh, onFinish, koe }: { qs: QQ[];
                 disabled={answered}
                 onClick={() => put({ pick: k, points: k === q.answer ? 1 : 0, max: 1, done: true })}
               >
-                <span className="vl-b">
-                  {LAYERS.map((z) => <i key={z} style={{ transform: `translateZ(${-z}px)` }} aria-hidden="true" />)}
-                  <span className="vl-f">
-                    <span className="k">{k + 1}</span>
-                    {o}
-                  </span>
-                  {answered && k === q.answer && (
-                    <span className="vl-t" aria-hidden="true">
-                      <Ikoni n="ok" s={20} />
+                <span className="vl-p">
+                  <span className="vl-b">
+                    {LAYERS.map((z) => <i key={z} style={{ transform: `translateZ(${-z}px)` }} aria-hidden="true" />)}
+                    <span className="vl-f">
+                      <span className="k">{k + 1}</span>
                       {o}
                     </span>
-                  )}
+                    {answered && k === q.answer && (
+                      <span className="vl-t" aria-hidden="true">
+                        <Ikoni n="ok" s={20} />
+                        {o}
+                      </span>
+                    )}
+                  </span>
                 </span>
               </button>
             ))}

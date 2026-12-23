@@ -66,5 +66,11 @@ Sama paletti ja asettelu, syvyys tulee päälle. Jokaisella 3D-elementillä on t
 - **Mitalit** (`components/Mitalit.tsx`, `three/medal.ts`): 7, 30 ja 100 päivän putki. Lasketaan opiskelupäivistä, ei tallenneta. Juhlaikkuna kerran, sinä päivänä jona putki täyttyy.
 - **Sulavuus**: liikkeessä vain transform ja opacity, 3D valmistellaan ennen liikettä (`usePrewarm`, `compileAsync`), levossa ei piirretä mitään. Ei efektejä sivuille, joilla luetaan tai kirjoitetaan (muistiinpanot, sanasto, asetukset).
 - **Kertauskortti** (`lib/kortti.ts`): kääntyy vaaka-akselin ympäri yhdellä jousella (560 ms), molemmat puolet samassa liikkeessä, varjo elää mukana. Alla näkyy enintään kaksi seuraavaa korttia. Vastaus ja arvionapit toimivat heti, myös kesken käännön.
+- **Odotus** (`<Paja>`): kun tekoäly tekee jotain muistiinpanosta, näytetään mitä syntyy (rivit muuttuvat korteiksi, laatoiksi, solmuiksi tai riveiksi). Pyörii vain työn ajan, teksti ja Keskeytä vieressä.
+- **Läksyn lennokki**: alle 1,7 s, koska se nähdään usein. Lentää sivulle, jolla on tilaa, eikä estä napautuksia.
+- **Visan laatat**: paksuus alareunassa, painallus uppoaa, oikea kääntyy ympäri. Lopussa laatat litistyvät tulosriviksi.
+- **Kirjahylly**: aine = väri, opintopisteet = paksuus. Kirja tulee esiin ja kääntää kantensa; samat tiedot tekstinä hyllyn alla.
+- **Jakson kansiot**: koko näyttö enintään 2 s, aina ohitettavissa.
+- **Vuodenajat** (`three/saa.ts`): lumi joulu-helmikuussa, lehdet syys-marraskuussa. Vain taustalla ja reunoilla, ei koskaan pöllön kasvojen edessä.
 - **Kallistus** (`lib/tilt.ts`): `.jt`, `.apu-c` ja kertauskortti, vain hiirellä.
 - Säännöt: three.js ladataan omana palanaan vasta sivun piirryttyä; piirto pysähtyy, kun mikään ei liiku; "vähennä liikettä" näyttää paikallaan olevan kuvan; ilman WebGL:ää näkyy litteä versio.

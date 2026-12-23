@@ -30,7 +30,7 @@ export function makeSaa(kind: 'talvi' | 'syksy') {
   // u = paikka vaakasuunnassa, v = lähtökorkeus, z = etäisyys pöllöstä (miinus = edessä), s = vauhti, p = vaihe
   const bits = Array.from({ length: N }, (_, i) => {
     const u = (((i * 37) % N) + R()) / N, v = R();
-    const front = kind === 'talvi' ? R() < 0.2 : u < 0.14 || u > 0.93; // lehti ei koskaan peitä pöllön naamaa
+    const front = kind === 'talvi' ? R() < 0.2 : u > 0.93; // lehti ei koskaan peitä pöllön naamaa
     return { u, v, z: front ? -1.1 - R() * 0.8 : 0.9 + R() * 1.6, s: 0.42 + R() * 0.34, p: R() * 6.3 };
   });
   let area: Alue | null = null, t = 0, seen = 0, draw: (a: number) => void;

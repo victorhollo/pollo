@@ -40,6 +40,15 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
+## Muutos 23.12. (kierros 24, seitsemän uutta 3D-efektiä, haara `efektit2`, EI julkaistu)
+- **Tekoälyn paja** (`components/Paja.tsx`, `three/paja.ts`): pyörivän ympyrän tilalla muistiinpano, jonka rivit lentävät korteiksi, visan laatoiksi, kartan solmuiksi tai uuteen muistiinpanoon. Käytössä: `JobBox`, moduulin korttien teko, harjoituskoe.
+- **Läksyn lennokki** (`lib/lenna.ts`, `three/lennokki.ts`): rastitus taittaa lapun lennokiksi, 1,6 s, ei estä käyttöä. Rastin poisto ei lennätä.
+- **Visan laatat** (`QuizRun.tsx`, `.vl` tyyleissä): pelkkää CSS:ää. Oikea kääntyy vihreäksi, lopussa tulosrivi (`Tulosrivi`). Huom: WebKitin kuvakaappaus litistää CSS-perspektiivin, tarkista videolla.
+- **Kirjahylly** (`components/Kirjahylly.tsx`, `three/kirjat.ts`): Opinnot-sivulla suoritetut moduulit. Napit ovat kirjojen selkien kohdalla; ilman 3D:tä näkyvät litteät kirjat.
+- **Jakson kansiot** (`lib/kansiot.ts`, `three/kansiot.ts`): "Aloita tämä jakso", 2 s, napautus tai näppäin ohittaa.
+- **Pöllö kuulustelussa**: ilmeet `oikein` (nyökkäys) ja `vajaa` (pään kallistus), puhekupla. **Vuodenajat** (`three/saa.ts`): joulu-helmikuu lumi, syys-marraskuu lehdet.
+- Yhteiset palat `three/palat.ts` (`slab`, `text`, `stageOn`); `engine.hold` pitää moottorin varattuna, kun näkymä lepää.
+
 ## Muutos 23.12. (kierros 23, kortin napautus, julkaistu)
 - Kertauksessa napautus kääntää kortin edestakaisin (`tap`, `conceal` tiedostossa `Review.tsx`; `flip` sai suunnan). Linkit, napit, tuplanapautus ja pyyhkäisyn loppu eivät käännä. Kysymyspuolella arviot ovat piilossa kuten ennen vastausta; kirjoitettu vastaus säilyy kentässä.
 - Merkki "Käännä takaisin" poistettu: se tarkoitti käännöksen suuntaa mutta näytti napilta. Sanakortissa lukee nyt aina "Sana".
