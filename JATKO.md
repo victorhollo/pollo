@@ -40,6 +40,11 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
+## Muutos 23.12. (kierros 19, kertauskorttien liike, haara `korttiliike`, EI julkaistu)
+- `lib/flip.ts` ja `lib/fly.ts` → `lib/kortti.ts` (kääntö, lento, nousu, paluu, pyyhkäisyn palautus). Vain transform ja opacity, WAAPI.
+- `Review.tsx`: `liike`-ref kertoo, mikä liike ajetaan, kun uusi sisältö on paikallaan; `useLanded` kasvattaa pinon ja luvun laskeutuessa.
+- Uutta: nopea näpäytys arvioi kortin, Peru lennättää kortin takaisin, pinokorteilla arvion sävy.
+
 ## Muutos 23.12. (kierros 18, seitsemän 3D-efektiä, julkaistu)
 - Uutta: kertauksen lentävät kortit ja tulospinot, ajastimen täyttyvä kuu ja koko näyttö, viikkokoosteen pinot, opintopisteiden torni, seinäkalenteri, harjoituskokeen leima, putken mitalit. Säännöt `design/style.md` kohta 3D.
 - `three/engine.ts` = yhteinen piirtomoottori kaikille lyhyille efekteille (vapautuu itse 6 s levon jälkeen).

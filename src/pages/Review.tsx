@@ -7,9 +7,8 @@ import { OccImg } from '../components/Occlusion';
 import { MathText } from '../components/MathText';
 import { betterCard, hintCard, mnemonic, type QA } from '../lib/apuri';
 import { LiveMd, useStream } from '../components/Live';
-import { flip, frontOf } from '../lib/flip';
-import { fly } from '../lib/fly';
-import { useMorph, usePrewarm } from '../lib/morph';
+import { copyOf, type Drag, drop, flip, fly, FLY, flyBack, pull, REST, rise, snap, SWIPE, under } from '../lib/kortti';
+import { calm, useMorph, usePrewarm } from '../lib/morph';
 import { Owl3D } from '../components/Owl';
 import { explainCard, hasKey, sameTaskNewNumbers, type TaskVariant } from '../lib/ai';
 import { addCardsUndo, deleteCard, getData, liveCards, logReview, moduleOfPage, restoreCard, setPaused, subjectOf, undoReview, updateCard, updatePage, useData, type Card } from '../lib/db';
@@ -40,19 +39,35 @@ const HELP: Record<Help, [title: string, busy: string]> = {
   muisti: ['Muistisääntö', 'Keksitään muistisääntöä…'],
 };
 
-/** Pieni 3D-korttipino. Uusi kortti näkyy vasta, kun lentävä kortti laskeutuu. */
-function Pino({ n, ref, back = false }: { n: number; ref: React.Ref<HTMLSpanElement>; back?: boolean }) {
-  const first = useRef(true);
-  useEffect(() => void (first.current = false), []);
+/** Arvion sävy lentävässä kortissa ja pinossa: samat värit kuin tulospalkissa, vaaleampina. */
+const SAVY: Record<number, string> = { 1: '#F1CDD1', 2: '#F3E2C3', 3: '#BCD6D6', 4: '#DCEFED' };
+
+/** Luku kasvaa vasta, kun lentävä kortti laskeutuu pinoon. */
+function useLanded(n: number) {
+  const [v, set] = useState(n);
+  const last = useRef(n), wait = useRef<number[]>([]);
+  useLayoutEffect(() => {
+    if (n > last.current && !calm()) wait.current.push(window.setTimeout(() => set(n), FLY));
+    else if (n !== last.current) (wait.current.forEach(clearTimeout), (wait.current = []), set(n));
+    last.current = n;
+  }, [n]);
+  useEffect(() => () => wait.current.forEach(clearTimeout), []);
+  return v;
+}
+
+/** Pieni 3D-korttipino. `tints` = päällimmäisten korttien sävyt. */
+function Pino({ n, ref, back = false, tints }: { n: number; ref: React.Ref<HTMLSpanElement>; back?: boolean; tints?: string[] }) {
+  const k = Math.min(PINO, n), top = tints?.slice(0, n).slice(-k);
   return (
     <span className={'pino' + (back ? ' pino-b' : '')} aria-hidden="true" ref={ref}>
       <i className="pohja" />
-      {Array.from({ length: Math.min(12, n) }, (_, i) => (
-        <i key={i} className={first.current ? '' : 'uusi'} style={{ '--i': i } as React.CSSProperties} />
+      {Array.from({ length: k }, (_, i) => (
+        <i key={i} style={{ '--i': i, background: top?.[i] } as React.CSSProperties} />
       ))}
     </span>
   );
 }
+const PINO = 12;
 
 /** Arviot yhteensä: korttipinot, jotka jaetaan rinnakkain palkiksi. */
 function Jako({ marks }: { marks: Mark[] }) {
@@ -119,6 +134,7 @@ export function Review({ query }: { query: URLSearchParams }) {
   // peruttavat vaiheet: arviot, tauot ja poistot tämän kertauksen aikana
   const steps = useRef<Step[]>([]);
   const [, bump] = useState(0);
+  const ready = useLanded(marks.filter((m) => !m.back).length);
   const total = useRef(queue.length);
   usePrewarm(queue.length > 0 && queue.length <= 2); // tulospinot valmiiksi ennen viimeistä korttia
   const ctrl = useRef<AbortController | null>(null);
@@ -187,6 +203,8 @@ export function Review({ query }: { query: URLSearchParams }) {
   const peru = () => {
     const s = steps.current.pop();
     if (!s) return;
+    const m = marks.length > s.marks.length ? marks.at(-1) : undefined;
+    if (m) liike.current = { t: 'back', g: m.g, back: !!m.back, gone: copyOf(fcRef.current), ...mitat() };
     clear();
     s.undo();
     setQueue(s.queue);
@@ -200,6 +218,8 @@ export function Review({ query }: { query: URLSearchParams }) {
     if (!card) return;
     const id = card.id;
     const undo = push(() => setPaused(id, false));
+    drop(fcRef.current);
+    liike.current = { t: 'next', ...mitat() };
     setPaused(id, true);
     clear();
     setShown(false);
@@ -209,6 +229,8 @@ export function Review({ query }: { query: URLSearchParams }) {
     if (!card) return;
     const c = card;
     const undo = push(() => restoreCard(c));
+    drop(fcRef.current);
+    liike.current = { t: 'next', ...mitat() };
     deleteCard(c.id);
     clear();
     setShown(false);
@@ -230,11 +252,12 @@ export function Review({ query }: { query: URLSearchParams }) {
   const reveal = () => {
     // vihje on tehtävänsä tehnyt, kun vastaus näkyy
     if (why?.kind === 'vihje') (ctrl.current?.abort(), setWhy(null));
-    etu.current = frontOf(fcRef.current);
+    const front = copyOf(fcRef.current);
+    if (front) liike.current = { t: 'flip', front, ...mitat() };
     setShown(true);
   };
-  /** soft = napilla tai pyyhkäisyllä arvioitu: seuraava kortti nousee esiin. Näppäimillä vaihto on heti. */
-  const rate = (g: number, soft = false, dx = 0) => {
+  /** `from` = mihin sormi jätti kortin. */
+  const rate = (g: number, from: Drag = REST) => {
     if (!card || !srs) return;
     const key = queue[0];
     clear();
@@ -246,7 +269,8 @@ export function Review({ query }: { query: URLSearchParams }) {
       push(() => undoReview(key, before, at));
       requeue = next.due < Date.now() + 20 * 60000;
     } else push(() => {});
-    fly(fcRef.current, (requeue ? deck : saved).current, requeue, dx);
+    fly(fcRef.current, (requeue ? deck : saved).current, SAVY[g], requeue, Math.min(PINO - 1, requeue ? queue.length - 1 : marks.filter((m) => !m.back).length), from);
+    liike.current = { t: 'next', up: 1 - 0.6 * pull(from), ...mitat() };
     setDone((n) => n + 1);
     setMarks((m) => [...m, { id: card.id, g, back: requeue }]);
     if (g === 1) setAgain((n) => n + 1);
@@ -258,34 +282,58 @@ export function Review({ query }: { query: URLSearchParams }) {
       return [...rest.slice(0, at), key, ...rest.slice(at)];
     });
     setShown(false);
-    if (soft && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-      requestAnimationFrame(() => fcRef.current?.animate([{ transform: 'translateY(12px) scale(.965)' }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }));
   };
 
   // Pyyhkäisy puhelimella, kun vastaus näkyy: oikealle Osasin, vasemmalle Uudelleen.
   const fcRef = useRef<HTMLDivElement>(null);
   const deck = useRef<HTMLSpanElement>(null), saved = useRef<HTMLSpanElement>(null);
-  // kortti kääntyy ympäri, kun vastaus tulee näkyviin
-  const etu = useRef<HTMLElement | null>(null);
-  const stopFlip = useRef<() => void>(() => {});
+  const foot = useRef<HTMLDivElement>(null);
+  // liike alkaa vasta, kun uusi sisältö on paikallaan: kääntö, seuraava kortti tai peruttu kortti
+  type Liike = { top: number; h: number } & ({ t: 'flip'; front: HTMLElement } | { t: 'next'; up?: number } | { t: 'back'; g: number; back: boolean; gone: HTMLElement | null });
+  const liike = useRef<Liike | null>(null);
+  const mitat = () => ({ top: foot.current?.getBoundingClientRect().top ?? NaN, h: fcRef.current?.offsetHeight ?? NaN });
+  const stop = useRef<() => void>(() => {});
+  const alku = useRef(true);
   useLayoutEffect(() => {
-    const f = etu.current;
-    etu.current = null;
-    if (shown && f && fcRef.current) return (stopFlip.current = flip(fcRef.current, f));
-  }, [shown, queue]);
-  const swipe = useRef<{ id: number; x: number; y: number; on: boolean } | null>(null);
-  const SWIPE = 90;
-  const setDrag = (dx: number, anim = false) => {
+    const m = liike.current, el = fcRef.current;
+    liike.current = null;
+    if (!el || calm()) return;
+    if (!m && !alku.current) return;
+    stop.current();
+    if (!m) stop.current = rise(el, foot.current, 0, 0, true);
+    else if (m.t === 'flip') stop.current = flip(el, m.front, foot.current, m.top);
+    else if (m.t === 'next') stop.current = rise(el, foot.current, m.top, m.h, false, m.up);
+    else {
+      const pile = (m.back ? deck : saved).current;
+      if (pile) stop.current = flyBack(el, pile, SAVY[m.g], m.back, Math.min(PINO - 1, m.back ? queue.length - 1 : marks.filter((x) => !x.back).length), m.gone, foot.current, m.top);
+    }
+    alku.current = false;
+  }, [shown, queue]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => stop.current(), []);
+
+  const swipe = useRef<{ id: number; x: number; y: number; on: boolean; turn: number; log: [t: number, x: number][] } | null>(null);
+  /** Kortti seuraa sormea, saa arvion sävyn ja nostaa seuraavaa korttia valmiiksi. */
+  const setDrag = (d: Drag) => {
     const el = fcRef.current;
     if (!el) return;
-    el.style.transition = anim ? 'transform .18s ease-out' : '';
-    el.style.transform = dx ? `translateX(${dx}px) rotate(${dx / 40}deg)` : '';
-    el.dataset.swipe = dx > SWIPE / 2 ? 'ok' : dx < -SWIPE / 2 ? 'no' : '';
+    const k = pull(d), ok = d.x > 0, tint = el.querySelector<HTMLElement>(':scope > .fc-tint'), tag = el.querySelector<HTMLElement>(ok ? '.sw-ok' : '.sw-no');
+    el.style.transform = d.x || d.y ? `translate3d(${d.x}px, ${d.y}px, 0) rotate(${d.r}deg)` : '';
+    el.dataset.swipe = d.x > SWIPE / 2 ? 'ok' : d.x < -SWIPE / 2 ? 'no' : '';
+    if (tint) (tint.style.background = SAVY[ok ? 3 : 1]), (tint.style.opacity = k ? String(k * 0.5) : '');
+    if (tag) tag.style.transform = k ? `scale(${0.8 + 0.2 * k})` : '';
+    const u = el.parentElement!.querySelector<HTMLElement>(':scope > .fc-under');
+    if (u) u.style.transform = k ? under(k) : '';
+  };
+  const dragOf = (s: { x: number; y: number; turn: number }, e: React.PointerEvent): Drag => {
+    const x = e.clientX - s.x;
+    return { x, y: (e.clientY - s.y) * 0.35, r: (x / 26) * s.turn };
   };
   const swipeHandlers = {
     onPointerDown: (e: React.PointerEvent) => {
-      if (e.pointerType !== 'touch' || !shown || (e.target as HTMLElement).closest('a,button,input,textarea,select,.alt,.leech')) return;
-      swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false };
+      if (swipe.current || e.pointerType !== 'touch' || !shown || (e.target as HTMLElement).closest('a,button,input,textarea,select,.alt,.leech')) return;
+      const r = e.currentTarget.getBoundingClientRect();
+      // alareunasta tartuttu kortti kiertyy toiseen suuntaan kuin yläreunasta
+      swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, turn: e.clientY < r.top + r.height * 0.6 ? 1 : -1, log: [[e.timeStamp, e.clientX]] };
     },
     onPointerMove: (e: React.PointerEvent) => {
       const s = swipe.current;
@@ -295,23 +343,31 @@ export function Review({ query }: { query: URLSearchParams }) {
         if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) return void (swipe.current = null); // vieritys
         if (Math.abs(dx) < 12) return;
         s.on = true;
-        stopFlip.current(); // sormi vie, ei kesken oleva kääntö
+        s.x += Math.sign(dx) * 12; // ei hyppäystä, kun kortti lähtee sormen matkaan
+        s.y = e.clientY;
+        stop.current(); // sormi vie, ei kesken oleva liike
         fcRef.current?.setPointerCapture(e.pointerId);
       }
-      setDrag(dx);
+      s.log.push([e.timeStamp, e.clientX]);
+      if (s.log.length > 6) s.log.shift();
+      setDrag(dragOf(s, e));
     },
     onPointerUp: (e: React.PointerEvent) => {
       const s = swipe.current;
+      if (!s || s.id !== e.pointerId) return;
       swipe.current = null;
-      if (!s?.on) return;
-      const dx = e.clientX - s.x;
-      if (Math.abs(dx) < SWIPE) return setDrag(0, true);
-      const g = dx > 0 ? 3 : 1;
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return (setDrag(0), rate(g));
-      rate(g, true, dx); // lento jatkuu siitä, mihin sormi jätti kortin
-      setDrag(0);
+      if (!s.on) return;
+      const d = dragOf(s, e), old = s.log.find(([t]) => e.timeStamp - t < 110), v = old && e.timeStamp > old[0] ? (e.clientX - old[1]) / (e.timeStamp - old[0]) : 0;
+      // riittävän pitkälle tai nopea näpäytys samaan suuntaan
+      const far = Math.abs(d.x) >= SWIPE || (Math.abs(d.x) > 24 && Math.abs(v) > 0.45 && Math.sign(v) === Math.sign(d.x));
+      if (far) rate(d.x > 0 ? 3 : 1, d); // lento jatkuu siitä, mihin sormi jätti kortin
+      setDrag(REST);
+      if (!far && fcRef.current && !calm()) stop.current = snap(fcRef.current, d);
     },
-    onPointerCancel: () => ((swipe.current = null), setDrag(0, true)),
+    onPointerCancel: () => {
+      if (swipe.current?.on) setDrag(REST);
+      swipe.current = null;
+    },
   };
 
   useEffect(() => {
@@ -494,7 +550,7 @@ export function Review({ query }: { query: URLSearchParams }) {
     );
   }
 
-  const left = queue.length, ready = marks.filter((m) => !m.back).length;
+  const left = queue.length;
   const sayBtn = (text: string) =>
     text ? (
       <button className="say" title="Kuuntele (K)" aria-label={`Kuuntele: ${text}`} onClick={(e) => (e.stopPropagation(), say(text))}>
@@ -527,8 +583,8 @@ export function Review({ query }: { query: URLSearchParams }) {
         <div className="bar">
           <i style={{ width: `${Math.min(100, (done / Math.max(1, done + left)) * 100)}%` }} />
         </div>
-        <span className="small muted"><b>{ready}</b> muistissa</span>
-        <Pino n={ready} ref={saved} />
+        <span className="small muted"><b key={ready} className="uusi">{ready}</b> muistissa</span>
+        <Pino n={ready} ref={saved} tints={marks.filter((m) => !m.back).map((m) => SAVY[m.g])} />
       </div>
       {editing ? (
         <div className="cards-tbl rv-edit">
@@ -539,6 +595,7 @@ export function Review({ query }: { query: URLSearchParams }) {
       <div className="fc-3d">
       {left > 1 && <i className="fc-under" />}
       {left > 2 && <i className="fc-under u2" />}
+      <i className="fc-cast" />
       <div
         ref={fcRef}
         className={'card fc' + (shown ? ' swipeable' : typing && typeable ? '' : ' tilt')}
@@ -678,14 +735,17 @@ export function Review({ query }: { query: URLSearchParams }) {
           </div>
         )}
         {helpBox}
+        <i className="fc-tint" aria-hidden="true" />
+        <i className="fc-shade" aria-hidden="true" />
       </div>
       </div>
       )}
+      <div ref={foot}>
       {editing ? null : shown ? (
         <>
           <div className="grades">
             {GRADES.map(({ g, label, key }) => (
-              <button key={g} className={`btn ${g === 1 ? 'again' : g === 4 ? 'easy' : ''} ${g === suggest ? 'main' : ''}`} onClick={(e) => rate(g, e.detail > 0)}>
+              <button key={g} className={`btn ${g === 1 ? 'again' : g === 4 ? 'easy' : ''} ${g === suggest ? 'main' : ''}`} onClick={() => rate(g)}>
                 {label}
                 <small>{times ? fmtInterval(times[g] - Date.now()) : g === 1 ? 'uudelleen pian' : 'pois tästä'}<span className="kb-only"> · {key}</span></small>
               </button>
@@ -729,6 +789,7 @@ export function Review({ query }: { query: URLSearchParams }) {
           )}
         </>
       )}
+      </div>
     </div>
   );
 }

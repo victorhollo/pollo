@@ -51,12 +51,14 @@ Sama paletti ja asettelu, syvyys tulee päälle. Jokaisella 3D-elementillä on t
   - Kesto 2,4-3,4 s, kerran sivulle tullessa, kun kaavio näkyy. Aktiivisuuden voi toistaa napista. Yhteenvedon luvut pyörivät kuin laskurin rullat (`useRoll`), aikajanan moduulit kääntyvät esiin.
   - Tavallinen kaavio näkyy heti, jos laite pyytää vähemmän liikettä, WebGL puuttuu, 3D ei lataudu 1,8 sekunnissa tai ikkunan koko muuttuu kesken.
 - **Muut 3D → 2D -kaaviot** (sama moottori `three/engine.ts`): viikkokoosteen korttipinot (`decks`), kertauksen tulospinot (`piles`), opintopisteiden palikkatorni (`blocks`, 1 ruutu = 1 op).
-- **Kertauksen lento** (`lib/fly.ts`): arvioitu kortti lentää pinoon. Muistetut oikealle, unohtuneet takaisin vasemmalle pakkaan. Enintään kolme korttia ilmassa.
+- **Kertauksen lento** (`lib/kortti.ts`): arvioitu kortti nousee kaaressa, saa arvion sävyn (samat värit kuin tulospalkissa) ja laskeutuu pinon päällimmäiseksi täsmälleen pinokortin kokoisena. Muistetut oikealle, unohtuneet takaisin vasemmalle pakkaan. Luku ja pino kasvavat vasta laskeutuessa. Enintään kolme korttia ilmassa.
+- **Seuraava kortti**: koko pino nousee yhden askeleen, ei ilmesty tyhjästä. Peruminen lentää saman radan takaperin.
+- **Pyyhkäisy**: kortti seuraa sormea, sävy vahvistuu matkan mukaan, nopea näpäytys riittää, vajaa palaa jousella. Lento jatkuu siitä, mihin sormi jäi.
 - **Ajastimen kuu** (`<Owl3D kuu>`): kuu täyttyy työjakson aikana ja vähenee tauolla, pöllö nukkuu tauon. Koko näyttö: `.kyo`.
 - **Seinäkalenteri** (`components/Kalenteri.tsx`): lehdet repeytyvät oikeaan päivien määrään. YO-sivu ja moduulin otsikko. Koko esitys kerran käynnillä, sen jälkeen kaksi lehteä.
 - **Koepaperi ja leima** (`components/Koepaperi.tsx`, `three/stamp.ts`): harjoituskokeen arvosana-arvio (`lib/koe.ts`: 40 % = 5, 95 % = 10) painuu leimana. Kerrotaan aina, että se on arvio.
 - **Mitalit** (`components/Mitalit.tsx`, `three/medal.ts`): 7, 30 ja 100 päivän putki. Lasketaan opiskelupäivistä, ei tallenneta. Juhlaikkuna kerran, sinä päivänä jona putki täyttyy.
 - **Sulavuus**: liikkeessä vain transform ja opacity, 3D valmistellaan ennen liikettä (`usePrewarm`, `compileAsync`), levossa ei piirretä mitään. Ei efektejä sivuille, joilla luetaan tai kirjoitetaan (muistiinpanot, sanasto, asetukset).
-- **Kertauskortti** (`lib/flip.ts`): kääntyy ympäri, alla näkyy enintään kaksi seuraavaa korttia. Vastaus ja arvionapit toimivat heti, myös kesken käännön.
+- **Kertauskortti** (`lib/kortti.ts`): kääntyy vaaka-akselin ympäri yhdellä jousella (560 ms), molemmat puolet samassa liikkeessä, varjo elää mukana. Alla näkyy enintään kaksi seuraavaa korttia. Vastaus ja arvionapit toimivat heti, myös kesken käännön.
 - **Kallistus** (`lib/tilt.ts`): `.jt`, `.apu-c` ja kertauskortti, vain hiirellä.
 - Säännöt: three.js ladataan omana palanaan vasta sivun piirryttyä; piirto pysähtyy, kun mikään ei liiku; "vähennä liikettä" näyttää paikallaan olevan kuvan; ilman WebGL:ää näkyy litteä versio.
