@@ -40,15 +40,15 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
-## Muutos 23.12. (kierros 25, efektien hionta, haara `hionta`, LUONNOS, EI julkaistu)
-- Victor: osa kierroksen 24 efekteistä näytti keskeneräisiltä. Mallikuvat netistä, kuusi efektiä hiottu; kuulustelun pöllö ennallaan. Odottaa hyväksyntää.
+## Muutos 23.12. (kierros 25, efektien hionta, julkaistu)
+- Victor: osa kierroksen 24 efekteistä näytti keskeneräisiltä. Mallikuvat netistä, kuusi efektiä hiottu; kuulustelun pöllö ennallaan.
 - Lennokki: nousee rastista, taittuu ilmassa ja lentää ruudun reunan yli (ei häivytystä), 1,66 s. Paperin etu ja taka eri sävyä, jotta taitokset näkyvät.
 - Visa: laatta kääntyy paikallaan (ei peitä kysymystä), tulosrivi `.visa-r` täyttää kortin leveyden, laatoissa rasti tai risti, pisteet laskevat mukana (`Pisteet`).
 - Paja: tumma tausta, korteissa otsikko ja rivit, rivi irtoaa omalta paikaltaan, valmis pino liukuu pois ja uusi alkaa.
 - Kansiot: sivu himmenee pehmeästi, nimi ei veny, lopussa zoomaus uuteen etusivuun. 1,8 s + 0,36 s. Kapealla ruudulla (`slim`) kaksi kansiota.
 - Kirjahylly: kannet, sivut ja selän raidat, hyllyllä sivut. Talvi: lumi pinon päällä ja juurella, lumikumpu `.today-gr.talvi`; syksy: lehtiä pinolla ja oksalla. `lib/vuodenaika.ts`.
 
-## Muutos 23.12. (kierros 24, seitsemän uutta 3D-efektiä, haara `efektit2`, EI julkaistu)
+## Muutos 23.12. (kierros 24, seitsemän uutta 3D-efektiä, julkaistu)
 - **Tekoälyn paja** (`components/Paja.tsx`, `three/paja.ts`): pyörivän ympyrän tilalla muistiinpano, jonka rivit lentävät korteiksi, visan laatoiksi, kartan solmuiksi tai uuteen muistiinpanoon. Käytössä: `JobBox`, moduulin korttien teko, harjoituskoe.
 - **Läksyn lennokki** (`lib/lenna.ts`, `three/lennokki.ts`): rastitus taittaa lapun lennokiksi, 1,6 s, ei estä käyttöä. Rastin poisto ei lennätä.
 - **Visan laatat** (`QuizRun.tsx`, `.vl` tyyleissä): pelkkää CSS:ää. Oikea kääntyy vihreäksi, lopussa tulosrivi (`Tulosrivi`). Huom: WebKitin kuvakaappaus litistää CSS-perspektiivin, tarkista videolla.
@@ -57,7 +57,7 @@ Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi l
 - **Pöllö kuulustelussa**: ilmeet `oikein` (nyökkäys) ja `vajaa` (pään kallistus), puhekupla. **Vuodenajat** (`three/saa.ts`): joulu-helmikuu lumi, syys-marraskuu lehdet.
 - Etusivu: jakso ilman moduuleja näyttää pelkän otsikon (`.sheet-0`), ei rikkinäistä arkkia.
 - Yhteiset palat `three/palat.ts` (`slab`, `text`, `stageOn`); `engine.hold` pitää moottorin varattuna, kun näkymä lepää.
-## Muutos 23.12. (ikonivika, haara `ikonivika`, EI julkaistu)
+## Muutos 23.12. (ikonivika, julkaistu)
 - "Uusi sivu" -ikkunassa näkyi ikonin nimi tekstinä ("sivu", "lasku"), koska kierroksella 22 `NEW_KINDS[k].icon` muuttui merkistä nimeksi ja `App.tsx` jäi vaihtamatta. TypeScript ei huomaa tätä: tulosta ikoni aina `<Ikoni n>`-osalla.
 - Alle 375 px leveällä näytöllä laattojen ikoni on tekstin yläpuolella, jotta "Vastausharjoitus" mahtuu.
 
