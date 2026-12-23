@@ -40,6 +40,10 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
+## Muutos 23.12. (kierros 21, pinon suunta, haara `pinon-suunta`, EI julkaistu)
+- Vika: uusi kortti lensi vasempaan pakkaan, vaikka vastaus oli Osasin, koska suunta riippui siitä, kysytäänkö kortti vielä uudestaan. Nyt suunta riippuu vain arviosta: Uudelleen vasemmalle, muut oikealle. Aikataulu ja jono ennallaan.
+- Oikean pinon luku on "osattu" (oli "muistissa"): sama uusi kortti voi tulla siihen kahdesti.
+
 ## Muutos 23.12. (kierros 20, pöllön siipi, julkaistu)
 - `three/owlModel.ts`: `wingShape` (tasapaksu levy taivutetaan vartalon pintaan, mitat `ROOT` ja `TIP` ovat myös varjostimessa), `wingSkin` (väri ja sulan viivat), `arms` (hartiat kääntyvät puolet pään kulmasta).
 

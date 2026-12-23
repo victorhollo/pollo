@@ -269,10 +269,12 @@ export function Review({ query }: { query: URLSearchParams }) {
       push(() => undoReview(key, before, at));
       requeue = next.due < Date.now() + 20 * 60000;
     } else push(() => {});
-    fly(fcRef.current, (requeue ? deck : saved).current, SAVY[g], requeue, Math.min(PINO - 1, requeue ? queue.length - 1 : marks.filter((m) => !m.back).length), from);
+    // suunta kertoo arvion: vain Uudelleen palaa pakkaan, vaikka uusi kortti kysytään osattunakin vielä kerran
+    const miss = g === 1;
+    fly(fcRef.current, (miss ? deck : saved).current, SAVY[g], miss, Math.min(PINO - 1, miss ? queue.length - 1 : marks.filter((m) => !m.back).length), from);
     liike.current = { t: 'next', up: 1 - 0.6 * pull(from), ...mitat() };
     setDone((n) => n + 1);
-    setMarks((m) => [...m, { id: card.id, g, back: requeue }]);
+    setMarks((m) => [...m, { id: card.id, g, back: miss }]);
     if (g === 1) setAgain((n) => n + 1);
     setQueue((q) => {
       const rest = q.slice(1);
@@ -586,7 +588,7 @@ export function Review({ query }: { query: URLSearchParams }) {
         <div className="bar">
           <i style={{ width: `${Math.min(100, (done / Math.max(1, done + left)) * 100)}%` }} />
         </div>
-        <span className="small muted"><b key={ready} className="uusi">{ready}</b> muistissa</span>
+        <span className="small muted"><b key={ready} className="uusi">{ready}</b> osattu</span>
         <Pino n={ready} ref={saved} tints={marks.filter((m) => !m.back).map((m) => SAVY[m.g])} />
       </div>
       {editing ? (
