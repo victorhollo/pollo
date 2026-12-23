@@ -215,7 +215,7 @@ export function Home() {
         </Tanaan>
 
         <div className="board-r">
-        <section className="sheet-t">
+        <section className={'sheet-t' + (nowMods.length ? '' : ' sheet-0')}>
           <div className="tab">
             <h1>Jakso {jn}</h1>
             <span className="eyebrow">

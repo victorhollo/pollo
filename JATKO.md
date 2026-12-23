@@ -47,6 +47,7 @@ Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi l
 - **Kirjahylly** (`components/Kirjahylly.tsx`, `three/kirjat.ts`): Opinnot-sivulla suoritetut moduulit. Napit ovat kirjojen selkien kohdalla; ilman 3D:tä näkyvät litteät kirjat.
 - **Jakson kansiot** (`lib/kansiot.ts`, `three/kansiot.ts`): "Aloita tämä jakso", 2 s, napautus tai näppäin ohittaa.
 - **Pöllö kuulustelussa**: ilmeet `oikein` (nyökkäys) ja `vajaa` (pään kallistus), puhekupla. **Vuodenajat** (`three/saa.ts`): joulu-helmikuu lumi, syys-marraskuu lehdet.
+- Etusivu: jakso ilman moduuleja näyttää pelkän otsikon (`.sheet-0`), ei rikkinäistä arkkia.
 - Yhteiset palat `three/palat.ts` (`slab`, `text`, `stageOn`); `engine.hold` pitää moottorin varattuna, kun näkymä lepää.
 
 ## Muutos 23.12. (kierros 23, kortin napautus, julkaistu)
