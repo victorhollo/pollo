@@ -33,20 +33,25 @@ const zAt = (x: number, y: number) => {
   return a;
 };
 
-/* Siipi: yksi sileä pisara kylkeä vasten. Se on käännetty vähän eteenpäin, jotta se näkyy myös suoraan edestä. */
-const TURN = 0.44, TC = Math.cos(TURN), TS = Math.sin(TURN);
+/* Siipi: pitkä ja ohut kuori kylkeä vasten, alkaa heti pään alta ja kapenee vatsan alareunaan. Vähän eteenpäin käännetty, jotta se näkyy suoraan edestä. */
+const TURN = 0.43, TC = Math.cos(TURN), TS = Math.sin(TURN);
 /** Olkapää, jonka ympäri siipi kääntyy (oikea puoli). */
-const PIVOT = [0.78 * TC, 1.08, 0.78 * TS];
+const PIVOT = [0.78 * TC, 1.16, 0.78 * TS];
+/** Siiven keskiviiva olkapäästä kärkeen (y, z, puolileveys). Samat luvut ovat varjostimessa. */
+const ROOT = [0.92, 0.02, 0.3], TIP = [0.27, -0.13, 0.07];
 /** Vartalon pinta siiven kohdalla. Olkapää uppoaa vartaloon, kärki irtoaa siitä vähän. */
 const side = (y: number, z: number) => {
-  const h = y + 0.45 * (0.87 - y) * ss(1.05, 0.45, y);
+  const h = y + 0.2 * (0.87 - y) * ss(1.05, 0.45, y);
   let x = 0.86;
   for (let i = 0; i < 5; i++) x -= body(x * TC - z * TS, h, x * TS + z * TC);
-  return x + 0.012 - 0.075 * ss(0.92, 1.2, y) + 0.02 * ss(0.65, 0.3, y);
+  return x + 0.026 - 0.09 * ss(0.66, 1.3, y + 2.2 * (z - 0.02) ** 2); // uppoaa kaarena, joten olkapäähän ei jää suoraa saumaa
 };
 function wingShape(): BufferGeometry {
-  const FLAT = 3, a = ellipsoid(0, 0.86, 0.04, 0.27, 0.32, 0.29), b = cone([0, 0.72, 0.01], [0, 0.4, -0.12], 0.24, 0.135);
-  const g = sculpt((x, y, z) => smin(a(x, y, z), b(x, y, z), 0.14), [0, 0.76, 0], 88, 72); // paksuna ja suorana, sitten litistys ja taivutus
+  const FLAT = 3, dy = TIP[0] - ROOT[0], dz = TIP[1] - ROOT[1], l = dy * dy + dz * dz;
+  const g = sculpt((x, y, z) => {
+    const t = clamp(((y - ROOT[0]) * dy + (z - ROOT[1]) * dz) / l), edge = Math.hypot(y - ROOT[0] - dy * t, z - ROOT[1] - dz * t) - (ROOT[2] + (TIP[2] - ROOT[2]) * t ** 1.7);
+    return -smin(-edge, 0.13 - Math.abs(x), 0.11); // tasapaksu levy, jonka reuna on pyöristetty
+  }, [0, 0.8, 0], 104, 84); // paksuna ja suorana, sitten litistys ja taivutus
   const pos = g.attributes.position, nor = g.attributes.normal, uv = new Float32Array(pos.count * 2), n = new Vector3(), e = 0.01;
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i), z = pos.getZ(i), s = side(y, z), x = pos.getX(i) / FLAT + s;
@@ -97,29 +102,27 @@ const RIM = `#include <emissivemap_fragment>
         totalEmissiveRadiance += vec3(.32, .5, .6) * pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.) * .22; // pehmeä reunavalo`;
 const u = (c: string) => ({ value: new Color(c) });
 
-/** Siiven pinta: olkapää on vartalon värinen, kaksi pyöreää sulkariviä vaalenee kärkeä kohti, jotta siipi erottuu yötaivaasta. */
+/** Siiven pinta: vartalon väri olkapään kohdalta, joten olkapää sulautuu ja alaosa erottuu tummemmasta kyljestä. Kaksi pitkää sulan viivaa. */
 function wingSkin() {
   const m = new MeshStandardMaterial({ roughness: 0.78, metalness: 0 });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { cTop: u('#2A7898'), cLow: u('#17516B'), cMid: u('#3F92B2'), cTip: u('#76B2C8') });
+    Object.assign(s.uniforms, { cTop: u('#2A7898'), cLow: u('#17516B') });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vW = uv;');
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
-        varying vec2 vW; uniform vec3 cTop, cLow, cMid, cTip;
-        // matka sulkarivin kaarevasta reunasta (yli 0 = seuraavan rivin puolella)
-        float row(vec2 q, float at, float off){ float t = mod(q.y + off, .19) - .095; return q.x - at - sqrt(.0132 - t * t); }`,
+        varying vec2 vW; uniform vec3 cTop, cLow;
+        // sulan reuna: terävä ylhäältä, pehmeä varjo alempaan sulkaan
+        float quill(float v, float at, float t, float from){ float d = v - at, w = max(fwidth(v), .004); return smoothstep(-w, w, d) * smoothstep(.42, 0., d) * smoothstep(from, from + .3, t); }`,
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        vec3 col = mix(cLow, cTop, smoothstep(.1, 1.9, vW.y));
-        vec2 ax = vec2(-.37, -.929), p = vW - vec2(.08, 1.0), q = vec2(dot(p, ax), dot(p, vec2(-ax.y, ax.x))); // q.x = olkapäästä kärkeen
-        float a = row(q, .2, .095), b = row(q, .4, 0.);
-        float w1 = max(fwidth(q.x), .0015), A = smoothstep(-w1, w1, a), B = smoothstep(-w1, w1, b);
-        col = mix(mix(col, cMid, .75 * A), cTip, .8 * B);
-        col *= 1. - .2 * A * smoothstep(.07, 0., a) - .2 * B * smoothstep(.07, 0., b); // ylemmän rivin varjo
+        vec3 col = mix(cLow, cTop, smoothstep(.1, 1.9, mix(vW.y, 1.16, .85 * smoothstep(1.08, .7, vW.y))));
+        vec2 a = vec2(.92, .02), d = vec2(.27, -.13) - a, p = vW.yx - a;
+        float t = clamp(dot(p, d) / dot(d, d), 0., 1.), v = (p.x * d.y - p.y * d.x) / length(d) / mix(.3, .07, pow(t, 1.7));
+        col *= 1. - .3 * max(quill(v, -.3, t, .3), quill(v, .28, t, .12));
         diffuseColor.rgb = col;`,
       )
       .replace('#include <emissivemap_fragment>', RIM);
