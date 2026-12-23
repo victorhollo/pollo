@@ -5,6 +5,7 @@ import { type Data } from '../lib/db';
 import { href } from '../lib/router';
 import { forecast, minutesFor, plural, todayQueue } from '../lib/stats';
 import { Owl3D } from './Owl';
+import { Ikoni } from './Ikoni';
 
 const DAY = ['su', 'ma', 'ti', 'ke', 'to', 'pe', 'la'];
 
@@ -67,7 +68,7 @@ export function Tanaan({ d, label, kokeet, children }: { d: Data; label: string;
       <div className="today-gr">
         {due > 0 ? (
           <a className="go-big" href={href('kertaa')}>
-            Aloita kertaus <i>→</i>
+            Aloita kertaus <i><Ikoni n="oikea" s={20} /></i>
           </a>
         ) : (
           <p className="lab">{d.cards.length ? 'Kaikki kerrattu tältä päivältä.' : 'Kortteja ei vielä ole. Tee niitä muistiinpanoista, niin kertaus alkaa.'}</p>

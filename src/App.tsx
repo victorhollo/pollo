@@ -38,6 +38,7 @@ import { OpinnotPage } from './pages/Opinnot';
 import { NotesPage } from './pages/Notes';
 import { KeysDialog, type KeyGroup } from './components/Keys';
 import { applyUpdate, reloadSafely, startPwa } from './lib/pwa';
+import { Ikoni } from './components/Ikoni';
 
 /** Ilmoituksen nappi, esim. Kumoa. */
 export type ToastAct = { label: string; run: () => void };
@@ -162,12 +163,12 @@ export function App() {
           </a>
           {data && <FocusChip />}
           <button className="k" onClick={() => setModal('search')}>
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M11 11l3.5 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+            <Ikoni n="haku" s={18} />
             <span className="lbl">Hae…</span> <kbd>Ctrl K</kbd>
           </button>
           {data && (data.settings.current || (data.settings.taso && data.settings.taso !== 'lukio' && data.modules.length > 0)) && (
             <button className="k go" onClick={() => setModal('new')}>
-              +<span className="lbl"> Uusi</span> <kbd>N</kbd>
+              <Ikoni n="plus" /><span className="lbl">Uusi</span> <kbd>N</kbd>
             </button>
           )}
           <Nav d={data} page={page} due={due} />

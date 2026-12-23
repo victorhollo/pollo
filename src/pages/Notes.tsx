@@ -9,6 +9,7 @@ import { href } from '../lib/router';
 import { plural } from '../lib/stats';
 import { pageTitle } from '../lib/title';
 import { newNote } from './Module';
+import { Ikoni } from '../components/Ikoni';
 
 const fmt = (t: number) => {
   const a = new Date(t);
@@ -27,7 +28,7 @@ export function NewNoteBar({ d, compact }: { d: Data; compact?: boolean }) {
   return (
     <div className={'nnb' + (compact ? ' compact' : '')}>
       <button className="nnb-go" onClick={() => newNote(m.id)}>
-        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16l1-4 8.5-8.5a2.1 2.1 0 0 1 3 3L8 15l-4 1z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><path d="M11.5 5.5l3 3" stroke="currentColor" strokeWidth="1.8" /></svg>
+        <Ikoni n="kyna" s={20} />
         <span>Uusi muistiinpano</span>
       </button>
       <Drop btnClass="nnb-to" label={<><span className="muted">kohteeseen</span> <b>{modLabel(m)}</b></>} title="Mihin muistiinpano tallentuu" ariaLabel={`kohteeseen ${modLabel(m)}, vaihda`} menuClass="nnb-menu">
@@ -79,7 +80,7 @@ export function NotesPage() {
         {all.length > 0 && (
           <div className="nt-filter">
             <label className="nt-q">
-              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M11 11l3.5 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+              <Ikoni n="haku" />
               <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Etsi muistiinpanoista" aria-label="Etsi muistiinpanoista" />
             </label>
             {subs.length > 1 && (
@@ -154,7 +155,7 @@ function AiTools({ d }: { d: Data }) {
   ];
   return (
     <div className="ait">
-      <h2 className="eyebrow">✦ Tekoäly tekee muistiinpanot</h2>
+      <h2 className="eyebrow"><Ikoni n="tekoaly" s={16} /> Tekoäly tekee muistiinpanot</h2>
       <div className="ait-row">
         {tools.map(([t, s, to]) => (
           <a key={t} className="ait-b" href={href(to)}>

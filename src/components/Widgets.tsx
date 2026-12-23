@@ -6,6 +6,7 @@ import { tasoOf } from '../lib/taso';
 import { toast } from '../App';
 import { MuistiAikajana } from '../pages/Home';
 import { Arvosanat, Forecast, Heat, Kpis, Muisti } from '../pages/Tilastot';
+import { Ikoni } from './Ikoni';
 
 /** Etusivun omat osiot: opiskelija valitsee, mitä näkyy ja missä järjestyksessä. */
 type W = { id: string; name: string; desc: string; lukio?: boolean; el: (d: Data, edit: boolean) => React.ReactNode };
@@ -54,8 +55,8 @@ export function Widgets() {
             {edit && (
               <div className="wg-bar">
                 <b>{w.name}</b>
-                <button className="btn ghost small" disabled={i === 0} aria-label={`Siirrä ${w.name} ylös`} onClick={() => move(i, -1)}>↑</button>
-                <button className="btn ghost small" disabled={i === ids.length - 1} aria-label={`Siirrä ${w.name} alas`} onClick={() => move(i, 1)}>↓</button>
+                <button className="btn ghost small" disabled={i === 0} aria-label={`Siirrä ${w.name} ylös`} onClick={() => move(i, -1)}><Ikoni n="ylos" /></button>
+                <button className="btn ghost small" disabled={i === ids.length - 1} aria-label={`Siirrä ${w.name} alas`} onClick={() => move(i, 1)}><Ikoni n="alas" /></button>
                 <button
                   className="btn ghost small"
                   onClick={() => {
@@ -130,7 +131,7 @@ function Linkit({ d, edit }: { d: Data; edit: boolean }) {
                   toast('Nappi poistettu.', { label: 'Kumoa', run: () => save(links) });
                 }}
               >
-                ×
+                <Ikoni n="sulje" s={16} />
               </button>
             )}
           </span>

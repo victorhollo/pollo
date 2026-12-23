@@ -1,6 +1,7 @@
 // Oma päivämäärävalitsin (selaimen oma kalenteri näyttää eri koneilla erilaiselta ja kömpelöltä).
 // Arvo on muotoa yyyy-mm-dd tai tyhjä. Nuolinäppäimet liikkuvat päivissä, PageUp/PageDown kuukausissa.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Ikoni } from './Ikoni';
 
 const WD = ['ma', 'ti', 'ke', 'to', 'pe', 'la', 'su'];
 const MONTHS = ['tammikuu', 'helmikuu', 'maaliskuu', 'huhtikuu', 'toukokuu', 'kesäkuu', 'heinäkuu', 'elokuu', 'syyskuu', 'lokakuu', 'marraskuu', 'joulukuu'];
@@ -116,20 +117,17 @@ export function DatePick({ value, onChange, near, marks = {}, placeholder = 'Val
         aria-label={`${label}: ${value ? longDay(value) : placeholder}`}
         onClick={() => (open ? setOpen(false) : show())}
       >
-        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-          <rect x="2" y="3.5" width="14" height="12.5" rx="3" fill="none" stroke="currentColor" strokeWidth="1.6" />
-          <path d="M2 7.5h14M6 2v3M12 2v3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-        </svg>
+        <Ikoni n="kalenteri" />
         <span>{value ? longDay(value) : placeholder}</span>
       </button>
       {open && (
         <div className={'dp-pop' + (up ? ' up' : '')} role="dialog" aria-label={label} ref={pop} onKeyDown={key}>
           <div className="dp-head">
-            <button type="button" className="dp-nav" aria-label="Edellinen kuukausi" onClick={() => setFocus(addMonths(focus, -1))}>‹</button>
+            <button type="button" className="dp-nav" aria-label="Edellinen kuukausi" onClick={() => setFocus(addMonths(focus, -1))}><Ikoni n="edellinen" s={20} /></button>
             <b aria-live="polite">
               {MONTHS[t.getMonth()]} <i>{t.getFullYear()}</i>
             </b>
-            <button type="button" className="dp-nav" aria-label="Seuraava kuukausi" onClick={() => setFocus(addMonths(focus, 1))}>›</button>
+            <button type="button" className="dp-nav" aria-label="Seuraava kuukausi" onClick={() => setFocus(addMonths(focus, 1))}><Ikoni n="seuraava" s={20} /></button>
           </div>
           <div className="dp-grid" role="grid">
             {WD.map((w) => (

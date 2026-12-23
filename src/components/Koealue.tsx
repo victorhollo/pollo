@@ -6,6 +6,7 @@ import { getData, uid, updateModule, type KoeKohta, type Module, type Page } fro
 import { matchPage, parseLines } from '../lib/koealue';
 import { href } from '../lib/router';
 import { pageTitle } from '../lib/title';
+import { Ikoni } from './Ikoni';
 
 const grow = (el: HTMLTextAreaElement | null) => {
   if (!el) return;
@@ -79,7 +80,7 @@ export function Koealue({ m, pages }: { m: Module; pages: Page[] }) {
   if (!items.length && !adding)
     return (
       <button className="ka-start" onClick={() => (setAdding(true), requestAnimationFrame(() => box.current?.focus()))}>
-        <b>＋ Koealue</b>
+        <b><Ikoni n="plus" s={16} /> Koealue</b>
         <span className="small muted">Kirjoita tai liitä opettajan ilmoittamat aiheet, niin voit rastia ne kerratuiksi.</span>
       </button>
     );
@@ -131,11 +132,11 @@ export function Koealue({ m, pages }: { m: Module; pages: Page[] }) {
                 />
                 {p && (
                   <a className="ka-page small" href={href(`sivu/${p.id}`)} aria-label={`Avaa sivu ${pageTitle(p)}`}>
-                    {pageTitle(p)} ›
+                    {pageTitle(p)} <Ikoni n="seuraava" s={14} />
                   </a>
                 )}
                 <button className="ka-del" onClick={() => remove(k)} aria-label={`Poista kohta: ${k.text}`} title="Poista kohta">
-                  ×
+                  <Ikoni n="sulje" />
                 </button>
               </li>
             );

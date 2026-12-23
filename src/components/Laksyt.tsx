@@ -6,6 +6,7 @@ import { addLaksy, deleteLaksy, getData, inJakso, restoreLaksy, updateLaksy, use
 import { chipLabel, dueLabel, schoolDays, shortDay, showNow, sortLaksyt } from '../lib/laksyt';
 import { nextLessonDay } from '../lib/lukkari';
 import { DatePick } from './DatePick';
+import { Ikoni } from './Ikoni';
 
 export type LaksyOpen = { edit?: Laksy; moduleId?: string };
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim().slice(0, 300);
@@ -161,7 +162,7 @@ export function HomeLaksyt({ open }: { open: (o: LaksyOpen) => void }) {
   if (!list.length)
     return (
       <button className="lk-first" onClick={() => open({})}>
-        <b aria-hidden="true">＋</b> Merkitse läksy
+        <Ikoni n="plus" /> Merkitse läksy
       </button>
     );
   const left = list.filter((l) => !l.done).length;
@@ -174,7 +175,7 @@ export function HomeLaksyt({ open }: { open: (o: LaksyOpen) => void }) {
           Läksyt{left ? ` · ${left}` : ''}
         </h2>
         <button className="lk-plus" onClick={() => open({})} aria-label="Uusi läksy" title="Uusi läksy">
-          +
+          <Ikoni n="plus" />
         </button>
       </div>
       <ul className="lk-list">

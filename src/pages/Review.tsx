@@ -23,6 +23,7 @@ import { fmtInterval, grade, GRADES, preview } from '../lib/srs';
 import { moreNew, plural, todayQueue } from '../lib/stats';
 import { pageTitle } from '../lib/title';
 import { nextYo, yoQueue } from '../lib/yo';
+import { Ikoni } from '../components/Ikoni';
 
 /** Kortti, joka on unohtunut näin monta kertaa, kannattaa muotoilla uudelleen. */
 export const LEECH = 4;
@@ -518,7 +519,7 @@ export function Review({ query }: { query: URLSearchParams }) {
             )}
             {steps.current.length > 0 && (
               <button className="btn" onClick={peru} title="Z">
-                ↶ Peru edellinen
+                <Ikoni n="peru" s={20} /> Peru edellinen
               </button>
             )}
             {!nothing && cram && (
@@ -559,7 +560,7 @@ export function Review({ query }: { query: URLSearchParams }) {
   const sayBtn = (text: string) =>
     text ? (
       <button className="say" title="Kuuntele (K)" aria-label={`Kuuntele: ${text}`} onClick={(e) => (e.stopPropagation(), say(text))}>
-        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4h3l4 3.5v-11L6 8H3z" fill="currentColor" /><path d="M13 7.2a4 4 0 0 1 0 5.6M15.2 5a7 7 0 0 1 0 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+        <Ikoni n="aani" s={22} />
       </button>
     ) : null;
   const leech = !!srs && srs.lapses >= LEECH;
@@ -568,12 +569,12 @@ export function Review({ query }: { query: URLSearchParams }) {
       <h1 className="sr">Kertaus{what ? ': ' + what : ''}</h1>
       <div className="spread" style={{ margin: '16px 0 8px' }}>
         <a className="crumb" style={{ margin: 0 }} href={back}>
-          ← {what ?? 'Lopeta'}
+          <Ikoni n="vasen" /> {what ?? 'Lopeta'}
         </a>
         <span className="row small muted" style={{ gap: 12 }}>
           {steps.current.length > 0 && (
             <button className="btn ghost peru" onClick={peru} title="Peru edellinen (Z)">
-              ↶ Peru
+              <Ikoni n="peru" s={20} /> Peru
             </button>
           )}
           <span>
@@ -627,7 +628,7 @@ export function Review({ query }: { query: URLSearchParams }) {
           <>
             {typed && (
               <div className={`typed ${typed.res}`}>
-                {typed.res === 'ok' ? '✓ Oikein' : typed.res === 'near' ? `≈ Melkein. Kirjoitit: ${typed.given}` : `✗ Kirjoitit: ${typed.given}`}
+                {typed.res === 'ok' ? <><Ikoni n="ok" /> Oikein</> : typed.res === 'near' ? `Melkein. Kirjoitit: ${typed.given}` : <><Ikoni n="sulje" /> {`Kirjoitit: ${typed.given}`}</>}
               </div>
             )}
             <div className="a-row">
@@ -651,12 +652,12 @@ export function Review({ query }: { query: URLSearchParams }) {
               if (p?.type === 'laskuvihko')
                 return (
                   <a className="small src-link" href={href(`sivu/${p.id}`)}>
-                    Laskuvihko: {pageTitle(p)} →
+                    Laskuvihko: {pageTitle(p)} <Ikoni n="oikea" s={16} />
                   </a>
                 );
               return p && p.type === 'muistiinpano' ? (
                 <a className="small src-link" href={href(`sivu/${p.id}${card.quote ? `?kohta=${card.id}` : ''}`)}>
-                  {card.quote ? 'Kohta muistiinpanossa' : 'Muistiinpano'}: {pageTitle(p)} →
+                  {card.quote ? 'Kohta muistiinpanossa' : 'Muistiinpano'}: {pageTitle(p)} <Ikoni n="oikea" s={16} />
                 </a>
               ) : null;
             })()}
@@ -679,7 +680,7 @@ export function Review({ query }: { query: URLSearchParams }) {
                   </div>
                 )}
                 <div className="row" style={{ marginTop: 8 }}>
-                  {hasKey() && !card.occ && !card.taskId && card.kind !== 'sana' && (!better || better.err) && <button className="btn main" onClick={() => void reword()}>✦ Muotoile uudelleen</button>}
+                  {hasKey() && !card.occ && !card.taskId && card.kind !== 'sana' && (!better || better.err) && <button className="btn main" onClick={() => void reword()}><Ikoni n="tekoaly" /> Muotoile uudelleen</button>}
                   <button className="btn" onClick={() => setEditing(true)}>Muokkaa korttia</button>
                   <button className="btn ghost" onClick={pause}>Laita tauolle</button>
                 </div>

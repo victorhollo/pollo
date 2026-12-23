@@ -6,6 +6,7 @@ import { putOcclusion, useData, type Card } from '../lib/db';
 import { bigEnough, fromPoints, groupItems, moveBox, resizeBox, type Box, type OccItem } from '../lib/occlusion';
 import { plural } from '../lib/stats';
 import { CardImg, pickImage, saveImage } from './CardImg';
+import { Ikoni } from './Ikoni';
 
 const pct = (b: Box) => ({ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%` });
 
@@ -228,7 +229,7 @@ export function OccEditor({ pageId, g, onClose }: { pageId: string; g?: string; 
                     }}
                   />
                   <button className="btn ghost occ-x" aria-label={`Poista laatikko ${i + 1}`} onClick={() => remove(i)}>
-                    ×
+                    <Ikoni n="sulje" />
                   </button>
                 </li>
               ))}

@@ -10,6 +10,7 @@ import { SubTabs } from '../components/ui';
 import { MuistiAikajana } from './Home';
 import { hmin, studyStats } from '../lib/focus';
 import { activity, bestStreak, cardCounts, forecast, LEVELS, level, memory, minutesFor, plural, streak, subjectMemory, weekAnswers, type Day } from '../lib/stats';
+import { Ikoni } from '../components/Ikoni';
 
 const DAY = ['su', 'ma', 'ti', 'ke', 'to', 'pe', 'la'];
 const MONTH = ['tammi', 'helmi', 'maalis', 'huhti', 'touko', 'kesä', 'heinä', 'elo', 'syys', 'loka', 'marras', 'joulu'];
@@ -405,7 +406,7 @@ export function Arvosanat({ d }: { d: Data }) {
     <section className="card ti-sec" aria-labelledby="ti-gr">
       <div className="ti-head">
         <h2 id="ti-gr">Arvosanat</h2>
-        {rows.length > 0 && <a className="small" href={href('opinnot')}>Päättöarvosanojen arvio →</a>}
+        {rows.length > 0 && <a className="small" href={href('opinnot')}>Päättöarvosanojen arvio <Ikoni n="oikea" s={16} /></a>}
       </div>
       {rows.length ? (
         <ul className="ti-bars gr" ref={m3.ref}>

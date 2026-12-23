@@ -10,6 +10,7 @@ import { addCardsUndo, getData, useData } from '../lib/db';
 import { citeHref, passagesOf, scopePages, type Scope } from '../lib/kysy';
 import { href } from '../lib/router';
 import { plural } from '../lib/stats';
+import { Ikoni } from '../components/Ikoni';
 
 interface Item extends OralQ {
   given: { q: string; a: string }[];
@@ -103,7 +104,7 @@ export function KuulusteluPage({ query }: { query: URLSearchParams }) {
   }, [run?.at, answering, busy]);
 
   const back = scope.kind === 'moduuli' ? `moduuli/${scope.id}` : scope.kind === 'aine' ? `oppiaine/${scope.id}` : 'tekoaly';
-  const crumb = <div className="crumb"><a href={href(back)}>← {scope.kind === 'kaikki' ? 'Tekoäly' : scopeName(d, scope)}</a></div>;
+  const crumb = <div className="crumb"><a href={href(back)}><Ikoni n="vasen" s={16} /> {scope.kind === 'kaikki' ? 'Tekoäly' : scopeName(d, scope)}</a></div>;
 
   if (!run)
     return (
@@ -181,7 +182,7 @@ export function KuulusteluPage({ query }: { query: URLSearchParams }) {
               <div className="spread"><b>{x.topic}</b><span className="kuu-v">{WORD[x.verdict?.score ?? 0]}</span></div>
               <MathText text={x.q} />
               <MathText className="muted" text={x.model} />
-              {d.pages.some((p) => p.id === x.pageId && !p.deleted) && <a className="small" href={citeHref({ ...x, where: '', heading: '' })}>Lue kohta muistiinpanosta →</a>}
+              {d.pages.some((p) => p.id === x.pageId && !p.deleted) && <a className="small" href={citeHref({ ...x, where: '', heading: '' })}>Lue kohta muistiinpanosta <Ikoni n="oikea" s={16} /></a>}
             </li>
           ))}
         </ol>
@@ -240,7 +241,7 @@ export function KuulusteluPage({ query }: { query: URLSearchParams }) {
             <div className="row">
               {mic.can && (
                 <button type="button" className={'btn mic' + (mic.on ? ' on' : '')} aria-pressed={mic.on} onClick={mic.on ? mic.stop : mic.start} title="Selain muuttaa puheen tekstiksi (Chromessa Googlen palvelussa)" disabled={busy}>
-                  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><rect x="5.500" y="1.500" width="5" height="8" rx="2.500" /><path d="M3 7.500a5 5 0 0 0 10 0M8 12.500v2" /></svg>
+                  <Ikoni n="mikki" />
                   {mic.on ? 'Lopeta puhe' : 'Puhu'}
                 </button>
               )}

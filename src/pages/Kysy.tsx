@@ -10,6 +10,7 @@ import { answer, answerHtml, citeHref, passagesOf, rank, scopePages, turnNote, t
 import { hasMath, useMath, withMath } from '../lib/math';
 import { href } from '../lib/router';
 import { plural } from '../lib/stats';
+import { Ikoni } from '../components/Ikoni';
 
 const keyOf = (s: Scope) => `pollo.kysy.${s.kind}.${s.id ?? ''}`;
 const load = (s: Scope): Turn[] => {
@@ -236,7 +237,7 @@ function TurnView({ t, onSave }: { t: Turn; onSave: () => void }) {
         <div className="row kysy-acts">
           {saved ? (
             <a className="small" href={href(`sivu/${saved.id}`)}>
-              Tallennettu muistiinpanoksi ›
+              Tallennettu muistiinpanoksi <Ikoni n="seuraava" s={14} />
             </a>
           ) : (
             <button className="btn ghost" onClick={onSave}>

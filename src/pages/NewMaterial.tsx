@@ -7,6 +7,7 @@ import { OFFICE, officeText } from '../lib/office';
 import { startJob } from '../lib/jobs';
 import { pastedMd } from '../lib/note';
 import { go, href } from '../lib/router';
+import { Ikoni } from '../components/Ikoni';
 
 type Src = 'text' | 'pdf' | 'photo';
 
@@ -142,7 +143,7 @@ export function NewMaterial({ moduleId, folderId, tapa }: { moduleId?: string; f
   return (
     <>
       <a className="crumb" href={moduleId ? href(`moduuli/${moduleId}`) : href('')}>
-        ← Takaisin
+        <Ikoni n="vasen" s={16} /> Takaisin
       </a>
       <h1>
         Uusi materiaali. <span className="g">Kirjan luku, moniste tai omat muistiinpanot.</span>

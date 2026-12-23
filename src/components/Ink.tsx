@@ -2,6 +2,7 @@
 // joten piirros pysyy kohdallaan, kun ikkunan koko muuttuu. Hiiri, kosketus ja kynä; kynää käytettäessä kämmen ei piirrä.
 import { getStroke } from 'perfect-freehand';
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPE } from 'react';
+import { Ikoni } from './Ikoni';
 
 export type Tool = 'kyna' | 'tussi' | 'kumi';
 export interface Stroke {
@@ -210,11 +211,11 @@ export function InkLayer({ ink, pen, onChange, className = '' }: { ink: Ink; pen
 
 const PenIco = ({ tool }: { tool: Tool }) =>
   tool === 'kyna' ? (
-    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16l1-4 8.5-8.5a2.1 2.1 0 0 1 3 3L8 15l-4 1z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /></svg>
+    <Ikoni n="kyna" s={20} />
   ) : tool === 'tussi' ? (
-    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 13.5 12.5 6l3 3L8 16.5H5z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /><path d="M3 18h7" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" opacity=".45" /></svg>
+    <Ikoni n="tussi" s={20} />
   ) : (
-    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="m8.5 16.5-4-4a1.4 1.4 0 0 1 0-2L11 4a1.4 1.4 0 0 1 2 0l4 4a1.4 1.4 0 0 1 0 2l-6.5 6.5zM7 8l6 6M8.5 16.5H17" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" /></svg>
+    <Ikoni n="kumi" s={20} />
   );
 
 /** Piirtotyökalut: kynä, tussi, kumi, värit, paksuus, kumoa, tyhjennä ja valmis. */
@@ -251,7 +252,7 @@ export function DrawBar({ pen, setPen, canUndo, undo, clear, done }: { pen: Pen;
       )}
       <span className="db-end">
         <button className="tb ic" onClick={undo} disabled={!canUndo} aria-label="Kumoa viiva" title="Kumoa viiva (Ctrl+Z)">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5 3.5 9l4 4M4 9h7.5a4.5 4.5 0 0 1 0 9H9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          <Ikoni n="peru" s={20} />
         </button>
         {clear && (
           <button className="tb" onClick={clear}>

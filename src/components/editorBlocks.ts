@@ -7,6 +7,8 @@ import { getData, onData } from '../lib/db';
 import { loadKatex, withMath } from '../lib/math';
 import { cleanHtml, noteHtml } from '../lib/note';
 import { pageTitle, TYPE_LABEL } from '../lib/title';
+import { ikoniSvg } from '../lib/ikonit';
+import { ICON } from './ui';
 
 /* ---------- sarakkeet ---------- */
 
@@ -82,7 +84,6 @@ export const PageLink = Node.create({
   },
 });
 
-const ICONS: Record<string, string> = { muistiinpano: '✎', materiaali: '▤', ajatuskartta: '✺', laskuvihko: '∑', harjoitus: '✍︎' };
 const svgCache = new Map<string, Promise<string | null>>();
 
 /** Toinen sivu näkyvissä muistiinpanon sisällä (ajatuskartta kuvana, vihko ja muut luettavina). */
@@ -117,12 +118,13 @@ export const PageEmbed = Node.create({
       head.innerHTML = '';
       const ic = document.createElement('span');
       ic.className = 'ic';
-      ic.textContent = ICONS[p?.type ?? ''] ?? '▤';
+      ic.innerHTML = ikoniSvg(p ? ICON[p.type] : 'sivu');
       const t = document.createElement('b');
       t.textContent = p ? pageTitle(p) : node.attrs.title || 'Sivu';
       const k = document.createElement('span');
       k.className = 'small muted';
-      k.textContent = p ? `${TYPE_LABEL[p.type]} · avaa ›` : 'poistettu';
+      k.textContent = p ? `${TYPE_LABEL[p.type]} · avaa` : 'poistettu';
+      if (p) k.insertAdjacentHTML('beforeend', ikoniSvg('seuraava', 14));
       head.append(ic, t, k);
       if (!p) {
         body.innerHTML = '<p class="muted small">Sivu on poistettu tai roskakorissa.</p>';

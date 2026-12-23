@@ -6,6 +6,7 @@ import { useMorph } from '../lib/morph';
 import { href } from '../lib/router';
 import { SubTabs } from '../components/ui';
 import { guessJakso } from './Jakso';
+import { Ikoni } from '../components/Ikoni';
 
 const TILA: Record<Tila, string> = { suoritettu: 'suoritettu', hylatty: 'hylätty', kesken: 'kesken', odottaa: 'odottaa arvosanaa', tuleva: 'suunniteltu' };
 const op = (n: number) => `${n.toLocaleString('fi-FI')} op`;
@@ -187,7 +188,7 @@ function Yo({ d }: { d: Data }) {
       <div className="ti-head">
         <h2 id="op-yo">YO-kokeet</h2>
         <a className="small" href={href('yo')}>
-          Valitse kokeet ja kirjoituskerrat →
+          Valitse kokeet ja kirjoituskerrat <Ikoni n="oikea" s={16} />
         </a>
       </div>
       {y.kokeet.length > 0 ? (
@@ -204,7 +205,7 @@ function Yo({ d }: { d: Data }) {
       <ul className="op-checks">
         {y.checks.map((c) => (
           <li key={c.text} className={c.ok ? 'op-ok' : 'op-no'}>
-            <span className="ic" aria-hidden="true">{c.ok ? '✓' : '!'}</span>
+            <span className="ic" aria-hidden="true">{c.ok ? <Ikoni n="ok" s={16} /> : '!'}</span>
             <span>
               <span className="sr">{c.ok ? 'Kunnossa: ' : 'Puuttuu: '}</span>
               {c.text}

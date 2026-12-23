@@ -9,6 +9,7 @@ import { longDay } from '../components/DatePick';
 import { Missing } from './Module';
 import { pageTitle } from '../lib/title';
 import { average, fmtAvg } from '../lib/grades';
+import { Ikoni } from '../components/Ikoni';
 
 export function SubjectPage({ id }: { id: string }) {
   const d = useData()!;
@@ -34,7 +35,7 @@ export function SubjectPage({ id }: { id: string }) {
       {examsOf(s.code).length > 0 && (
         <p className="small">
           <a href={href('yo')}>
-            {nextYo(s) ? `YO-koe ${longDay(nextYo(s)!)} · ${plural(daysTo(nextYo(s))!, 'päivä', 'päivää')}` : s.yo ? 'YO-koe on pidetty' : 'Kirjoitatko tämän aineen YO-kokeessa? Merkitse se →'}
+            {nextYo(s) ? `YO-koe ${longDay(nextYo(s)!)} · ${plural(daysTo(nextYo(s))!, 'päivä', 'päivää')}` : s.yo ? 'YO-koe on pidetty' : <>Kirjoitatko tämän aineen YO-kokeessa? Merkitse se <Ikoni n="oikea" s={16} /></>}
           </a>
         </p>
       )}

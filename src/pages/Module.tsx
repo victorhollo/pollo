@@ -23,6 +23,8 @@ import { Koealue } from '../components/Koealue';
 import { Arvosana } from '../components/Arvosana';
 import { LaksyDialog, ModuleLaksyt, type LaksyOpen } from '../components/Laksyt';
 import { GRADES, GRADE_NAME } from '../lib/grades';
+import { Ikoni } from '../components/Ikoni';
+import type { Ikoninimi } from '../lib/ikonit';
 
 export function Missing() {
   return (
@@ -48,7 +50,7 @@ export const newMaterial = (moduleId: string, f?: In) => go(`uusi?moduuli=${modu
 export const newKartta = (moduleId: string, f?: In) => open(addPage({ moduleId, ...f, type: 'ajatuskartta', title: '' }), f);
 
 export type NewKind = 'muistiinpano' | 'ajatuskartta' | 'laskuvihko' | 'materiaali' | 'harjoitus';
-export const NEW_KINDS: Record<NewKind, { label: string; hint: string; icon: string }> = {
+export const NEW_KINDS: Record<NewKind, { label: string; hint: string; icon: Ikoninimi }> = {
   muistiinpano: { label: 'Muistiinpano', hint: 'Kirjoita omin sanoin', icon: ICON.muistiinpano },
   ajatuskartta: { label: 'Ajatuskartta', hint: 'Aihe ja haarat yhdellä silmäyksellä', icon: ICON.ajatuskartta },
   laskuvihko: { label: 'Laskuvihko', hint: 'Laske tehtäviä kaavoilla', icon: ICON.laskuvihko },
@@ -72,7 +74,7 @@ function NewTiles({ moduleId, code, compact }: { moduleId: string; code?: string
     <div className={'tiles' + (compact ? ' compact' : '')} role="group" aria-label="Uusi sivu">
       {kindsFor(code).map((k, i) => (
         <button key={k} className={'tile' + (i === 0 ? ' main' : '')} onClick={() => create(k, moduleId, code)}>
-          <span className="ti" aria-hidden="true">{NEW_KINDS[k].icon}</span>
+          <span className="ti" aria-hidden="true"><Ikoni n={NEW_KINDS[k].icon} s={20} /></span>
           <b>{compact ? '+\u00A0' : ''}{NEW_KINDS[k].label}</b>
           <span className="th">{NEW_KINDS[k].hint}</span>
         </button>
@@ -148,8 +150,8 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
       onDragOver={(e) => handle && e.preventDefault()}
       onDrop={() => handle && drop(p.id)}
     >
-      <span className="drag" title={handle ? 'Vedä järjestääksesi tai kansioon' : 'Vedä toiseen kansioon'} aria-hidden="true">⋮⋮</span>
-      <span className="ico">{ICON[p.type]}</span>
+      <span className="drag" title={handle ? 'Vedä järjestääksesi tai kansioon' : 'Vedä toiseen kansioon'} aria-hidden="true"><Ikoni n="veda" s={16} /></span>
+      <span className="ico"><Ikoni n={ICON[p.type]} /></span>
       <span className="ptitle ell">{pageTitle(p)}</span>
       {p.pinned && <PinIco title="Kiinnitetty moduulin alkuun" />}
       {p.type !== 'muistiinpano' && <span className="pill">{TYPE_LABEL[p.type]}</span>}
@@ -165,7 +167,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
         </div>
         <div className="acts">
           {edit && <button className="btn" onClick={() => setEdit(false)}>Valmis</button>}
-          <button className="btn ghost" onClick={() => setLk({ moduleId: id })}>＋ Läksy</button>
+          <button className="btn ghost" onClick={() => setLk({ moduleId: id })}><Ikoni n="plus" s={16} /> Läksy</button>
           {allCards > 0 && <a className="btn ghost" href={href(`kortit?moduuli=${id}`)}>Kortit</a>}
           <Drop btnClass="btn ghost" title="Muut toiminnot" label="Lisää">
             {(close) => (
@@ -254,7 +256,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
                   void cardsForPages(bare.map((p) => p.id), () => (setMaking(false), toast('Kortit tehty. Ne tulevat kertaukseen.')));
                 }}
               >
-                {making ? 'Tehdään kortteja…' : `✦ Kortit tekoälyllä (${plural(bare.length, 'sivu', 'sivua')})`}
+                {making ? 'Tehdään kortteja…' : <><Ikoni n="tekoaly" /> {`Kortit tekoälyllä (${plural(bare.length, 'sivu', 'sivua')})`}</>}
               </AiButton>
             )}
             {cc.total >= 3 && <a className="btn ghost" href={href(`yhdista?moduuli=${id}`)}>Yhdistä</a>}
@@ -355,7 +357,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
           <div className="pages">
             {pinned.map((p) => (
               <a key={p.id} className="pagerow" href={href(`sivu/${p.id}`)}>
-                <span className="ico">{ICON[p.type]}</span>
+                <span className="ico"><Ikoni n={ICON[p.type]} /></span>
                 <span className="ptitle ell">{pageTitle(p)}</span>
                 {p.folderId && fids.has(p.folderId) && (
                   <span className="pin-f small muted ell">
@@ -377,7 +379,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
           <div className="pages">
             {hits.map(({ p, snip }) => (
               <a key={p.id} className="pagerow found" href={href(`sivu/${p.id}`)}>
-                <span className="ico">{ICON[p.type]}</span>
+                <span className="ico"><Ikoni n={ICON[p.type]} /></span>
                 <span className="found-t">
                   <span className="ptitle"><Hl text={pageTitle(p)} words={words} /></span>
                   {snip && <span className="found-s small muted"><Hl text={snip} words={words} /></span>}
@@ -448,12 +450,7 @@ function Hl({ text, words }: { text: string; words: string[] }) {
   return <>{text.split(re).map((t, i) => (i % 2 ? <mark key={i}>{t}</mark> : t))}</>;
 }
 
-export const PinIco = ({ title }: { title?: string }) => (
-  <svg className="pin" width="14" height="14" viewBox="0 0 16 16" role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
-    {title && <title>{title}</title>}
-    <path d="M10.2 1.8 14.2 5.8 12.6 6.4 10.4 8.6 10.6 11.6 9.6 12.6 6.7 9.7 3 13.4 2.6 13 6.3 9.3 3.4 6.4 4.4 5.4 7.4 5.6 9.6 3.4Z" fill="currentColor" />
-  </svg>
-);
+export const PinIco = ({ title }: { title?: string }) => <Ikoni n="nasta" s={16} className="pin" title={title} />;
 
 /** Mathbook-tiedostojen valinta: tiedostoja tai kokonainen kansio (alikansioista tulee kansiot). */
 function useMbPick(moduleId: string, folderId?: string) {
@@ -537,11 +534,7 @@ function FolderTools({ moduleId, isMath, hasPages, find }: { moduleId: string; i
   );
 }
 
-export const FolderIco = () => (
-  <svg className="fico" width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
-    <path d="M2.5 5.5a1.5 1.5 0 0 1 1.5-1.5h3.6l1.8 2h6.6a1.5 1.5 0 0 1 1.5 1.5v7.5a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-  </svg>
-);
+export const FolderIco = () => <Ikoni n="kansio" className="fico" />;
 
 const closedKey = (id: string) => 'pollo.kansio.kiinni.' + id;
 const isClosed = (id: string) => {
@@ -602,19 +595,17 @@ function FolderBox({ f, code, pages, row, dragging, onDrop, isMath, focus }: { f
           />
         ) : (
           <button className="fold-t" aria-expanded={!closed} onClick={toggle}>
-            <svg className="chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-              <path d="M4 2.5 7.5 6 4 9.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <Ikoni n="seuraava" s={14} className="chev" />
             <FolderIco />
             <b className="ell">{f.name}</b>
             <span className="n">{pages.length}</span>
           </button>
         )}
-        <Drop btnClass="fold-b add" caret={false} title={`Uusi sivu kansioon ${f.name}`} label={<span aria-hidden="true">+</span>} menuClass="kinds">
+        <Drop btnClass="fold-b add" caret={false} title={`Uusi sivu kansioon ${f.name}`} label={<Ikoni n="plus" />} menuClass="kinds">
           {(close) =>
             kinds.map((k) => (
               <button key={k} role="menuitem" className="mi kind" onClick={() => (close(), create(k, f.moduleId, code, f.id))}>
-                <span className="ki" aria-hidden="true">{NEW_KINDS[k].icon}</span>
+                <span className="ki" aria-hidden="true"><Ikoni n={NEW_KINDS[k].icon} s={20} /></span>
                 <span>
                   <b>{NEW_KINDS[k].label}</b>
                   <span className="small muted">{NEW_KINDS[k].hint}</span>
@@ -623,7 +614,7 @@ function FolderBox({ f, code, pages, row, dragging, onDrop, isMath, focus }: { f
             ))
           }
         </Drop>
-        <Drop btnClass="fold-b" caret={false} title={`Kansion ${f.name} toiminnot`} label={<span aria-hidden="true">⋯</span>}>
+        <Drop btnClass="fold-b" caret={false} title={`Kansion ${f.name} toiminnot`} label={<Ikoni n="lisaa" />}>
           {(close) => (
             <>
               <button role="menuitem" className="mi" onClick={() => (close(), setRenaming(true))}>

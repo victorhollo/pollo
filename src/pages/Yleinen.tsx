@@ -10,6 +10,7 @@ import { daysTo, memory } from '../lib/stats';
 import { TASOT, type Taso } from '../lib/taso';
 import { Jatka, ModRow, Myohemmat } from './Home';
 import { NewNoteBar } from './Notes';
+import { Ikoni } from '../components/Ikoni';
 
 /** Ensimmäinen kysymys: missä opiskelet. */
 export function TasoPick() {
@@ -25,7 +26,7 @@ export function TasoPick() {
             <span className="no">{String(i + 1).padStart(2, '0')}</span>
             <b>{l}</b>
             <span className="muted">{hint}</span>
-            <i aria-hidden="true">→</i>
+            <i aria-hidden="true"><Ikoni n="oikea" s={20} /></i>
           </button>
         ))}
       </div>

@@ -22,6 +22,7 @@ import { Ensiaskeleet } from '../components/Ensiaskeleet';
 import { Widgets } from '../components/Widgets';
 import { Tanaan } from '../components/Tanaan';
 import { Owl3D } from '../components/Owl';
+import { Ikoni } from '../components/Ikoni';
 
 const index = (d: Data, k?: string) => {
   if (!k || !d.settings.startYear) return -1;
@@ -262,13 +263,13 @@ function NowLesson({ laksy }: { laksy: (moduleId: string) => void }) {
       </a>
       <div className="tn-acts">
         <button className="tn-b" aria-label={`Muistiinpano: ${m.code}`} onClick={() => create('muistiinpano', m.id, subjectOf(d, m)?.code)}>
-          <span aria-hidden="true">✎</span> Muistiinpano
+          <Ikoni n="sivu" /> Muistiinpano
         </button>
         <button className="tn-b ghost" aria-label={`Läksy: ${m.code}`} onClick={() => laksy(m.id)}>
-          <span aria-hidden="true">＋</span> Läksy
+          <Ikoni n="laksy" /> Läksy
         </button>
         <button className="tn-b ghost" aria-label={`Kysymys opettajalle: ${m.code}`} aria-expanded={asking} onClick={() => setAsking(true)}>
-          <span aria-hidden="true">?</span> Kysymys
+          <Ikoni n="kysymys" /> Kysymys
         </button>
       </div>
       <TuntiKysymykset key={m.id} moduleId={m.id} code={m.code} adding={asking} done={() => setAsking(false)} />
@@ -378,19 +379,19 @@ export function ModRow({ d, m, i, mem, laksy }: { d: Data; m: Module; i: number;
       </span>
       {last ? (
         <a className="last" href={href(`sivu/${last.id}`)}>
-          <span className="ico">{ICON[last.type]}</span>
+          <span className="ico"><Ikoni n={ICON[last.type]} s={16} /></span>
           {pageTitle(last)}
         </a>
       ) : (
         <span className="last">Ei vielä sivuja</span>
       )}
       {mem.get(m.id) != null ? <Ring v={mem.get(m.id)!} /> : <span aria-hidden="true" />}
-      <Drop btnClass="add-c" caret={false} label={<i>+</i>} title="Uusi sivu tai läksy" ariaLabel={`Lisää: ${m.code || m.name}`} menuClass="kinds">
+      <Drop btnClass="add-c" caret={false} label={<i><Ikoni n="plus" /></i>} title="Uusi sivu tai läksy" ariaLabel={`Lisää: ${m.code || m.name}`} menuClass="kinds">
         {(close) => (
           <>
             {kindsFor(code).map((k) => (
               <button key={k} role="menuitem" className="mi kind" onClick={() => (close(), create(k, m.id, code))}>
-                <span className="ki" aria-hidden="true">{NEW_KINDS[k].icon}</span>
+                <span className="ki" aria-hidden="true"><Ikoni n={NEW_KINDS[k].icon} s={20} /></span>
                 <span>
                   <b>{NEW_KINDS[k].label}</b>
                   <span className="small muted">{NEW_KINDS[k].hint}</span>
@@ -399,7 +400,7 @@ export function ModRow({ d, m, i, mem, laksy }: { d: Data; m: Module; i: number;
             ))}
             <div className="mi-sep" role="separator" />
             <button role="menuitem" className="mi kind" onClick={() => (close(), laksy(m.id))}>
-              <span className="ki" aria-hidden="true">✓</span>
+              <span className="ki" aria-hidden="true"><Ikoni n="laksy" s={20} /></span>
               <span>
                 <b>Läksy</b>
                 <span className="small muted">Muista, mitä pitää tehdä ensi kerraksi</span>
@@ -438,7 +439,7 @@ export function Jatka({ d, mods }: { d: Data; mods: Module[] }) {
             return (
               <a key={p.id} className="jt" href={href(`sivu/${p.id}`)}>
                 <b>
-                  <span className="ico" aria-hidden="true">{ICON[p.type]}</span>
+                  <span className="ico" aria-hidden="true"><Ikoni n={ICON[p.type]} /></span>
                   {pageTitle(p)}
                 </b>
                 <span className="th">{code(p.moduleId)}{f ? ` · ${f.name}` : ''}</span>

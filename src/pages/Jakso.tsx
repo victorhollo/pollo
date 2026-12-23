@@ -10,6 +10,7 @@ import {
 import { LOPS } from '../lib/lops';
 import { go, href } from '../lib/router';
 import { jaksoOptions } from './Module';
+import { Ikoni } from '../components/Ikoni';
 
 /** Lukuvuosi, joka on nyt käynnissä (alkaa elokuussa). */
 const schoolYear = () => {
@@ -131,7 +132,7 @@ export function JaksoPage({ k, osa }: { k?: string; osa?: string }) {
                   : (updateModule(m.id, { jakso: undefined }), toast(`${m.code} siirretty kohtaan Ilman jaksoa, sivut tallessa.`, { label: 'Kumoa', run: () => updateModule(m.id, { jakso: m.jakso }) }))
               }
             >
-              ✕
+              <Ikoni n="sulje" />
             </button>
           </div>
         ))}
@@ -140,7 +141,7 @@ export function JaksoPage({ k, osa }: { k?: string; osa?: string }) {
             <b className="mcode">{m.code}</b>
             <span className="ptitle ell">{m.name}</span>
             <button className="link small muted jcont" onClick={() => setKey(m.jakso!)}>
-              Jatkuu jaksosta {parseJakso(m.jakso!).n} ›
+              Jatkuu jaksosta {parseJakso(m.jakso!).n} <Ikoni n="seuraava" s={14} />
             </button>
           </div>
         ))}

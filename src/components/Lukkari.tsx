@@ -3,6 +3,7 @@
 import { toast } from '../App';
 import { getData, inJakso, uid, updateSettings, useData, type Lukkari } from '../lib/db';
 import { cellKey, DAYS, DEFAULT_SLOTS, fmtTime, minutes, nextSlotTimes, parseTime } from '../lib/lukkari';
+import { Ikoni } from './Ikoni';
 
 const DAY_NAME = ['maanantai', 'tiistai', 'keskiviikko', 'torstai', 'perjantai'];
 const PALKIT = [1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -139,14 +140,14 @@ export function LukkariEdit({ jakso }: { jakso: string }) {
               );
             }),
             <button key={s.id + 'x'} className="lj-del" onClick={() => removeRow(s)} aria-label={`Poista rivi ${label}`} title="Poista rivi">
-              ×
+              <Ikoni n="sulje" />
             </button>,
           ];
         })}
       </div>
       <div className="row lj-acts">
         <button className="btn" onClick={addRow}>
-          ＋ Rivi
+          <Ikoni n="plus" s={16} /> Rivi
         </button>
         <span className="small muted lj-tip">Napauta ruutua ja valitse palkki. Ajan voi kirjoittaa näin: 8.15</span>
         <button className="btn ghost lj-clear" onClick={clearAll}>

@@ -39,6 +39,11 @@ Iso pyöreä arkki tai tumma paneeli per osio. Katse: tervehdys → tänään te
 - Varjot: korkeintaan hyvin pehmeä 0 1px 2px + 0 12px 32px, 6 %.
 - Ei koskaan: liukuvärejä, emojeita, keskitettyä leipätekstiä, paksuja reunoja, aihekohtaisia sateenkaarivärejä.
 
+## Ikonit (23.12.2026)
+- Yksi sarja koko sovelluksessa: **Tabler Icons** (outline, MIT). Käyttö `<Ikoni n="peru" s={18} />` (`components/Ikoni.tsx`), kuvat `lib/ikonit.ts` (lisenssi tiedoston alussa). Ei itse piirrettyjä ikoneita eikä merkkejä (×, →, ✓, ＋) nappeihin.
+- Koot: 14 pienet nuolet, 16–18 tekstin vieressä, 20–22 pelkkä ikoni napissa. Viiva on aina noin 1,7 px, väri tulee tekstistä.
+- Ikoni on koriste: nimi annetaan napille tai linkille. Uusi ikoni kopioidaan sarjasta.
+
 ## 3D (22.12.2026)
 Sama paletti ja asettelu, syvyys tulee päälle. Jokaisella 3D-elementillä on tehtävä, ei pelkkää koristetta.
 - **Pöllö** (`src/three/owlModel.ts`, muovailu `sculpt.ts`, näyttämö `OwlScene.tsx`, käyttö `<Owl3D>`): yksi sileä, matta hahmo ilman saumoja, vaalea sydännaama, isot tummat silmät ohuella oranssilla reunalla. Ei höyheniä, kulmakarvoja eikä muita lisäyksityiskohtia (Victor hylkäsi höyhenversion 22.12.). Naama ja vatsa maalataan varjostimessa, sydämen kaava on sekä `face()`-funktiossa että varjostimessa: muuta molemmat.

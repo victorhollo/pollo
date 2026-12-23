@@ -4,6 +4,7 @@ import { purgePage, restorePage, useData } from '../lib/db';
 import { href } from '../lib/router';
 import { plural } from '../lib/stats';
 import { pageTitle } from '../lib/title';
+import { Ikoni } from '../components/Ikoni';
 
 export function Trash() {
   const d = useData()!;
@@ -22,7 +23,7 @@ export function Trash() {
           const n = d.cards.filter((c) => c.pageId === p.id).length;
           return (
             <div key={p.id} className="pagerow">
-              <span className="ico">{ICON[p.type]}</span>
+              <span className="ico"><Ikoni n={ICON[p.type]} /></span>
               <a className="ptitle ell" href={href(`sivu/${p.id}`)}>{pageTitle(p)}</a>
               <span className="date">
                 {m?.code} · {plural(n, 'kortti', 'korttia')} · poistettu {new Date(p.deleted!).toLocaleDateString('fi-FI')}

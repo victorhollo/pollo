@@ -9,6 +9,7 @@ import { addPage, useData } from '../lib/db';
 import { shrink } from '../lib/files';
 import { cleanHtml, mdToHtml } from '../lib/note';
 import { go, href } from '../lib/router';
+import { Ikoni } from '../components/Ikoni';
 
 const MAX = 4;
 
@@ -77,7 +78,7 @@ export function RatkaisuPage({ query }: { query: URLSearchParams }) {
   const ready = hasKey() && !busy && ((see && imgs.length > 0) || !!own.trim());
   return (
     <div className="narrow rat">
-      <div className="crumb"><a href={href(m ? `moduuli/${m.id}` : 'tekoaly')}>← {m ? `${m.code} ${m.name}` : 'Tekoäly'}</a></div>
+      <div className="crumb"><a href={href(m ? `moduuli/${m.id}` : 'tekoaly')}><Ikoni n="vasen" s={16} /> {m ? `${m.code} ${m.name}` : 'Tekoäly'}</a></div>
       <h1>Tarkista ratkaisu</h1>
       <p className="lead">Ota kuva omasta laskustasi tai kirjoita se. Pöllö etsii kohdan, jossa meni vikaan.</p>
       <div className="rat-in card">
@@ -97,7 +98,7 @@ export function RatkaisuPage({ query }: { query: URLSearchParams }) {
               {imgs.map((u, i) => (
                 <li key={i}>
                   <img src={u} alt={`Ratkaisun kuva ${i + 1}`} />
-                  <button aria-label={`Poista kuva ${i + 1}`} onClick={() => setImgs(imgs.filter((_, j) => j !== i))}>×</button>
+                  <button aria-label={`Poista kuva ${i + 1}`} onClick={() => setImgs(imgs.filter((_, j) => j !== i))}><Ikoni n="sulje" s={16} /></button>
                 </li>
               ))}
             </ul>

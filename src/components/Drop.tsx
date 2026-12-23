@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { Ikoni } from './Ikoni';
 
 export function Drop({
   label,
@@ -135,22 +136,7 @@ export function Drop({
       >
         {label}
         {caret && (
-          <svg
-            className="caret"
-            width="10"
-            height="10"
-            viewBox="0 0 10 10"
-            aria-hidden="true"
-          >
-            <path
-              d="M2 3.5 5 6.5 8 3.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <Ikoni n="avaa" s={14} className="caret" />
         )}
       </button>
       {open &&

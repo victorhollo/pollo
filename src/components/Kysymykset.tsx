@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from '../App';
 import { addKysymys, deleteKysymys, getData, restoreKysymys, updateKysymys, useData, type Kysymys } from '../lib/db';
+import { Ikoni } from './Ikoni';
 
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
 const grow = (el: HTMLTextAreaElement | null) => {
@@ -66,7 +67,7 @@ function Row({ k }: { k: Kysymys }) {
         )}
       </div>
       <button className="ka-del" onClick={() => remove(k)} aria-label={`Poista kysymys: ${k.text}`} title="Poista kysymys">
-        ×
+        <Ikoni n="sulje" />
       </button>
     </li>
   );

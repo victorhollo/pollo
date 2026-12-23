@@ -37,6 +37,7 @@ import { mdToHtml, noteMd } from '../lib/note';
 import { startJob } from '../lib/jobs';
 import { go, href as routeHref } from '../lib/router';
 import { BlockGrip, Column, Columns, delBlock, dupBlock, inColumns, moveBlock, onGrip, PageEmbed, PageLink, TEMPLATES, twoColumns, unwrapColumns, type Grip } from './editorBlocks';
+import { Ikoni } from './Ikoni';
 
 /* ---------- omat palat ---------- */
 
@@ -1326,18 +1327,18 @@ export default function Editor({ page }: { page: Page }) {
             </Drop>
             <i className="sep" />
             <button className="tb draw-b" onMouseDown={keep} onClick={startDraw} title="Piirrä kynällä tai tussilla tekstin päälle" aria-label="Piirrä">
-              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16l1-4 8.5-8.5a2.1 2.1 0 0 1 3 3L8 15l-4 1z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /><path d="M2.5 18.5c2-1.2 3.6-1.2 5 0s3 1.2 5 0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+              <Ikoni n="kyna" s={20} />
               <span className="drop-l">Piirrä</span>
             </button>
             <i className="sep ur" />
             <button className="tb ic ur" onMouseDown={keep} onClick={() => c().undo().run()} disabled={!editor.can().undo()} aria-label="Kumoa" title="Kumoa (Ctrl+Z)">
-              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5 3.5 9l4 4M4 9h7.5a4.5 4.5 0 0 1 0 9H9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              <Ikoni n="peru" s={20} />
             </button>
             <button className="tb ic ur" onMouseDown={keep} onClick={() => c().redo().run()} disabled={!editor.can().redo()} aria-label="Tee uudelleen" title="Tee uudelleen (Ctrl+Y)">
-              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="m12.5 5 4 4-4 4M16 9H8.5a4.5 4.5 0 0 0 0 9H11" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              <Ikoni n="uudelleen" s={20} />
             </button>
             <span className={'ed-state small muted' + (state === 'saving' ? ' busy' : '')} aria-live="polite" title={state === 'saving' ? 'Tallennetaan…' : 'Tallentuu itsestään'}>
-              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="m3 7.5 2.5 2.5L11 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              <Ikoni n="ok" s={16} />
               <span className="st-t">{state === 'saving' ? 'Tallennetaan…' : 'Tallennettu'}</span>
             </span>
           </div>
@@ -1367,15 +1368,15 @@ export default function Editor({ page }: { page: Page }) {
               <span className="small muted">Taulukko:</span>
               <button className="tb" onClick={() => c().addRowAfter().run()}>+ rivi</button>
               <button className="tb" onClick={() => c().addColumnAfter().run()}>+ sarake</button>
-              <button className="tb" onClick={() => c().deleteRow().run()}>− rivi</button>
-              <button className="tb" onClick={() => c().deleteColumn().run()}>− sarake</button>
+              <button className="tb" onClick={() => c().deleteRow().run()}><Ikoni n="miinus" s={14} /> rivi</button>
+              <button className="tb" onClick={() => c().deleteColumn().run()}><Ikoni n="miinus" s={14} /> sarake</button>
               <button className="tb" onClick={() => c().deleteTable().run()}>Poista taulukko</button>
             </div>
           ) : href ? (
             <div className="ed-sub">
               <span className="small muted">Linkki:</span>
               <a className="ed-href" href={href} target="_blank" rel="noopener noreferrer" title={href}>
-                {href.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')} ↗
+                {href.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')} <Ikoni n="ulos" s={14} />
               </a>
               <button className="tb" onClick={openLink}>Muokkaa</button>
               <button className="tb" onClick={() => c().extendMarkRange('link').unsetLink().run()}>Poista linkki</button>
@@ -1387,7 +1388,7 @@ export default function Editor({ page }: { page: Page }) {
         {pal === 'ai' ? (
           <>
             <button className="tb ic" onMouseDown={keep} onClick={() => setPal(false)} aria-label="Takaisin" title="Takaisin">
-              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 4 6 9l5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              <Ikoni n="edellinen" s={20} />
             </button>
             {AI_SEL.map(([k, label, hint]) => (
               <button key={k} className="tb card-btn" onMouseDown={keep} onClick={() => void runAi(k)} title={hint}>
@@ -1398,7 +1399,7 @@ export default function Editor({ page }: { page: Page }) {
         ) : pal ? (
           <>
             <button className="tb ic" onMouseDown={keep} onClick={() => setPal(false)} aria-label="Takaisin" title="Takaisin">
-              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 4 6 9l5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              <Ikoni n="edellinen" s={20} />
             </button>
             {COLORS.map(([k, label]) => (
               <button key={k} className={'tb sw' + on('highlight', { color: k })} onMouseDown={keep} onClick={() => (paint(k), setPal(false))} aria-label={`Korosta: ${label.toLowerCase()}`} title={label}>
@@ -1417,7 +1418,7 @@ export default function Editor({ page }: { page: Page }) {
               <mark data-color={hl ?? lastHl} />
             </button>
             <button className="tb more" onMouseDown={keep} onClick={() => setPal(true)} aria-label="Muut korostusvärit" title="Muut värit">
-              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              <Ikoni n="avaa" s={14} />
             </button>
             <i className="sep" />
             <button className="tb card-btn" onMouseDown={keep} onClick={openCard}>Tee kortti</button>

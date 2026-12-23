@@ -36,6 +36,7 @@ import { writeKartta } from '../lib/kartta';
 import { langOf } from '../lib/speak';
 import { ReadAloud } from '../components/ReadAloud';
 import { clozeCards, exampleSentences, hasGap, isLangCode } from '../lib/cards';
+import { Ikoni } from '../components/Ikoni';
 
 const Editor = lazy(() => import('../components/Editor'));
 const Kartta = lazy(() => import('../components/Kartta'));
@@ -193,7 +194,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
                 go(`sivu/${id}/kortit`);
               }}
             >
-              <span className="hide-ph">✦ </span>Tee kortit
+              <Ikoni n="tekoaly" s={18} className="hide-ph" /> Tee kortit
             </AiButton>
           )}
           {fold && (
@@ -557,7 +558,7 @@ function Cards({ m }: { m: Page }) {
             </button>
           )}
           <AiButton className="btn main" disabled={running(job)} run={() => void startJob(m.id, 'cards')}>
-            ✦ {cards.length ? 'Tee lisää tekoälyllä' : 'Tee kortit tekoälyllä'}
+            <Ikoni n="tekoaly" /> {cards.length ? 'Tee lisää tekoälyllä' : 'Tee kortit tekoälyllä'}
           </AiButton>
           <Drop btnClass="btn ghost" label="Muut tavat" title="Muut tavat tehdä kortteja">
             {(close) => (

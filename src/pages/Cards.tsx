@@ -12,6 +12,7 @@ import { endOfDay, type Srs } from '../lib/srs';
 import { cardStatus, plural } from '../lib/stats';
 import { pageTitle } from '../lib/title';
 import { LEECH } from './Review';
+import { Ikoni } from '../components/Ikoni';
 
 type Filter = 'all' | 'new' | 'due' | 'learn' | 'know' | 'leech' | 'paused';
 type Sort = 'uusin' | 'vanhin' | 'seuraava' | 'unohtuu' | 'aakkos';
@@ -120,7 +121,7 @@ export function CardsPage({ query }: { query: URLSearchParams }) {
           <a href={href(crumb.to)}>{crumb.label}</a>
         </div>
         <div className="acts">
-          <a className="btn ghost" href={href(mod ? `sanasto?moduuli=${mod.id}` : 'sanasto')}>＋ Sanasto</a>
+          <a className="btn ghost" href={href(mod ? `sanasto?moduuli=${mod.id}` : 'sanasto')}><Ikoni n="plus" s={16} /> Sanasto</a>
           <CardExport cards={list} name={`Kortit ${mod?.code ?? sub?.name ?? 'kaikki'}`} tags={[(msub ?? sub)?.code, mod?.code].filter((x): x is string => !!x)} label={list.length < cards.length ? `Vie nämä ${list.length} tekstinä…` : 'Vie tekstinä…'} />
         </div>
       </div>

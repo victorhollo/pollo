@@ -10,6 +10,7 @@ import { exportData, importData, updateSettings, useData, wipeData } from '../li
 import { NEW_PER_DAY } from '../lib/srs';
 import { GOOGLE_CLIENT_ID, startSync, stopSync, syncNow, useSync } from '../lib/sync';
 import { applyUpdate, BUILD, checkUpdate, install, offlineStatus, usePwa } from '../lib/pwa';
+import { Ikoni } from '../components/Ikoni';
 
 export function Settings() {
   const d = useData()!;
@@ -50,7 +51,7 @@ export function Settings() {
           <h2>Opiskelu</h2>
           <div className="pagerow soft">
             <span className="ico" aria-hidden="true">
-              ◇
+              <Ikoni n="koulu" />
             </span>
             <label className="ptitle" htmlFor="taso">
               Koulutaso
@@ -66,14 +67,14 @@ export function Settings() {
           </div>
           {isLukio(d) && <a className="pagerow soft" href={href('jakso?osa=lukujarjestys')}>
             <span className="ico" aria-hidden="true">
-              ▦
+              <Ikoni n="viikko" />
             </span>
             <span className="ptitle">Lukujärjestys</span>
-            <span className="date">{d.settings.lukkari ? plural(Object.keys(d.settings.lukkari.cells).length, 'tunti', 'tuntia') + ' viikossa' : 'ei vielä'} ›</span>
+            <span className="date">{d.settings.lukkari ? plural(Object.keys(d.settings.lukkari.cells).length, 'tunti', 'tuntia') + ' viikossa' : 'ei vielä'} <Ikoni n="seuraava" s={14} /></span>
           </a>}
           <div className="pagerow soft">
             <span className="ico" aria-hidden="true">
-              ✦
+              <Ikoni n="kortit" />
             </span>
             <label className="ptitle" htmlFor="newPerDay">
               Uusia kortteja päivässä
@@ -109,7 +110,7 @@ export function Settings() {
           </div>
           <a className="pagerow soft" href={href('roskakori')}>
             <span className="ico" aria-hidden="true">
-              🗑&#xFE0E;
+              <Ikoni n="roska" />
             </span>
             <span className="ptitle">Roskakori</span>
             <span className="date">
@@ -117,7 +118,7 @@ export function Settings() {
                 const n = d.pages.filter((p) => p.deleted).length;
                 return n ? plural(n, 'sivu', 'sivua') : 'tyhjä';
               })()}{' '}
-              ›
+              <Ikoni n="seuraava" s={14} />
             </span>
           </a>
           <div className="gap24">

@@ -7,6 +7,7 @@ import { useData } from '../lib/db';
 import type { Scope } from '../lib/kysy';
 import { noteTarget } from '../lib/notes';
 import { go, href } from '../lib/router';
+import { Ikoni } from '../components/Ikoni';
 
 export function ApuriPage({ query }: { query: URLSearchParams }) {
   const d = useData()!;
@@ -70,7 +71,7 @@ export function ApuriPage({ query }: { query: URLSearchParams }) {
               <a href={href(to.replace(/&$/, ''))}>
                 <b>{t}</b>
                 <span>{s}</span>
-                <i aria-hidden="true">→</i>
+                <i aria-hidden="true"><Ikoni n="oikea" s={20} /></i>
               </a>
             </li>
           ))}

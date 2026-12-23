@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { toast } from '../App';
 import { kirjanmerkkiUrl } from '../lib/kirjanmerkki';
 import { href } from '../lib/router';
+import { Ikoni } from '../components/Ikoni';
 
 export function KirjanmerkkiPage() {
   const a = useRef<HTMLAnchorElement>(null);
@@ -18,7 +19,7 @@ export function KirjanmerkkiPage() {
     );
   return (
     <>
-      <a className="crumb" href={href('muistiinpanot')}>← Muistiinpanot</a>
+      <a className="crumb" href={href('muistiinpanot')}><Ikoni n="vasen" s={16} /> Muistiinpanot</a>
       <h1>
         Kirjasta Pöllöön. <span className="g">Sanasto tai kappale digikirjasta yhdellä painalluksella.</span>
       </h1>

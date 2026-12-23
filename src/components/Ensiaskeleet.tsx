@@ -2,6 +2,7 @@ import { addCards, addPage, livePages, updateSettings, useData, type Module } fr
 import { href } from '../lib/router';
 import { toast } from '../App';
 import { PALAUTE_URL } from '../lib/palaute';
+import { Ikoni } from './Ikoni';
 
 const ESIMERKIT = [
   ['Miten Pöllö päättää, milloin kortti kerrataan?', 'Mitä paremmin muistat, sitä pidemmän ajan päästä kortti tulee uudelleen. Vastaa siis rehellisesti.'],
@@ -52,7 +53,7 @@ export function Ensiaskeleet({ mods }: { mods: Module[] }) {
       <ol className="ea-list">
         {steps.map((s, i) => (
           <li key={s.title} className={s.done ? 'done' : ''}>
-            <span className="ea-n" aria-hidden>{s.done ? '✓' : i + 1}</span>
+            <span className="ea-n" aria-hidden>{s.done ? <Ikoni n="ok" /> : i + 1}</span>
             <div>
               <b>{s.title}</b>
               {s.done && <span className="sr"> (tehty)</span>}

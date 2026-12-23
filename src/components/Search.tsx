@@ -6,6 +6,7 @@ import { noteText } from '../lib/note';
 import { go } from '../lib/router';
 import { ICON } from './ui';
 import { pageTitle } from '../lib/title';
+import { Ikoni } from './Ikoni';
 
 export function Search({ onClose }: { onClose: () => void }) {
   const d = useData()!;
@@ -78,7 +79,7 @@ export function Search({ onClose }: { onClose: () => void }) {
           <button key={h.key} className={'hit' + (i === sel ? ' on' : '')} onMouseEnter={() => setSel(i)} onClick={() => open(h)}>
             {h.p ? (
               <>
-                <span className="ico">{ICON[h.p.type]}</span>
+                <span className="ico"><Ikoni n={ICON[h.p.type]} /></span>
                 <span className="ell">
                   {pageTitle(h.p)}
                   {h.snip && <span className="snip"> … {h.snip} …</span>}
@@ -87,7 +88,7 @@ export function Search({ onClose }: { onClose: () => void }) {
               </>
             ) : (
               <>
-                <span className="ico hit-mod" aria-hidden="true">▦</span>
+                <span className="ico hit-mod" aria-hidden="true"><Ikoni n="moduuli" /></span>
                 <span className="ell">
                   <b>{h.m!.code}</b> {h.m!.name}
                 </span>
@@ -98,7 +99,7 @@ export function Search({ onClose }: { onClose: () => void }) {
         ))}
         {words.length > 0 && hits.length === 0 && <div className="small muted">Ei osumia sivujen nimistä tai tekstistä.</div>}
         <button className={'hit ask' + (sel === hits.length ? ' on' : '')} onMouseEnter={() => setSel(hits.length)} onClick={ask}>
-          <span className="ico" aria-hidden="true">?</span>
+          <span className="ico" aria-hidden="true"><Ikoni n="kysymys" /></span>
           <span className="ell">{q.trim() ? <>Kysy materiaalista: <b>{q.trim()}</b></> : 'Kysy materiaalista…'}</span>
         </button>
       </div>

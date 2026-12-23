@@ -8,6 +8,7 @@ import { href } from '../lib/router';
 import { daysTo, memory, plural } from '../lib/stats';
 import { pageTitle } from '../lib/title';
 import { CHECKED, clashes, combinedPlan, defaultTerm, EXAM_NAME, examsOf, monday, nextYo, OWN, termDates, termOf, TERMS, yoDays, yoModules, yoQueue, type PlanItem } from '../lib/yo';
+import { Ikoni } from '../components/Ikoni';
 
 const DAY = 864e5;
 const short = (t: number, year = false) => new Date(t).toLocaleDateString('fi-FI', { day: 'numeric', month: 'numeric', ...(year ? { year: 'numeric' } : {}) });
@@ -145,7 +146,7 @@ function Chip({ x, many }: { x: PlanItem; many: boolean }) {
       href={href(`kertaa?moduuli=${x.m.id}&yo=1`)}
       title={`${x.m.name}${many ? ` (${x.s.name})` : ''} · muisti ${pct(x.mem)}${x.done ? ' · kerrattu' : ''}`}
     >
-      {x.done && <span aria-label="kerrattu">✓ </span>}
+      {x.done && <><Ikoni n="ok" s={16} title="kerrattu" /> </>}
       {label} <small>{x.done ? 'kerrattu' : pct(x.mem)}</small>
     </a>
   );

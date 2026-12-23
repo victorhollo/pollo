@@ -12,6 +12,7 @@ import { readKartta, writeKartta, type KFile } from '../lib/kartta';
 import KaavaCard from './KaavaCard';
 import { binaries } from './karttaKuva';
 import { addChild, branchIndex, isNode, layout, layoutIfUntouched, makeImage, makeNode, recolor, removalIds, size, styleFor, treeOf, uid } from './mindmap';
+import { Ikoni } from './Ikoni';
 
 type El = ExcalidrawElement;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -403,7 +404,7 @@ export default function Kartta({ page }: { page: Page }) {
         </button>
         <span className="sep" aria-hidden="true" />
         <button className="btn" onClick={openKaava} title={selKaava ? 'Muokkaa valittua kaavaa (myös kaksoisnapautus)' : sel ? 'Kaava uudeksi haaraksi valittuun solmuun' : 'Lisää kaava karttaan'}>
-          ∑ {selKaava ? 'Muokkaa kaavaa' : 'Kaava'}
+          <Ikoni n="summa" /> {selKaava ? 'Muokkaa kaavaa' : 'Kaava'}
         </button>
         <span className="sep" aria-hidden="true" />
         <button className="btn ghost" onClick={arrange} title="Asettelee haarat siististi keskussolmun ympärille">Järjestä</button>

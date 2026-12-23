@@ -8,6 +8,7 @@ import { pastedMd } from '../lib/note';
 import { go, href } from '../lib/router';
 import { markDups, onlyTables, parseWords, readWords, wordTable } from '../lib/sanasto';
 import { plural } from '../lib/stats';
+import { Ikoni } from '../components/Ikoni';
 
 const LANG = /^(EN|RU|SA|RA|ES|IT|VE|JA|KI|PO|LA|B[123]|S2)/i;
 
@@ -108,7 +109,7 @@ export function SanastoPage({ moduleId, words }: { moduleId?: string; /** kirjan
 
   return (
     <>
-      <a className="crumb" href={href(moduleId ? `moduuli/${moduleId}` : 'kortit')}>← Takaisin</a>
+      <a className="crumb" href={href(moduleId ? `moduuli/${moduleId}` : 'kortit')}><Ikoni n="vasen" s={16} /> Takaisin</a>
       <h1>
         Uusi sanasto. <span className="g">Kappaleen sanat korteiksi.</span>
       </h1>
@@ -143,7 +144,7 @@ export function SanastoPage({ moduleId, words }: { moduleId?: string; /** kirjan
             </div>
           ) : (
             <div className="row small" style={{ gap: 8, flexWrap: 'wrap' }}>
-              <button className="btn" disabled={!see} onClick={() => fileRef.current?.click()}>✦ Lue kuvista</button>
+              <button className="btn" disabled={!see} onClick={() => fileRef.current?.click()}><Ikoni n="tekoaly" /> Lue kuvista</button>
               <span className="muted">
                 {see ? `Voit valita monta kuvaa. Kuvat lähetetään palveluun ${PROVIDERS[loadAi().provider].name}.` : <>Tarvitsee tekoälyavaimen. <a href={href('asetukset')}>Lisää avain</a></>}
               </span>

@@ -3,13 +3,14 @@ import type { CSSProperties } from 'react';
 import type { Data, Module, PageType } from '../lib/db';
 import { subjectOf } from '../lib/db';
 import { href } from '../lib/router';
+import type { Ikoninimi } from '../lib/ikonit';
 
 // Ei aihekohtaisia sävyjä (design/style.md): sävy säilyy tiedoissa, mutta väri on aina muste.
 export const hueColor = (_h?: number) => 'var(--text)';
 export const hueStyle = (h?: number) => ({ '--h': hueColor(h) }) as CSSProperties;
 export const modHue = (d: Data, m?: Module) => subjectOf(d, m)?.hue;
 
-export const ICON: Record<PageType, string> = { muistiinpano: '✎', materiaali: '▤', ajatuskartta: '✺', laskuvihko: '∑', harjoitus: '✍\uFE0E' };
+export const ICON: Record<PageType, Ikoninimi> = { muistiinpano: 'sivu', materiaali: 'liite', ajatuskartta: 'kartta', laskuvihko: 'lasku', harjoitus: 'kirjoita' };
 
 export const pct = (v: number | null) => (v === null ? 'ei kerrattu' : Math.round(v * 100) + ' %');
 export const shortDate = (t: number) => new Date(t).toLocaleDateString('fi-FI', { weekday: 'short', day: 'numeric', month: 'numeric' });

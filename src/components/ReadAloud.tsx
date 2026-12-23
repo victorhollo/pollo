@@ -1,6 +1,7 @@
 // Lue ääneen: muistiinpano kappale kerrallaan selaimen omalla puheella. Luettava kappale korostuu ja vierii näkyviin.
 import { useEffect, useRef, useState } from 'react';
 import { speak } from '../lib/speak';
+import { Ikoni } from './Ikoni';
 
 const RATES = [0.75, 1, 1.25, 1.5];
 const RKEY = 'pollo.tts.rate';
@@ -118,7 +119,7 @@ export function ReadAloud({ langs, onClose }: { langs: string[]; onClose: () => 
       </span>
       <div className="tts-btns">
         <button className="btn ghost sm" onClick={() => play(Math.max(0, Math.min(i, n) - 1))} disabled={i <= 0} aria-label="Edellinen kappale">
-          ‹
+          <Ikoni n="edellinen" s={20} />
         </button>
         {playing ? (
           <button className="btn main sm" autoFocus onClick={pause}>
@@ -130,7 +131,7 @@ export function ReadAloud({ langs, onClose }: { langs: string[]; onClose: () => 
           </button>
         )}
         <button className="btn ghost sm" onClick={() => play(i + 1)} disabled={!n || i >= n - 1} aria-label="Seuraava kappale">
-          ›
+          <Ikoni n="seuraava" s={20} />
         </button>
       </div>
       <label className="tts-sel small">
