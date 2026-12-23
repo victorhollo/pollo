@@ -51,6 +51,7 @@ Sama paletti ja asettelu, syvyys tulee päälle. Jokaisella 3D-elementillä on t
   - Kesto 2,4-3,4 s, kerran sivulle tullessa, kun kaavio näkyy. Aktiivisuuden voi toistaa napista. Yhteenvedon luvut pyörivät kuin laskurin rullat (`useRoll`), aikajanan moduulit kääntyvät esiin.
   - Tavallinen kaavio näkyy heti, jos laite pyytää vähemmän liikettä, WebGL puuttuu, 3D ei lataudu 1,8 sekunnissa tai ikkunan koko muuttuu kesken.
 - **Muut 3D → 2D -kaaviot** (sama moottori `three/engine.ts`): viikkokoosteen korttipinot (`decks`), kertauksen tulospinot (`piles`), opintopisteiden palikkatorni (`blocks`, 1 ruutu = 1 op).
+- **Siivet**: yksi sileä pisara kylkeä vasten, käännetty vähän eteenpäin, jotta ne näkyvät edestä. Kaksi maalattua sulkariviä vaalenee kärkeä kohti. Ei irrallisia sulkia eikä höyheniä.
 - **Kertauksen lento** (`lib/kortti.ts`): arvioitu kortti nousee kaaressa, saa arvion sävyn (samat värit kuin tulospalkissa) ja laskeutuu pinon päällimmäiseksi täsmälleen pinokortin kokoisena. Muistetut oikealle, unohtuneet takaisin vasemmalle pakkaan. Luku ja pino kasvavat vasta laskeutuessa. Enintään kolme korttia ilmassa.
 - **Seuraava kortti**: koko pino nousee yhden askeleen, ei ilmesty tyhjästä. Peruminen lentää saman radan takaperin.
 - **Pyyhkäisy**: kortti seuraa sormea, sävy vahvistuu matkan mukaan, nopea näpäytys riittää, vajaa palaa jousella. Lento jatkuu siitä, mihin sormi jäi.

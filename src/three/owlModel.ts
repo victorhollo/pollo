@@ -1,5 +1,5 @@
 // Pöllö: yksi sileä hahmo. Vartalo, pää ja korvat on muovailtu samaan pintaan, naama ja vatsa maalataan varjostimessa.
-import { BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshStandardMaterial, SphereGeometry, TorusGeometry, Vector3, type Material } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshStandardMaterial, SphereGeometry, TorusGeometry, Vector3, type Material } from 'three';
 import { cone, ellipsoid, sculpt, smin, type Sdf } from './sculpt';
 import { C, clamp, Spring } from './stage';
 
@@ -33,16 +33,45 @@ const zAt = (x: number, y: number) => {
   return a;
 };
 
+/* Siipi: yksi sileä pisara kylkeä vasten. Se on käännetty vähän eteenpäin, jotta se näkyy myös suoraan edestä. */
+const TURN = 0.44, TC = Math.cos(TURN), TS = Math.sin(TURN);
+/** Olkapää, jonka ympäri siipi kääntyy (oikea puoli). */
+const PIVOT = [0.78 * TC, 1.08, 0.78 * TS];
+/** Vartalon pinta siiven kohdalla. Olkapää uppoaa vartaloon, kärki irtoaa siitä vähän. */
+const side = (y: number, z: number) => {
+  const h = y + 0.45 * (0.87 - y) * ss(1.05, 0.45, y);
+  let x = 0.86;
+  for (let i = 0; i < 5; i++) x -= body(x * TC - z * TS, h, x * TS + z * TC);
+  return x + 0.012 - 0.075 * ss(0.92, 1.2, y) + 0.02 * ss(0.65, 0.3, y);
+};
+function wingShape(): BufferGeometry {
+  const FLAT = 3, a = ellipsoid(0, 0.86, 0.04, 0.27, 0.32, 0.29), b = cone([0, 0.72, 0.01], [0, 0.4, -0.12], 0.24, 0.135);
+  const g = sculpt((x, y, z) => smin(a(x, y, z), b(x, y, z), 0.14), [0, 0.76, 0], 88, 72); // paksuna ja suorana, sitten litistys ja taivutus
+  const pos = g.attributes.position, nor = g.attributes.normal, uv = new Float32Array(pos.count * 2), n = new Vector3(), e = 0.01;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i), z = pos.getZ(i), s = side(y, z), x = pos.getX(i) / FLAT + s;
+    n.fromBufferAttribute(nor, i);
+    n.x *= FLAT;
+    n.y -= ((side(y + e, z) - s) / e) * n.x;
+    n.z -= ((side(y, z + e) - s) / e) * n.x;
+    nor.setXYZ(i, n.x * TC - n.z * TS, n.y, n.x * TS + n.z * TC);
+    pos.setXYZ(i, x * TC - z * TS - PIVOT[0], y - PIVOT[1], x * TS + z * TC - PIVOT[2]);
+    uv.set([z, y], i * 2);
+  }
+  g.normalizeNormals();
+  g.setAttribute('uv', new BufferAttribute(uv, 2));
+  return g;
+}
+
 let shapes: Record<'body' | 'wing' | 'foot' | 'tail' | 'beak', BufferGeometry> | null = null;
 /** Muovaillaan kerran, sen jälkeen samat muodot kelpaavat joka sivulle. */
 const geometry = () =>
   (shapes ??= (() => {
-    const w1 = ellipsoid(0, -0.36, 0, 0.14, 0.42, 0.33), w2 = ellipsoid(0, -0.66, -0.1, 0.08, 0.24, 0.17);
     const toes = [-1, 0, 1].map((k) => ellipsoid(k * 0.125, 0.075, k ? 0 : 0.03, 0.072, 0.075, 0.15));
     const b1 = ellipsoid(0, 0, 0.06, 0.092, 0.1, 0.11), b2 = cone([0, -0.02, 0.09], [0, -0.13, 0.1], 0.07, 0.026);
     return {
       body: sculpt(body, [0, 0.85, 0], 190, 130),
-      wing: sculpt((x, y, z) => smin(w1(x, y, z), w2(x, y, z), 0.16), [0, -0.45, 0], 64, 56),
+      wing: wingShape(),
       foot: sculpt((x, y, z) => smin(Math.min(toes[0](x, y, z), toes[2](x, y, z)), toes[1](x, y, z), 0.035), [0, 0.075, 0.01], 96, 40),
       tail: sculpt(ellipsoid(0, 0, 0, 0.27, 0.36, 0.13), [0, 0, 0], 40, 28),
       beak: sculpt((x, y, z) => smin(b1(x, y, z), b2(x, y, z), 0.07), [0, 0, 0.07], 48, 40),
@@ -64,9 +93,42 @@ const NECK = 1.02;
 const PLACE = `#include <begin_vertex>
   transformed = headTurn(position.y) * (transformed - vec3(0., ${NECK}, 0.)) + vec3(0., ${NECK}, 0.);`;
 
+const RIM = `#include <emissivemap_fragment>
+        totalEmissiveRadiance += vec3(.32, .5, .6) * pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.) * .22; // pehmeä reunavalo`;
+const u = (c: string) => ({ value: new Color(c) });
+
+/** Siiven pinta: olkapää on vartalon värinen, kaksi pyöreää sulkariviä vaalenee kärkeä kohti, jotta siipi erottuu yötaivaasta. */
+function wingSkin() {
+  const m = new MeshStandardMaterial({ roughness: 0.78, metalness: 0 });
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { cTop: u('#2A7898'), cLow: u('#17516B'), cMid: u('#3F92B2'), cTip: u('#76B2C8') });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vW = uv;');
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec2 vW; uniform vec3 cTop, cLow, cMid, cTip;
+        // matka sulkarivin kaarevasta reunasta (yli 0 = seuraavan rivin puolella)
+        float row(vec2 q, float at, float off){ float t = mod(q.y + off, .19) - .095; return q.x - at - sqrt(.0132 - t * t); }`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        vec3 col = mix(cLow, cTop, smoothstep(.1, 1.9, vW.y));
+        vec2 ax = vec2(-.37, -.929), p = vW - vec2(.08, 1.0), q = vec2(dot(p, ax), dot(p, vec2(-ax.y, ax.x))); // q.x = olkapäästä kärkeen
+        float a = row(q, .2, .095), b = row(q, .4, 0.);
+        float w1 = max(fwidth(q.x), .0015), A = smoothstep(-w1, w1, a), B = smoothstep(-w1, w1, b);
+        col = mix(mix(col, cMid, .75 * A), cTip, .8 * B);
+        col *= 1. - .2 * A * smoothstep(.07, 0., a) - .2 * B * smoothstep(.07, 0., b); // ylemmän rivin varjo
+        diffuseColor.rgb = col;`,
+      )
+      .replace('#include <emissivemap_fragment>', RIM);
+  };
+  return m;
+}
+
 function skin(uHead: { value: Vector3 }) {
   const m = new MeshStandardMaterial({ roughness: 0.78, metalness: 0 });
-  const u = (c: string) => ({ value: new Color(c) });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uHead, cTop: u('#2A7898'), cLow: u('#17516B'), cFace: u('#F5F7F9'), cBelly: u('#DDE6EB'), cMark: u('#A9C0CC') });
     s.vertexShader = s.vertexShader
@@ -97,11 +159,7 @@ function skin(uHead: { value: Vector3 }) {
         col = mix(col, fc, cut(face(vO.xy)) * fore);
         diffuseColor.rgb = col;`,
       )
-      .replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-        totalEmissiveRadiance += vec3(.32, .5, .6) * pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.) * .22; // pehmeä reunavalo`,
-      );
+      .replace('#include <emissivemap_fragment>', RIM);
   };
   return m;
 }
@@ -110,7 +168,7 @@ export function makeOwl() {
   const G = geometry();
   const plain = (color: string, roughness = 0.75) => new MeshStandardMaterial({ color, roughness, metalness: 0 });
   const uHead = { value: new Vector3() };
-  const M = { skin: skin(uHead), wing: plain('#17546F', 0.78), tail: plain('#154D67', 0.8), beak: plain(C.tangerine, 0.42), foot: plain(C.tangerine, 0.55), lid: plain('#E9EEF1', 0.8), lash: plain('#134C67', 0.7), pupil: plain('#031A26', 0.32), iris: plain('#FF8A3D', 0.35), shine: new MeshBasicMaterial({ color: '#ffffff', toneMapped: false }) };
+  const M = { skin: skin(uHead), wing: wingSkin(), tail: plain('#154D67', 0.8), beak: plain(C.tangerine, 0.42), foot: plain(C.tangerine, 0.55), lid: plain('#E9EEF1', 0.8), lash: plain('#134C67', 0.7), pupil: plain('#031A26', 0.32), iris: plain('#FF8A3D', 0.35), shine: new MeshBasicMaterial({ color: '#ffffff', toneMapped: false }) };
   const add = (to: Group, g: BufferGeometry, m: Material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
     const o = new Mesh(g, m);
     o.position.set(x, y, z);
@@ -133,11 +191,13 @@ export function makeOwl() {
 
   const tail = add(bod, G.tail, M.tail, 0, 0.3, -0.62, 0.62);
   const feet = [-1, 1].map((s) => add(bod, G.foot, M.foot, s * 0.3, 0, 0.44, 0, s * 0.12));
+  const arms = new Group(); // hartiat kääntyvät vähän pään mukana, ettei siipi peitä naamaa
+  bod.add(arms);
   const wings = [-1, 1].map((s) => {
     const g = new Group();
-    g.position.set(s * 0.78, 1.12, 0.03);
-    add(g, G.wing, M.wing, s * 0.07, 0.02, 0, 0.1, 0, s * -0.02);
-    bod.add(g);
+    g.position.set(s * PIVOT[0], PIVOT[1], PIVOT[2]);
+    add(g, G.wing, M.wing).scale.x = s; // vasen on oikean peilikuva
+    arms.add(g);
     return g;
   });
 
@@ -241,6 +301,7 @@ export function makeOwl() {
       // kaula kiertyy aina lyhintä tietä, ettei vyötärö mene ruttuun pyörähdyksessä
       const turn = head.rotation.y;
       uHead.value.set(turn - Math.round(turn / (Math.PI * 2)) * Math.PI * 2, head.rotation.x, head.rotation.z);
+      arms.rotation.y = yaw.x * 0.5;
       const L = clamp(lid.step(dt)), f = flap.step(dt), sm = clamp(smile.step(dt));
       px.step(dt);
       py.step(dt);
