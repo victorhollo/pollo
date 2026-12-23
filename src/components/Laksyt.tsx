@@ -6,6 +6,7 @@ import { addLaksy, deleteLaksy, getData, inJakso, restoreLaksy, updateLaksy, use
 import { chipLabel, dueLabel, schoolDays, shortDay, showNow, sortLaksyt } from '../lib/laksyt';
 import { nextLessonDay } from '../lib/lukkari';
 import { DatePick } from './DatePick';
+import { lahetaLennokki, useLennokki } from '../lib/lenna';
 import { Ikoni } from './Ikoni';
 
 export type LaksyOpen = { edit?: Laksy; moduleId?: string };
@@ -141,7 +142,10 @@ function Row({ l, code, onEdit }: { l: Laksy; code?: string; onEdit: () => void 
   const due = l.due ? dueLabel(l.due) : null;
   return (
     <li className={'lk-row' + (l.done ? ' done' : '')}>
-      <input type="checkbox" checked={!!l.done} onChange={(e) => updateLaksy(l.id, { done: e.target.checked ? Date.now() : undefined })} aria-label={`Tehty: ${l.text}`} />
+      <input type="checkbox" checked={!!l.done} onChange={(e) => {
+          if (e.target.checked) lahetaLennokki(e.target, code ?? getData().modules.find((m) => m.id === l.moduleId)?.code ?? '', l.text);
+          updateLaksy(l.id, { done: e.target.checked ? Date.now() : undefined });
+        }} aria-label={`Tehty: ${l.text}`} />
       <button className="lk-t" onClick={onEdit} title="Muokkaa läksyä">
         {code && <b>{code}</b>}
         {code && ' '}
@@ -159,6 +163,7 @@ export function HomeLaksyt({ open }: { open: (o: LaksyOpen) => void }) {
   const d = useData()!;
   const [all, setAll] = useState(false);
   const list = sortLaksyt(d.laksyt.filter((l) => showNow(l)));
+  useLennokki(list.some((l) => !l.done));
   if (!list.length)
     return (
       <button className="lk-first" onClick={() => open({})}>
@@ -199,6 +204,7 @@ export function ModuleLaksyt({ moduleId, open }: { moduleId: string; open: (o: L
   const mine = d.laksyt.filter((l) => l.moduleId === moduleId);
   const now = sortLaksyt(mine.filter((l) => showNow(l)));
   const past = mine.filter((l) => !showNow(l)).sort((a, b) => b.done! - a.done!);
+  useLennokki(now.some((l) => !l.done));
   if (!now.length && !old) return null;
   const left = now.filter((l) => !l.done).length;
   return (

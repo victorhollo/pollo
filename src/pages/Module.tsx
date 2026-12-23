@@ -24,6 +24,7 @@ import { Arvosana } from '../components/Arvosana';
 import { LaksyDialog, ModuleLaksyt, type LaksyOpen } from '../components/Laksyt';
 import { GRADES, GRADE_NAME } from '../lib/grades';
 import { Ikoni } from '../components/Ikoni';
+import { Paja } from '../components/Paja';
 import type { Ikoninimi } from '../lib/ikonit';
 
 export function Missing() {
@@ -263,6 +264,13 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
           </div>
         )}
       </div>
+      {making && (
+        <div className="card inset gap24">
+          <Paja laji="cards" title={m.code}>
+            <div className="progress"><div className="spin" /> Tehdään kortteja muistiinpanoista…</div>
+          </Paja>
+        </div>
+      )}
 
       {(() => {
         const u = upcoming(d).find((x) => x.m.id === id);
