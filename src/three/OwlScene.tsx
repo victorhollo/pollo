@@ -3,7 +3,8 @@
 import { useEffect, useRef } from 'react';
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Points, PointsMaterial, Quaternion, ShaderMaterial, ShadowMaterial, Shape, SphereGeometry, Vector3, Euler, DirectionalLight } from 'three';
 import { makeOwl, type Mood } from './owlModel';
-import { makeBranch } from './branch';
+import { makeBranch, makeLumi } from './branch';
+import { makeSaa, vuodenaika } from './saa';
 import { C, clamp, easeOut, Stage } from './stage';
 
 export interface OwlSceneProps {
@@ -90,6 +91,8 @@ export default function OwlScene({ mood = 'lepo', home, oksa: branch = false, ku
     const perched = oksa || (isHome && !n);
     const seatX = isHome && n ? 0.24 : 0; // pöllö seisoo pinon oikealla puolella, teksti mahtuu viereen
     const night = isHome || oksa; // kuu ja tähdet taustalla
+    const season = night ? vuodenaika() : null, saa = season && !st.calm ? makeSaa(season) : null;
+    if (saa) scene.add(camera.add(saa.root));
     const intro = isHome && !landed && !st.calm && n > 0;
     let clock = intro ? 0 : 99;
 
@@ -118,6 +121,7 @@ export default function OwlScene({ mood = 'lepo', home, oksa: branch = false, ku
     }
     if (perched) {
       const b = makeBranch();
+      if (season === 'talvi') b.add(makeLumi());
       b.position.y = top;
       world.add(b);
       owl.perch();
@@ -169,6 +173,7 @@ export default function OwlScene({ mood = 'lepo', home, oksa: branch = false, ku
       for (let i = 0; i < p.count; i++) p.setXYZ(i, (w * (0.02 + 0.96 * dust[i * 2]) - w / 2) * deep, (half - 10 - (H - 20) * dust[i * 2 + 1]) * deep, -5);
       p.needsUpdate = true;
       stars!.position.x = starX = 0;
+      saa?.place({ x0: -1, x1: 1, y0: 1 - (2 * H) / h, y1: 1, d: D, tan, aspect: w / h, h });
     };
     st.onSize = (w, h) => {
       const tan = Math.tan((camera.fov * Math.PI) / 360);
@@ -204,6 +209,8 @@ export default function OwlScene({ mood = 'lepo', home, oksa: branch = false, ku
           p.setXYZ(i, v.x, v.y, v.z);
         }
         p.needsUpdate = true;
+        // sää pysyy tekstin oikealla puolella ja maan yläpuolella
+        saa?.place({ x0: Math.min(0.2, (2 * (TEXT.w + 14)) / w - 1), x1: 1, y0: (2 * GROUND) / h - 1, y1: 1, d: D, tan, aspect: w / h, h });
       } else if (oksa) {
         // leveässä tilassa pöllö siirtyy oikealle, kapeassa keskelle
         const x = Math.max(0, halfW - 2.05);
@@ -212,6 +219,7 @@ export default function OwlScene({ mood = 'lepo', home, oksa: branch = false, ku
         world.position.set(x, 0, 0);
         kuu!.position.set(x + 0.7, 1.75, -2.6);
         starX = x;
+        saa?.place({ x0: Math.max(-1, (x - 2.3) / halfW), x1: 1, y0: -1, y1: 1, d, tan, aspect: w / h, h });
         sun.target.position.set(x, 1, 0);
       } else {
         camera.position.set(0, 1.9, d);
@@ -229,7 +237,8 @@ export default function OwlScene({ mood = 'lepo', home, oksa: branch = false, ku
     if (st.calm) owl.settle();
     let was = false, lit = start.current;
     const fill = kuu ? (kuu.material as ShaderMaterial).uniforms.k : { value: 0 };
-    st.step = (dt) => {
+    st.step = (dt, now) => {
+      saa?.step(dt, st.left(now) > 900); // häipyy ennen kuin piirto pysähtyy
       const wax = timer && Math.abs(lit - fill.value) > 0.0015;
       if (wax) fill.value += (lit - fill.value) * Math.min(1, dt * 2.6);
       if (clock < 6) {

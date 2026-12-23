@@ -37,6 +37,7 @@ import { langOf } from '../lib/speak';
 import { ReadAloud } from '../components/ReadAloud';
 import { clozeCards, exampleSentences, hasGap, isLangCode } from '../lib/cards';
 import { Ikoni } from '../components/Ikoni';
+import { Paja } from '../components/Paja';
 
 const Editor = lazy(() => import('../components/Editor'));
 const Kartta = lazy(() => import('../components/Kartta'));
@@ -356,17 +357,20 @@ function Backlinks({ id }: { id: string }) {
 
 function JobBox({ id, kind, label, children }: { id: string; kind: JobKind; label: string; children?: React.ReactNode }) {
   const job = useJob(id, kind);
+  const page = getData().pages.find((x) => x.id === id), nimi = page ? pageTitle(page) : '';
   if (running(job))
     return (
-      <div className="card inset spread">
-        <div className="progress">
-          <div className="spin" />
-          {label}
-          {job!.total > 1 ? ` (osa ${Math.min(job!.done + 1, job!.total)}/${job!.total})` : '…'}
-        </div>
-        <button className="btn ghost" onClick={() => cancelJob(id, kind)}>
-          Keskeytä
-        </button>
+      <div className="card inset">
+        <Paja laji={kind} title={nimi}>
+          <div className="progress">
+            <div className="spin" />
+            {label}
+            {job!.total > 1 ? ` (osa ${Math.min(job!.done + 1, job!.total)}/${job!.total})` : '…'}
+          </div>
+          <button className="btn ghost" onClick={() => cancelJob(id, kind)}>
+            Keskeytä
+          </button>
+        </Paja>
       </div>
     );
   if (job?.error)

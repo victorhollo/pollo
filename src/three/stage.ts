@@ -82,6 +82,9 @@ export class Stage {
     this.wake(300);
   }
 
+  /** Paljonko piirtoaikaa on jäljellä (ms), jos mikään ei enää liiku. */
+  left = (now: number) => this.until - now;
+
   /** Piirrä ainakin näin kauan. */
   wake(ms = 4000) {
     this.until = Math.max(this.until, performance.now() + ms);

@@ -46,6 +46,19 @@ function leaf() {
   return g;
 }
 
+/** Lumi oksan päällä: kaksi pehmeää kinosta, pöllön kohta jää paljaaksi. */
+export function makeLumi() {
+  const g = new Group(), m = new MeshStandardMaterial({ color: '#F3F7F9', roughness: 0.92 });
+  const pile = (pts: P3[], r: number, seg: number) => {
+    const o = new Mesh(limb(pts, (t) => r * (0.12 + 0.88 * Math.sin(Math.min(1, Math.min(t, 1 - t) * 5) * (Math.PI / 2))) * (1 + 0.1 * Math.sin(t * 27) + 0.05 * Math.sin(t * 58)), seg, 18), m);
+    o.castShadow = o.receiveShadow = true;
+    g.add(o);
+  };
+  pile([[5.3, 1.32, -0.55], [4.6, 1.1, -0.35], [3.2, 0.66, 0], [1.6, 0.15, 0.34], [0.72, 0, 0.4]], 0.165, 120);
+  pile([[-0.7, -0.04, 0.38], [-1.2, 0.03, 0.35], [-1.64, 0.18, 0.31]], 0.115, 50);
+  return g;
+}
+
 /** Oksa tulee oikealta ja päättyy pöllön vasemmalle puolelle. Yläpinta on kohdassa y = 0, kun x on -0.5…0.5. */
 export function makeBranch() {
   const g = new Group();

@@ -2009,12 +2009,24 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
 .apu-rows i { font-style: normal; transition: transform .16s var(--out); }
 @media (hover: hover) { .apu-rows a:hover { background: var(--card2); } .apu-rows a:hover i { transform: translateX(4px); } }
 
+/* tekoälyn paja: 3D-odotus, tekstit vieressä */
+.paja { display: flex; align-items: center; gap: 16px 32px; }
+.paja-b { flex: none; width: 300px; height: 212px; border-radius: var(--r2); overflow: hidden; background: #D3DEE4; }
+.paja-c { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .3s var(--out); }
+.paja.on .paja-c { opacity: 1; }
+.paja-t { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.paja.on .spin { display: none; }
+.paja.on .paja-t { flex-direction: column; align-items: flex-start; }
+@media (max-width: 640px) { .paja:has(.paja-b) { flex-direction: column; align-items: stretch; } .paja-b { width: 100%; height: 204px; } .paja.on .paja-t { flex-direction: row; align-items: center; } }
 .kuu-dots { display: flex; gap: 6px; margin: 8px 0 24px; }
 .kuu-dots i { flex: 1; height: 6px; border-radius: 99px; background: var(--card3); transition: background .2s ease; }
 .kuu-dots .on { background: var(--text); }
 .kuu-dots .v0 { background: var(--bad); } .kuu-dots .v1 { background: #C9A15A; } .kuu-dots .v2 { background: var(--good); }
-.kuu-q { display: flex; align-items: center; gap: 24px; margin-bottom: 24px; animation: rise .28s var(--out); }
-.kuu-q h1 { margin: 0; font-size: var(--l); line-height: 1.35; letter-spacing: -0.02em; }
+.apu-hero.kuu-hero { min-height: 236px; margin-top: 0; margin-bottom: 16px; }
+.kuu-hero h1 { position: relative; z-index: 1; font-size: var(--l); line-height: 1.35; letter-spacing: -0.02em; animation: rise .28s var(--out); }
+.kuu-bub { position: absolute; z-index: 1; right: 232px; top: 22px; padding: 7px 16px; border-radius: 99px 99px 6px 99px; background: var(--card); color: var(--text); font-weight: 700; transform-origin: 100% 100%; animation: bub .42s .25s var(--spring, cubic-bezier(.34, 1.4, .5, 1)) backwards; }
+.kuu-bub.v2 { background: var(--good); color: #fff; }
+@keyframes bub { from { opacity: 0; transform: scale(.86) translateY(8px); } }
 .kuu-turn { display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; }
 .kuu-follow { font-weight: 700; }
 .kuu-fb { background: var(--card); border-radius: var(--r2); padding: 16px 24px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 8px; animation: rise .28s var(--out); }
@@ -2083,14 +2095,12 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
   .apu-rows a { grid-template-columns: 1fr auto; padding: 10px 20px; }
   .apu-rows span { grid-row: 2; font-size: var(--s); }
   .apu-rows i { grid-row: 1 / 3; grid-column: 2; }
-  .kuu-q { align-items: flex-start; gap: 16px; }
-  .kuu-q .owl { width: 48px; height: 48px; }
   .rv-hard li { grid-template-columns: 1fr; }
   .sub-now dl { gap: 16px 32px; }
   .sub-now dd { font-size: 40px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .owl *, .stagger > *, .kuu-q, .kuu-fb, .rat-out, .rv-bar, .ed-drop, .fc .explain, .live.busy > :last-child::after, .mic svg { animation: none !important; }
+  .owl *, .stagger > *, .kuu-hero h1, .kuu-bub, .kuu-fb, .rat-out, .rv-bar, .ed-drop, .fc .explain, .live.busy > :last-child::after, .mic svg { animation: none !important; }
 }
 @media (max-width: 640px) {
   .mod-head .eyebrow { letter-spacing: 0.03em; }
@@ -2320,6 +2330,9 @@ main:has(.fc-wrap) { overflow-x: clip; }
   .apu-hero .owl3-oksa { inset: 0 0 auto auto; width: 62%; height: 150px; }
   .apu-hero .owl3-oksa > .owl { inset: 24px 20px auto auto; margin: 0; width: 72px; height: 72px; }
   .apu-hero:has(.owl3-oksa) h1 { min-height: 138px; padding-right: 50%; display: flex; align-items: flex-end; }
+  .apu-hero.kuu-hero { padding: 24px; }
+  .apu-hero.kuu-hero h1 { min-height: 0; padding: 126px 0 0; display: block; }
+  .kuu-hero .kuu-bub { right: auto; left: 24px; top: 28px; }
 }
 @media (max-width: 900px) { .hei { padding-top: 0; } .hei > .owl3 { position: relative; inset: auto; margin: -16px 0 0 -16px; width: 168px !important; height: 168px !important; } }
 @media (max-width: 640px) {

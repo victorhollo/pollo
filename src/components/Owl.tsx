@@ -2,7 +2,7 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { OwlSceneProps } from '../three/OwlScene';
 
-export type OwlMood = 'lepo' | 'mietti' | 'ilo' | 'uni';
+export type OwlMood = 'lepo' | 'mietti' | 'ilo' | 'uni' | 'oikein' | 'vajaa';
 
 /** Litteä pöllö: pienet koot ja vara, jos 3D ei toimi. */
 export function Owl({ mood = 'lepo', size = 96 }: { mood?: OwlMood; size?: number }) {

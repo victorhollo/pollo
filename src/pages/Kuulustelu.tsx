@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '../App';
 import { MathText } from '../components/MathText';
-import { Owl, Owl3D } from '../components/Owl';
+import { Owl3D } from '../components/Owl';
 import { ScopePick, scopeName, scopeOf } from '../components/ScopePick';
 import { hasKey } from '../lib/ai';
 import { judge, oralQuestions, type OralQ, type Verdict } from '../lib/apuri';
@@ -173,7 +173,7 @@ export function KuulusteluPage({ query }: { query: URLSearchParams }) {
               <button className="btn" onClick={quit}>Valmis</button>
             </div>
           </div>
-          <Owl3D mood={busy ? 'mietti' : 'ilo'} oksa />
+          <Owl3D mood={busy ? 'mietti' : share >= 80 ? 'ilo' : share >= 45 ? 'oikein' : 'vajaa'} oksa />
         </section>
         {err && <p className="err" role="alert">{err}</p>}
         <ol className="kuu-sum stagger">
@@ -200,9 +200,10 @@ export function KuulusteluPage({ query }: { query: URLSearchParams }) {
       <div className="kuu-dots" aria-hidden="true">
         {run.items.map((x, i) => <i key={i} className={i === run.at ? 'on' : x.verdict ? `v${x.verdict.score}` : ''} />)}
       </div>
-      <section className="kuu-q" key={run.at}>
-        <Owl mood={busy ? 'mietti' : v?.score === 2 ? 'ilo' : 'lepo'} size={72} />
-        <h1><MathText text={it.q} /></h1>
+      <section className="apu-hero kuu-hero">
+        <h1 key={run.at}><MathText text={it.q} /></h1>
+        <Owl3D mood={busy ? 'mietti' : v && !it.follow ? (v.score === 2 ? 'oikein' : 'vajaa') : 'lepo'} oksa />
+        {v && !busy && !it.follow && <span className={`kuu-bub v${v.score}`} key={`${run.at}-${it.given.length}`} aria-hidden="true">{v.score === 2 ? 'Oikein' : v.follow ? 'Melkein, jatka' : v.score ? 'Melkein' : 'Ei vielä'}</span>}
       </section>
       {it.given.map((g, i) => (
         <div key={i} className="kuu-turn">

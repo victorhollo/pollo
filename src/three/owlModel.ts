@@ -3,7 +3,8 @@ import { BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshBasicMaterial,
 import { cone, ellipsoid, sculpt, smin, type Sdf } from './sculpt';
 import { C, clamp, Spring } from './stage';
 
-export type Mood = 'lepo' | 'mietti' | 'ilo' | 'uni';
+/** `oikein` = nyökkää, `vajaa` = kallistaa päätään (kuulustelun vastaukset). */
+export type Mood = 'lepo' | 'mietti' | 'ilo' | 'uni' | 'oikein' | 'vajaa';
 
 /* ---------- muoto ---------- */
 /** Sydännaaman reuna edestä katsottuna (alle 0 = naaman sisällä). Sama kaava on varjostimessa. */
@@ -242,7 +243,7 @@ export function makeOwl() {
   const yaw = new Spring(0, 0, 60, 12), pitch = new Spring(0, 0, 60, 12), roll = new Spring(0, 0, 60, 11);
   const px = new Spring(0, 0, 160, 22), py = new Spring(0, 0, 160, 22);
   const lid = new Spring(0, 0, 520, 40), flap = new Spring(0, 0, 200, 14), squash = new Spring(0, 0, 260, 13), smile = new Spring(0, 0, 140, 18);
-  let mood: Mood = 'lepo', t = 0, nextBlink = 2.2, blink = 0, hop = -1, spin = -1, joy = 0;
+  let mood: Mood = 'lepo', t = 0, nextBlink = 2.2, blink = 0, hop = -1, spin = -1, joy = 0, act = -1;
   const look = { x: 0, y: 0 };
 
   const owl = {
@@ -250,6 +251,7 @@ export function makeOwl() {
     look,
     setMood: (m: Mood) => {
       if (m === 'ilo' && mood !== 'ilo') hop = joy = 0;
+      if (m !== mood) act = m === 'oikein' || m === 'vajaa' ? 0 : -1;
       mood = m;
     },
     /** Istuu oksalla: varpaat kaartuvat oksan yli ja pyrstö roikkuu takana. */
@@ -274,6 +276,16 @@ export function makeOwl() {
       yaw.to = uni ? 0.1 : mietti ? Math.sin(t * 1.7) * 0.36 : look.x * 0.62;
       pitch.to = uni ? 0.13 : mietti ? -0.12 : look.y * 0.24;
       roll.to = uni ? 0.1 : mietti ? Math.sin(t * 1.7) * -0.1 : look.x * -0.05;
+      if (act >= 0) {
+        act += dt;
+        if (mood === 'oikein') pitch.to += act > 0.12 && act < 1.72 ? Math.sin((act - 0.12) * 3.927) ** 2 * 0.4 : 0; // kaksi nyökkäystä
+        else {
+          const k = clamp(act * 5) * clamp((3.4 - act) * 3);
+          roll.to += 0.42 * k;
+          yaw.to -= 0.2 * k;
+        }
+        if (act > 3.8) act = -1;
+      }
       px.to = mietti ? Math.sin(t * 1.7 + 0.4) * 0.26 : look.x * 0.24;
       py.to = mietti ? -0.24 : look.y * 0.22;
       smile.to = hop >= 0 || (mood === 'ilo' && (joy += dt) < 2.6) ? 1 : 0; // ilosta silmät sirrilleen, sitten taas auki
@@ -321,7 +333,7 @@ export function makeOwl() {
       }
       wings[0].rotation.z = -f - breathe * 1.5;
       wings[1].rotation.z = f + breathe * 1.5;
-      return blink > 0 || (!uni && L > 0.02) || hop >= 0 || spin >= 0 || smile.moving || yaw.moving || pitch.moving || mietti || squash.moving;
+      return blink > 0 || (!uni && L > 0.02) || hop >= 0 || spin >= 0 || act >= 0 || roll.moving || smile.moving || yaw.moving || pitch.moving || mietti || squash.moving;
     },
   };
   return owl;
