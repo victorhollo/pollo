@@ -57,6 +57,9 @@ Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi l
 - **Pöllö kuulustelussa**: ilmeet `oikein` (nyökkäys) ja `vajaa` (pään kallistus), puhekupla. **Vuodenajat** (`three/saa.ts`): joulu-helmikuu lumi, syys-marraskuu lehdet.
 - Etusivu: jakso ilman moduuleja näyttää pelkän otsikon (`.sheet-0`), ei rikkinäistä arkkia.
 - Yhteiset palat `three/palat.ts` (`slab`, `text`, `stageOn`); `engine.hold` pitää moottorin varattuna, kun näkymä lepää.
+## Muutos 23.12. (ikonivika, haara `ikonivika`, EI julkaistu)
+- "Uusi sivu" -ikkunassa näkyi ikonin nimi tekstinä ("sivu", "lasku"), koska kierroksella 22 `NEW_KINDS[k].icon` muuttui merkistä nimeksi ja `App.tsx` jäi vaihtamatta. TypeScript ei huomaa tätä: tulosta ikoni aina `<Ikoni n>`-osalla.
+- Alle 375 px leveällä näytöllä laattojen ikoni on tekstin yläpuolella, jotta "Vastausharjoitus" mahtuu.
 
 ## Muutos 23.12. (kierros 23, kortin napautus, julkaistu)
 - Kertauksessa napautus kääntää kortin edestakaisin (`tap`, `conceal` tiedostossa `Review.tsx`; `flip` sai suunnan). Linkit, napit, tuplanapautus ja pyyhkäisyn loppu eivät käännä. Kysymyspuolella arviot ovat piilossa kuten ennen vastausta; kirjoitettu vastaus säilyy kentässä.

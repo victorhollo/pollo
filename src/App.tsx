@@ -188,7 +188,7 @@ export function App() {
             <div className="seg kinds-seg" role="group" aria-label="Sivun tyyppi">
               {kindsFor('MAA').map((k) => (
                 <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>
-                  <span aria-hidden="true">{NEW_KINDS[k].icon}</span> {NEW_KINDS[k].label}
+                  <span aria-hidden="true"><Ikoni n={NEW_KINDS[k].icon} s={20} /></span> {NEW_KINDS[k].label}
                 </button>
               ))}
             </div>
