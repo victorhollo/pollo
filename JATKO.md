@@ -40,7 +40,7 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
-## Muutos 25.12. (asetusten synkka, EI julkaistu)
+## Muutos 25.12. (asetusten synkka, julkaistu)
 - Vika: synkka valitsi asetukset kokonaisina uudemmalta laitteelta. Uuden laitteen ensivastaus "Jotain muuta" vei toiselta laitteelta alkuvuoden, jakson ja muut asetukset, ja etusivu vaihtui yleiseen näkymään (Opinnot ja YO pois).
 - Nyt asetukset yhdistetään kentittäin: `stamps.settings[kenttä]` = aika, `s` = viimeisin (vanhat versiot lukevat vain sen). `stampSettings` (`db.ts`), `mergeSettings` (`syncMerge.ts`).
 - Aloituksen ensivastaus (`taso`, `startYear`, `current`) kirjataan miinusmerkkisenä aikana: oikea muutos voittaa sen aina, ja kahdesta ensivastauksesta vanhempi. Vanhan version kentällä ei ole aikaa = 0.
