@@ -18,6 +18,40 @@ export interface Merged {
   conflicts: number;
 }
 
+/** Asetuksen aika tällä laitteella (ks. stampSettings). Vanhan version asetuksella ei ole omaa aikaa: 0. Puuttuva häviää aina. */
+function settingTime(x: SyncData, f: string): number {
+  const v = x.data.settings as Rec | undefined, own = x.stamps.settings?.[f];
+  if (own !== undefined) return own;
+  if (v?.[f] === undefined) return -Infinity;
+  // vanha versio: muu koulu ilman lukion alkuvuotta on uuden laitteen ensivastaus, ei lukiolaisen vaihtama asetus
+  return f === 'taso' && v.taso !== 'lukio' && v.startYear === undefined ? -(x.stamps.settings?.s || 1) : 0;
+}
+
+/** Asetukset kentittäin: uudempi voittaa. Näin toisen laitteen yksi valinta ei korvaa muita asetuksia. */
+export function mergeSettings(a: SyncData, b: SyncData): { settings: Rec; stamps: Record<string, number> } {
+  const sa = a.stamps.settings?.s ?? 0, sb = b.stamps.settings?.s ?? 0;
+  const lukio = (x: SyncData): SyncData => {
+    const v = (x.data.settings ?? {}) as Rec;
+    // vanhoilta käyttäjiltä puuttuu koulutaso: alkuvuosi tarkoittaa lukiota (ks. tasoOf)
+    return v.taso === undefined && v.startYear !== undefined && x.stamps.settings?.taso === undefined ? { ...x, data: { ...x.data, settings: { ...v, taso: 'lukio' } } } : x;
+  };
+  const la = lukio(a), lb = lukio(b);
+  const va = (la.data.settings ?? {}) as Rec, vb = (lb.data.settings ?? {}) as Rec;
+  const settings: Rec = {}, stamps: Record<string, number> = {};
+  const fields = new Set([va, vb, a.stamps.settings ?? {}, b.stamps.settings ?? {}].flatMap((o) => Object.keys(o)));
+  fields.delete('s');
+  // aakkosjärjestys: sama tulos samassa järjestyksessä joka laitteella, ettei synkka lähetä samaa uudelleen
+  for (const f of [...fields].sort()) {
+    const ta = settingTime(la, f), tb = settingTime(lb, f);
+    const v = tb > ta || (tb === ta && sb > sa) ? vb[f] : va[f];
+    if (v !== undefined) settings[f] = v;
+    const t = Math.max(ta, tb);
+    if (t && t !== -Infinity) stamps[f] = t;
+  }
+  if (Math.max(sa, sb)) stamps.s = Math.max(sa, sb);
+  return { settings, stamps };
+}
+
 /**
  * `a` on tämä laite (voittaa tasapelit), `b` Driven kopio.
  * `base`: sivun muokkausaika edellisen onnistuneen synkan jälkeen (ristiriidan tunnistukseen).
@@ -70,10 +104,9 @@ export function mergeSnaps(a: SyncData, b: SyncData, base: Record<string, number
   }
   data.versions = pruneList(data.versions as Version[], now);
 
-  const ta = a.stamps.settings?.s ?? 0, tb = b.stamps.settings?.s ?? 0;
-  const defined = (o: object) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
-  data.settings = tb > ta ? b.data.settings : ta > tb ? a.data.settings : { ...defined(b.data.settings ?? {}), ...defined(a.data.settings ?? {}) };
-  if (Math.max(ta, tb)) stamps.settings = { s: Math.max(ta, tb) };
+  const s = mergeSettings(a, b);
+  data.settings = s.settings;
+  if (Object.keys(s.stamps).length) stamps.settings = s.stamps;
 
   return { snap: { app: 'pollo', v: 1, at: now, data: data as unknown as Data, stamps, gone }, conflicts: lost.length };
 }

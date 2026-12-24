@@ -278,13 +278,32 @@ let mode: 'normal' | 'import' | 'quiet' = 'normal';
 const saveSubs = new Set<() => void>();
 export const onSave = (f: () => void) => (saveSubs.add(f), () => void saveSubs.delete(f));
 
+/** Aloituksen kysymykset. Uuden laitteen ensimmäinen vastaus ei saa korvata sitä, mitä toisella laitteella on jo. */
+const FIRST = ['taso', 'startYear', 'current'];
+/**
+ * Asetuksilla on oma aika kentittäin; `s` on viimeisin kaikista (vanhat versiot lukevat vain sen).
+ * Aloituksen ensivastaus kirjataan miinusmerkkisenä: varsinainen muutos voittaa sen aina, ja kahdesta ensivastauksesta vanhempi.
+ */
+export function stampSettings(st: Record<string, number>, before: Rec, after: Rec, now: number, importing = mode === 'import') {
+  for (const f of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (JSON.stringify(before[f]) === JSON.stringify(after[f])) continue;
+    if (after[f] === undefined && importing) delete st[f];
+    else {
+      // alkuvuosi ilman koulutasoa on jo lukio (ks. tasoOf), joten silloin koulutason valinta on oikea vaihto
+      const first = before[f] === undefined && FIRST.includes(f) && !(f === 'taso' && before.startYear !== undefined);
+      st[f] = first ? -now : now;
+    }
+    st.s = now;
+  }
+}
+
 function track(k: Key, now: number) {
   const before = prev[k];
   const after = data[k];
   prev = { ...prev, [k]: after };
   if (mode === 'quiet' || before === after) return;
   const st = (stamps[k] ??= {});
-  if (k === 'settings') return void (st.s = now);
+  if (k === 'settings') return stampSettings(st, (before ?? {}) as Rec, after as unknown as Rec, now);
   const gn = (gone[k] ??= {});
   const old = new Map(((before ?? []) as Rec[]).map((r) => [recKey(k, r), r]));
   for (const r of after as unknown as Rec[]) {

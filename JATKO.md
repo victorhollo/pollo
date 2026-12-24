@@ -40,6 +40,13 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
+## Muutos 25.12. (asetusten synkka, EI julkaistu)
+- Vika: synkka valitsi asetukset kokonaisina uudemmalta laitteelta. Uuden laitteen ensivastaus "Jotain muuta" vei toiselta laitteelta alkuvuoden, jakson ja muut asetukset, ja etusivu vaihtui yleiseen näkymään (Opinnot ja YO pois).
+- Nyt asetukset yhdistetään kentittäin: `stamps.settings[kenttä]` = aika, `s` = viimeisin (vanhat versiot lukevat vain sen). `stampSettings` (`db.ts`), `mergeSettings` (`syncMerge.ts`).
+- Aloituksen ensivastaus (`taso`, `startYear`, `current`) kirjataan miinusmerkkisenä aikana: oikea muutos voittaa sen aina, ja kahdesta ensivastauksesta vanhempi. Vanhan version kentällä ei ole aikaa = 0.
+- Testit: `src/lib/syncMerge.test.ts` (10). Lisäksi kaksi selainta ja jäljitelty Drive: vika toistuu vanhalla, ei uudella.
+- Vanhat testit: `k7f` kaatuu, jos viikon päästä on seuraava kuukausi; `k8b` antaa 3 FAIL, kun kiinteään koepäivään (8.1.2027) on enintään 14 päivää. Kumpikaan ei ole sovelluksen vika.
+
 ## Muutos 23.12. (kierros 25, efektien hionta, julkaistu)
 - Victor: osa kierroksen 24 efekteistä näytti keskeneräisiltä. Mallikuvat netistä, kuusi efektiä hiottu; kuulustelun pöllö ennallaan.
 - Lennokki: nousee rastista, taittuu ilmassa ja lentää ruudun reunan yli (ei häivytystä), 1,66 s. Paperin etu ja taka eri sävyä, jotta taitokset näkyvät.
