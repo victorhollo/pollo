@@ -1014,7 +1014,20 @@ input.search { border: 0; border-bottom: 1px solid var(--line); border-radius: 0
 
 /* Laskuvihko: Mathbook upotettuna */
 .vihko { display: flex; flex-direction: column; gap: 12px; }
-.vihko .mathbook { width: 100%; height: max(480px, calc(100dvh - 240px)); border: 0; border-radius: 24px; background: var(--card); box-shadow: 0 1px 2px #0032490f; }
+.vihko .mathbook { width: 100%; height: max(480px, calc(100dvh - 296px)); border: 0; border-radius: 24px; background: var(--card); box-shadow: 0 1px 2px #0032490f; }
+.vihko-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.vihko-bar select { flex: 0 1 320px; min-width: 0; min-height: 44px; }
+.vihko-help { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 24px; max-height: 40dvh; overflow-y: auto; animation: rise .22s var(--out); }
+.vihko-help > * { flex: none; max-width: 100%; }
+.vihko-help .spread, .vihko-help .live { width: 100%; }
+.vihko-help h2, .vihko-help p.small, .vihko-help .live { margin: 0; }
+.vihko-help .live { overflow-x: auto; }
+@media (min-width: 1001px) {
+  .vihko.helped { display: grid; grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
+  .vihko.helped > :not(.vihko-help) { grid-column: 1; }
+  .vihko.helped > .vihko-bar { grid-column: 1 / -1; }
+  .vihko.helped > .vihko-help { grid-column: 2; grid-row: 2; max-height: max(480px, calc(100dvh - 296px)); }
+}
 .vihko .task-prev { padding: 8px 16px; border-radius: 12px; background: var(--card2); white-space: pre-wrap; overflow-x: auto; }
 .vihko .dlg textarea { min-height: 0; field-sizing: content; max-height: 30vh; }
 
@@ -2161,7 +2174,7 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
   .sub-now dd { font-size: 40px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .owl *, .stagger > *, .kuu-hero h1, .kuu-bub, .kuu-fb, .rat-out, .rv-bar, .ed-drop, .fc .explain, .live.busy > :last-child::after, .mic svg { animation: none !important; }
+  .owl *, .stagger > *, .kuu-hero h1, .kuu-bub, .kuu-fb, .rat-out, .vihko-help, .rv-bar, .ed-drop, .fc .explain, .live.busy > :last-child::after, .mic svg { animation: none !important; }
 }
 @media (max-width: 640px) {
   .mod-head .eyebrow { letter-spacing: 0.03em; }

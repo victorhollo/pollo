@@ -144,6 +144,14 @@ _Avoid_: Flashcard, muistikortti
 **Tehtäväkortti**:
 Kortti, jonka kysymys on laskutehtävä ja vastaus ratkaisu vaiheineen. Syntyy laskuvihkon tehtävästä, jonka opiskelija haluaa kerrata.
 
+**Laskuharjoitus**:
+Harjoittelukerta, jolla Pöllö antaa moduulin laskutehtäviä ja opiskelija ratkaisee ne laskuvihkossa.
+_Avoid_: Vastausharjoitus (kirjoitustehtäville), treeni
+
+**Tehtävätyyppi**:
+Joukko laskutehtäviä, jotka ratkaistaan samalla tavalla mutta eri luvuilla (esim. tasaerälainan maksuerä). Tehtävätyyppi on osattu, kun tehtävä menee oikein ensimmäisellä tarkistuksella ilman vihjettä.
+_Avoid_: Aihe, kategoria
+
 **Sanakortti**:
 Kortti, jossa on sanapari kahdella kielellä ja jota kerrataan kumpaankin suuntaan.
 

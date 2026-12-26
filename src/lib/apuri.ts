@@ -162,3 +162,29 @@ ${
 }`,
     user: `${task.trim() ? `Tehtävä: ${task.trim()}\n\n` : ''}${own.trim() ? `Opiskelijan ratkaisu:\n${own.trim()}` : 'Opiskelijan ratkaisu on kuvassa.'}`,
   });
+
+export type VihkoMode = 'vihje' | 'kohta' | 'ratkaisu';
+
+/** Laskuvihkon tehtävä: vihje, virheen paikka tai koko ratkaisu. Vain viimeinen paljastaa oikean laskun. */
+export const checkVihko = (mode: VihkoMode, text: string, images: string[], signal?: AbortSignal, onText?: OnText) =>
+  ask({
+    signal,
+    onText,
+    images,
+    maxTokens: 4000,
+    system: `Autat lukiolaista laskutehtävässä. ${LANG} Puhuttele sinä-muodossa. Markdown, kaavat muodossa $…$ tai omalla rivillään $$…$$.
+Saat opiskelijan laskuvihkon riveittäin. Vihkossa voi olla monta tehtävää. Käsittele VAIN sitä tehtävää, johon >>> -merkitty rivi kuuluu; jos merkkiä ei ole, viimeistä tehtävää. Älä mainitse merkkiä äläkä rivinumeroita, vaan viittaa kohtaan sen sisällöllä.
+Vihko laskee tulokset itse, joten rivin lopussa oleva tulos on yleensä laskettu oikein. Etsi virheet ennen kaikkea lausekkeista, lähtöarvoista, kaavan valinnasta, yksiköistä, pyöristyksestä ja vastauksesta.
+Ratkaise tehtävä ensin itse huolellisesti. Oikea ratkaisu voi edetä eri tavalla kuin omasi. Jos tehtävänanto puuttuu tai on pelkkä numero, sano ensin, että se pitää kirjoittaa vihkoon, ja arvioi vain laskujen johdonmukaisuus. Älä arvaa.
+${
+  mode === 'vihje'
+    ? `Anna VAIN vihje seuraavaan vaiheeseen, enintään kaksi virkettä. Älä kerro vastausta, valmista lauseketta äläkä lukuja, joita opiskelija ei ole itse kirjoittanut. Jos laskua ei ole vielä aloitettu, auta alkuun kysymyksellä. Jos kaikki on valmista ja oikein, sano se.`
+    : mode === 'kohta'
+      ? `Ensimmäinen rivi on täsmälleen yksi näistä lihavoituna: "**Oikein**", "**Oikein tähän asti**" (kesken, ei virheitä) tai "**Tässä on virhe**".
+- Jos on virhe: näytä ensimmäinen virheellinen kohta sellaisena kuin opiskelija sen kirjoitti ja kerro yhdellä virkkeellä, millainen virhe se on (esim. väärä kasvukerroin). ÄLÄ näytä korjattua lauseketta, oikeaa lukua äläkä vastausta.
+- Jos lasku on kesken: kerro yhdellä virkkeellä, mitä tehtävässä vielä kysytään. Älä kerro, miten se lasketaan.
+- Jos kaikki on oikein: yksi virke siitä, puuttuuko merkinnöistä jotain, mikä veisi kokeessa pisteitä.`
+      : `Näytä koko oikea ratkaisu lyhyinä numeroituina vaiheina ja lopuksi "**Vastaus:** …" yksikköineen. Jos opiskelijalla oli virhe, lisää "### Muista" ja yksi virke, jolla saman virheen välttää.`
+}`,
+    user: `Laskuvihko:\n${text}`,
+  });

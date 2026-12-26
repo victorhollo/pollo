@@ -73,6 +73,48 @@ export function taskAround(blocks: MbBlock[], id: string) {
   return blocks.slice(a, b);
 }
 
+/** Vihkon tehtävät valittaviksi: tekstirivi, joka aloittaa vihkon tai tulee laskun jälkeen. Vastausrivi ei aloita uutta. */
+export function vihkoTasks(blocks: MbBlock[]): { id: string; name: string }[] {
+  const out: { id: string; name: string }[] = [];
+  let open = true; // edellinen tehtävä on päättynyt laskuun tai vastaukseen
+  for (const b of blocks) {
+    const t = b.type === 'text' ? blockText(b.html ?? '').replace(/\s+/g, ' ') : '';
+    if (b.type === 'text' && !t) continue;
+    const answer = /^(vastaus|vast\.?|v)\s*:/i.test(t);
+    if (t && !answer && open) out.push({ id: b.id, name: t.length > 60 ? t.slice(0, 59) + '…' : t });
+    open = !t || answer;
+  }
+  return out;
+}
+
+/** Rivi, jota muutettiin viimeksi (Mathbook laskee tulokset itse, joten pelkkä tuloksen muutos ei ole muokkaus). */
+export function editedRow(old: MbBlock[], now: MbBlock[]): string | null {
+  const strip = ({ res: _r, err: _e, ...b }: MbBlock) => JSON.stringify(b);
+  const was = new Map(old.map((b) => [b.id, strip(b)]));
+  return now.find((b) => was.get(b.id) !== strip(b))?.id ?? null;
+}
+
+const NEAR = 60;
+const isPhoto = (b: MbBlock) => typeof b.src === 'string' && /^data:image\//.test(b.src);
+
+/** Vihko tekstinä tekoälylle: rivi kerrallaan, tarkistettava kohta merkittynä. Pitkästä vihkosta kohdan ympäristö. */
+export function vihkoText(blocks: MbBlock[], focus: string | null): { text: string; images: string[] } {
+  const at = blocks.findIndex((b) => b.id === focus);
+  const part = blocks.length <= NEAR * 2 ? blocks : blocks.slice(Math.max(0, (at < 0 ? blocks.length : at) - NEAR), (at < 0 ? blocks.length : at) + NEAR);
+  const images: string[] = [];
+  const rows = part.flatMap((b) => {
+    const t =
+      b.type === 'text' ? blockText(b.html ?? '')
+      : b.type === 'math' ? mathLine(b) && `$${mathLine(b)}$`
+      : b.rows ? 'Taulukko: ' + b.rows.map((r) => r.map((c) => blockText(String(c))).join(' | ')).join(' / ')
+      : b.fns ? `Kuvaaja: ${b.fns.filter(Boolean).join('; ')}`
+      : isPhoto(b) && images.length < 4 ? `(kuva ${images.push(b.src as string)})`
+      : '(piirros tai kuva, jota et näe)';
+    return t ? [(b.id === focus ? '>>> ' : '') + t] : [];
+  });
+  return { text: rows.join('\n'), images };
+}
+
 /** Teksti, jossa $…$-kaavat, Mathbookin tekstiriviksi. */
 const textHtml = (s: string) => {
   let out = '', last = 0;

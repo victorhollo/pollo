@@ -40,6 +40,10 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
+## Laskuharjoittelu, osa 1 (26.12.)
+- Laskuvihkossa napit Vihje ja Tarkista (`Vihko.tsx`, `checkVihko` tiedostossa `apuri.ts`, `vihkoTasks`/`editedRow`/`vihkoText` tiedostossa `vihko.ts`). Tarkistus näyttää vain virheen paikan, "Näytä koko ratkaisu" loput. Tehtävä = viimeksi muokattu tai valikosta valittu.
+- Testi `~/pollo-tests/vihje.cjs`. Seuraavat osat: 2 Laskuharjoitus (MAA9), 3 paluu kertaukseen ja tasot, 4 FY-yksiköt ja KE-reaktioyhtälöt. Päätökset: `~/remote/sessions/pollo-laskuharjoittelu.md`.
+
 ## Muutos 25.12. (asetusten synkka, julkaistu)
 - Vika: synkka valitsi asetukset kokonaisina uudemmalta laitteelta. Uuden laitteen ensivastaus "Jotain muuta" vei toiselta laitteelta alkuvuoden, jakson ja muut asetukset, ja etusivu vaihtui yleiseen näkymään (Opinnot ja YO pois).
 - Nyt asetukset yhdistetään kentittäin: `stamps.settings[kenttä]` = aika, `s` = viimeisin (vanhat versiot lukevat vain sen). `stampSettings` (`db.ts`), `mergeSettings` (`syncMerge.ts`).
