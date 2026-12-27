@@ -364,10 +364,18 @@ math-field::part(menu-toggle) { display: none; }
 .ed-math .syms .tb { min-width: 40px; padding: 0 8px; font-weight: 600; }
 .ed-math .prev { min-height: 44px; padding: 8px 12px; border-radius: 12px; background: var(--card2); overflow-x: auto; display: flex; align-items: center; justify-content: center; }
 .tiptap-mathematics-render--editable { cursor: pointer; border-radius: 6px; padding: 0 2px; }
+/* korostuksen reunus ei saa työntää viereistä tekstiä: (Sₙ), n:s */
+span.tiptap-mathematics-render--editable:not(.editing) { margin: 0 -2px; }
+/* lyhyt kaava pysyy yhdellä rivillä, pitkä saa rivittyä puhelimella */
+.tiptap-mathematics-render.lyhyt:not(.editing) { white-space: nowrap; }
+.tiptap-mathematics-render.lyhyt .katex-html { display: inline-block; white-space: nowrap; }
+/* sulku tai pilkku ei jää kaavasta eri riville (sanaliitin) */
+.tiptap-mathematics-render.lyhyt:not(.editing)::before, .tiptap-mathematics-render.lyhyt:not(.editing)::after { content: '\2060'; }
 .ed-doc .ProseMirror-selectednode.tiptap-mathematics-render { background: color-mix(in srgb, var(--cyan) 16%, transparent); outline: none; }
 @media (hover: hover) { .tiptap-mathematics-render--editable:hover { background: color-mix(in srgb, var(--cyan) 16%, transparent); outline: none; } }
 .ed-doc div[data-type="block-math"], .ed-doc .math-block { display: block; margin: 12px 0; text-align: center; overflow-x: auto; overflow-y: hidden; }
 .ed-doc .math, .fc .math { white-space: nowrap; }
+.ed-doc :is(div[data-type="block-math"], .math-block) > .katex-display { margin: .4em 0; }
 .inline-math-error, .block-math-error { color: var(--bad); font-family: ui-monospace, monospace; font-size: .9em; }
 .katex { font-size: 1.08em; }
 .fc .alt { margin-top: 24px; width: 100%; text-align: left; display: flex; flex-direction: column; gap: 12px; }

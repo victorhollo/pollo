@@ -295,6 +295,7 @@ const mathView =
       if (!cur.attrs.latex.trim()) return void (dom.innerHTML = '<span class="math-empty">kaava</span>');
       try {
         katex.render(cur.attrs.latex, dom, { throwOnError: false, displayMode: block });
+        if (!block) dom.classList.toggle('lyhyt', (dom.querySelector('.katex-html')?.textContent ?? '').length <= 24);
       } catch {
         dom.textContent = cur.attrs.latex;
       }
