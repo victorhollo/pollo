@@ -6,6 +6,8 @@ import { hasKey } from '../lib/ai';
 import {
   addCards, addCardsUndo, addPage, addQuizResult, duplicatePage, flushEditors, folderOf, foldersOf, getData, moduleOfPage, movePage, purgePage, restorePage, unmovePage, setPinned, subjectOf, trashPage, updateCard, updatePage, useData,
   type Card, type Page,
+  deleteCards,
+  restoreCard,
 } from '../lib/db';
 import { cancelJob, clearJob, linkedMap, linkedNote, running, startJob, useJob, type JobKind } from '../lib/jobs';
 import { go, href, useRoute } from '../lib/router';
@@ -500,6 +502,11 @@ function Cards({ m }: { m: Page }) {
   const ai = hasKey();
   const noEx = cards.filter((c) => c.kind === 'sana' && !c.example);
 
+  const removeAll = () => {
+    const old = cards;
+    deleteCards(old.map((c) => c.id));
+    toast(`${plural(old.length, 'kortti', 'korttia')} poistettu.`, { label: 'Kumoa', run: () => old.forEach(restoreCard) });
+  };
   const importBulk = () => {
     const rows = (bulk ?? '')
       .split('\n')
@@ -573,6 +580,11 @@ function Cards({ m }: { m: Page }) {
                 <button className="mi" onClick={() => (setOcc(''), close())}>
                   <b>Kuvan peittokortit</b> <span className="muted">Peitä kuvasta kohtia, esim. kartta tai kaavio</span>
                 </button>
+                {cards.length > 0 && (
+                  <button className="mi" onClick={() => (removeAll(), close())}>
+                    <b>Poista kaikki kortit</b> <span className="muted">Tämän sivun {plural(cards.length, 'kortti', 'korttia')}</span>
+                  </button>
+                )}
               </>
             )}
           </Drop>

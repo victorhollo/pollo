@@ -58,7 +58,7 @@ export async function startJob(id: string, kind: JobKind, opts: { quizCount?: nu
       else addPage({ moduleId: from.moduleId, type: 'muistiinpano', title: from.title, body: notes, sourceId: from.id });
       put(k, { kind, done: 1, total: 1, result: '' });
     } else if (kind === 'cards') {
-      const cards = await makeCards(m.title, text, prog, ctrl.signal);
+      const cards = await makeCards(m.title, text, prog, ctrl.signal, m.type === 'laskuvihko');
       const n = addCards(cards.map((c) => ({ ...c, pageId: id })));
       put(k, { kind, done: 1, total: 1, result: n ? `${n} uutta korttia lisätty.` : 'Uusia kortteja ei tullut (samat olivat jo).' });
     } else if (kind === 'map') {

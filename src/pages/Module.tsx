@@ -20,6 +20,7 @@ import { kindFor, newHarjoitus } from '../lib/harjoitus';
 import { readiness, upcoming } from '../lib/exam';
 import { noteText } from '../lib/note';
 import { Koealue } from '../components/Koealue';
+import { Harjoitussuunnitelma } from '../components/Harjoitussuunnitelma';
 import { Arvosana } from '../components/Arvosana';
 import { LaksyDialog, ModuleLaksyt, type LaksyOpen } from '../components/Laksyt';
 import { GRADES, GRADE_NAME } from '../lib/grades';
@@ -106,7 +107,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
   const cards = cardsOfModule(d, id);
   const cc = cardCounts(cards);
   const withCards = new Set(cards.map((c) => c.pageId));
-  const bare = pages.filter((p) => p.type !== 'harjoitus' && p.body.trim() && !withCards.has(p.id));
+  const bare = pages.filter((p) => p.type !== 'harjoitus' && p.type !== 'laskuvihko' && p.body.trim() && !withCards.has(p.id));
   const pageIds = new Set(pages.map((p) => p.id));
   const allCards = d.cards.filter((c) => pageIds.has(c.pageId)).length; // myös tauolla olevat
   const exam = examDateOf(d, m);
@@ -290,6 +291,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
         );
       })()}
       {(m.koealue?.length || (daysTo(exam) ?? -1) >= 0) && <Koealue m={m} pages={pages} />}
+      {isMath && (daysTo(exam) ?? 0) >= 0 && <Harjoitussuunnitelma key={'hs' + id} m={m} exam={exam} />}
       {(m.grade != null || (daysTo(exam) ?? 0) < 0) && <Arvosana m={m} subject={s} mods={d.modules.filter((x) => x.subjectId === m.subjectId)} exam={exam} />}
       <ModuleLaksyt moduleId={id} open={setLk} />
       <Kysymykset key={id} moduleId={id} ask={ask} />

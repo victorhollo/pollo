@@ -1246,6 +1246,20 @@ div.crumb a.crumb-f { gap: 6px; }
 .ka-add textarea { flex: 1; min-width: 0; min-height: 44px; padding: 11px 14px; border-radius: 14px; resize: none; overflow: hidden; line-height: 1.4; }
 .ka-add .btn { flex: none; min-height: 44px; }
 .ka-tip { margin: 8px 0 0; }
+.hsu-start { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.hsu-start h2 { margin: 0; font-size: 18px; }
+.hsu-start p { margin: 4px 0 0; max-width: 60ch; }
+.hsu-start .btn { flex: none; }
+.hsu h3 { margin: 16px 0 4px; font-size: 15px; }
+.hsu-row { display: flex; align-items: center; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--card2); }
+.hsu-row label { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: flex-start; gap: 12px; padding: 8px 0; cursor: pointer; }
+.hsu-row input { flex: none; width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--good); }
+.hsu-row label > span > span { display: block; }
+.hsu-t { line-height: 1.4; overflow-wrap: anywhere; }
+.hsu-row.done .hsu-t { color: var(--muted); text-decoration: line-through; text-decoration-color: rgb(65 89 106 / .5); }
+.hsu-row .btn { flex: none; min-height: 44px; }
+.hsu-all { margin-top: 12px; min-height: 44px; }
+@media (max-width: 640px) { .hsu-start { flex-direction: column; align-items: stretch; } }
 .ka-mini { color: var(--muted); text-decoration: none; }
 @media (hover: hover) { .ka-mini:hover { color: var(--text); text-decoration: underline; } }
 @media (max-width: 640px) {

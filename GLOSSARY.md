@@ -144,6 +144,10 @@ _Avoid_: Flashcard, muistikortti
 **Tehtäväkortti**:
 Kortti, jonka kysymys on laskutehtävä ja vastaus ratkaisu vaiheineen. Syntyy laskuvihkon tehtävästä, jonka opiskelija haluaa kerrata.
 
+**Harjoitussuunnitelma**:
+Moduulin laskuharjoittelu jaettuna päiville kokeeseen asti: mitä kerrataan ja mitä tehtävätyyppejä lasketaan minäkin päivänä.
+_Avoid_: Opintosuunnitelma (koko lukion suunnitelma)
+
 **Laskuharjoitus**:
 Harjoittelukerta, jolla Pöllö antaa moduulin laskutehtäviä ja opiskelija ratkaisee ne laskuvihkossa.
 _Avoid_: Vastausharjoitus (kirjoitustehtäville), treeni

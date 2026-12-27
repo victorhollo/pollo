@@ -34,12 +34,34 @@ export interface Module {
   practice?: { at: number; qs: (QuizQ & { pageId: string })[] };
   /** opettajan ilmoittama koealue kohtina; done = milloin rastittu kerratuksi */
   koealue?: KoeKohta[];
+  /** laskuaineiden harjoitussuunnitelma kokeeseen */
+  suunnitelma?: Suunnitelma;
   /** opettajan antama arvosana: 4–10, S = suoritettu, H = hylätty */
   grade?: Grade;
   created: number;
 }
 
 export type Grade = 4 | 5 | 6 | 7 | 8 | 9 | 10 | 'S' | 'H';
+
+export interface SuunnitelmaTyo {
+  id: string;
+  day: string; // yyyy-mm-dd
+  kind: 'kertaa' | 'laske';
+  aihe: string;
+  text: string; // laske: tehtävätyyppi
+  taso?: 0 | 1 | 2; // perus, soveltava, koetaso
+  /** sivu, jolla aihe opetetaan; puuttuu, jos aihe on vain opetussuunnitelmassa */
+  pageId?: string;
+  /** laskuvihko, johon tehtävä on tehty */
+  vihkoId?: string;
+  done?: number;
+}
+
+export interface Suunnitelma {
+  at: number;
+  exam: string; // koepäivä, jonka mukaan päivät on jaettu
+  tyot: SuunnitelmaTyo[];
+}
 
 export interface KoeKohta {
   id: string;

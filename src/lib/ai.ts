@@ -370,11 +370,23 @@ export function dropEmptyTables(md: string): string {
   return md.replace(/(^|\n)\|[^\n]*\|[ \t]*\n\|[ \t:|-]+\|[ \t]*(?=\n(?!\|)|$)/g, '$1').replace(/\n{3,}/g, '\n\n');
 }
 
+/** Laskuvihkossa on laskuja, ei opetustekstiä: kortit kysyvät menetelmää, eivät tuloksia. */
+const VIHKO_CARDS = `Teet opiskelijalle kertauskortteja hänen omasta laskuvihkostaan. ${LANG}
+Vihkossa on tehtäviä ja laskuja. Päättele, mitä kaavoja, menetelmiä ja käsitteitä niissä käytetään, ja tee kortit niistä.
+
+Hyvä kortti:
+- kysyy yleistä asiaa: millä kaavalla jokin lasketaan, mitä kaavan kirjain tarkoittaa, mistä tunnistaa oikean menetelmän tai miksi vaihe tehdään
+- on ymmärrettävä ilman vihkoa
+- ei koskaan kysy yksittäisen laskun tulosta eikä viittaa tehtävään, sen kohtiin tai lukuihin
+Kaavat $…$-merkkien välissä. Tee 2–8 korttia. Jos vihkosta ei selviä mitään yleistä, palauta tyhjä lista.
+Vastaa vain JSON-muodossa: {"cards":[{"front":"kysymys","back":"vastaus"}]}`;
+
 export async function makeCards(
   title: string,
   text: string,
   onProgress: Progress,
   signal?: AbortSignal,
+  vihko = false,
 ): Promise<{ front: string; back: string }[]> {
   const parts = chunks(text);
   const all: { front: string; back: string }[] = [];
@@ -385,12 +397,13 @@ export async function makeCards(
         signal,
         json: true,
         maxTokens: 6000,
-        system: `Teet opiskelijalle kertauskortteja (kysymys etupuolella, vastaus takana) oppikirjan tekstistä.
+        system: vihko ? VIHKO_CARDS : `Teet opiskelijalle kertauskortteja (kysymys etupuolella, vastaus takana) oppikirjan tekstistä.
 ${LANG} ${ONLY}
 
 Hyvä kortti:
 - kysyy yhtä asiaa, ja vastaus on lyhyt (sana, luku tai yksi virke)
 - on ymmärrettävä ilman tekstiä ("Mitä tarkoittaa fotosynteesi?", ei "Mitä tekstissä sanotaan?")
+- ei kysy yksittäisen esimerkkilaskun välitulosta tai tehtävän lukuja, vaan kaavan, menetelmän tai käsitteen
 - kattaa tärkeät käsitteet, syy–seuraussuhteet, vuosiluvut ja nimet. Ei triviaa.
 Tee 8–25 korttia sen mukaan, paljonko tekstissä on asiaa.
 Vastaa vain JSON-muodossa: {"cards":[{"front":"kysymys","back":"vastaus"}]}`,

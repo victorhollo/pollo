@@ -1,0 +1,144 @@
+// Harjoitussuunnitelma moduulin sivulla: mitä lasketaan minäkin päivänä kokeeseen asti. Tehtävän teko avaa laskuvihkon.
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { toast } from '../App';
+import { getData, updateModule, type Module, type SuunnitelmaTyo } from '../lib/db';
+import { go, href } from '../lib/router';
+import { plural } from '../lib/stats';
+import { isoDay, makePlan, needsSpread, setDone, spread, startTask, TASOT } from '../lib/suunnitelma';
+import { AiButton } from './AiKey';
+import { longDay } from './DatePick';
+import { Ikoni } from './Ikoni';
+
+// käynnissä olevat työt säilyvät, vaikka sivulta poistuttaisiin
+let busy: Record<string, string> = {};
+const subs = new Set<() => void>();
+const setBusy = (id: string, what?: string) => {
+  const { [id]: _old, ...rest } = busy;
+  busy = what ? { ...rest, [id]: what } : rest;
+  subs.forEach((f) => f());
+};
+const useBusy = () => useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => busy);
+
+export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) {
+  const what = useBusy()[m.id];
+  const [all, setAll] = useState(false);
+  const plan = m.suunnitelma;
+  const today = isoDay();
+
+  // väliin jääneet työt siirtyvät jäljellä oleville päiville
+  useEffect(() => {
+    if (plan && exam && needsSpread(plan, today, exam)) updateModule(m.id, { suunnitelma: { ...plan, exam, tyot: spread(plan.tyot, today, exam) } });
+  }, [plan, exam, today, m.id]);
+
+  const make = async () => {
+    if (!exam || busy[m.id]) return;
+    const old = getData().modules.find((x) => x.id === m.id)?.suunnitelma;
+    setBusy(m.id, 'plan');
+    try {
+      const next = await makePlan(m, exam);
+      updateModule(m.id, { suunnitelma: next });
+      toast(`Harjoitussuunnitelma ${m.code} on valmis.`, old && { label: 'Kumoa', run: () => updateModule(m.id, { suunnitelma: old }) });
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(m.id);
+    }
+  };
+  const start = async (t: SuunnitelmaTyo) => {
+    if (busy[m.id]) return;
+    const at = location.hash;
+    setBusy(m.id, t.id);
+    try {
+      const page = await startTask(m, t);
+      // jos opiskelija on jo siirtynyt muualle, häntä ei viedä pois
+      if (location.hash === at) go(`sivu/${page}`);
+      else toast('Laskutehtävä on valmis.', { label: 'Avaa', run: () => go(`sivu/${page}`) });
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(m.id);
+    }
+  };
+
+  if (!plan)
+    return (
+      <section className="card ka hsu-start" aria-labelledby="hs-h">
+        <div>
+          <h2 id="hs-h">Harjoitussuunnitelma</h2>
+          <p className="small muted">
+            {!exam
+              ? 'Aseta ensin koepäivä moduulin tiedoista. Suunnitelma jaetaan päiville sen mukaan.'
+              : what
+                ? 'Luetaan materiaalia ja opetussuunnitelmaa. Voit jatkaa muualla sillä aikaa.'
+                : 'Pöllö lukee moduulin materiaalin ja opetussuunnitelman ja jakaa laskuharjoittelun päiville kokeeseen asti.'}
+          </p>
+        </div>
+        {exam && (
+          <AiButton className="btn main" disabled={!!what} run={() => void make()}>
+            {what ? <><span className="spin" /> Tehdään…</> : <><Ikoni n="tekoaly" /> Tee suunnitelma</>}
+          </AiButton>
+        )}
+      </section>
+    );
+
+  const done = plan.tyot.filter((t) => t.done).length;
+  const n = plan.tyot.length;
+  const now = plan.tyot.filter((t) => t.day === today);
+  const days = [...new Set(plan.tyot.map((t) => t.day))].sort().filter((day) => day !== today);
+  const row = (t: SuunnitelmaTyo) => {
+    const pages = getData().pages;
+    const vihko = pages.find((p) => p.id === t.vihkoId && !p.deleted);
+    const src = pages.find((p) => p.id === t.pageId && !p.deleted);
+    return (
+      <li key={t.id} className={'hsu-row' + (t.done ? ' done' : '')}>
+        <label>
+          <input type="checkbox" checked={!!t.done} onChange={(e) => setDone(m.id, t.id, e.target.checked)} />
+          <span>
+            <span className="hsu-t">{t.text}</span>
+            <span className="small muted">
+              {t.kind === 'kertaa' ? 'Kertaa' : TASOT[t.taso ?? 0]} · {t.aihe}
+              {!t.pageId && ' · ei materiaalissasi'}
+            </span>
+          </span>
+        </label>
+        {t.kind === 'kertaa' ? (
+          src && <a className="btn ghost" href={href(`sivu/${src.id}`)}>Avaa sivu</a>
+        ) : vihko ? (
+          <a className="btn ghost" href={href(`sivu/${vihko.id}`)}>Avaa vihko</a>
+        ) : (
+          !t.done && (
+            <AiButton className="btn" disabled={!!what} run={() => void start(t)}>
+              {what === t.id ? <><span className="spin" /> Tehdään…</> : 'Harjoittele'}
+            </AiButton>
+          )
+        )}
+      </li>
+    );
+  };
+
+  return (
+    <section className="card ka hsu" aria-labelledby="hs-h">
+      <div className="ka-head">
+        <h2 id="hs-h">Harjoitussuunnitelma</h2>
+        <span className="small muted ka-n" aria-live="polite">{done === n ? `Kaikki ${n} tehty` : `${done} / ${n} tehty`}</span>
+        <AiButton className="btn ghost ka-clear" disabled={!!what} run={() => void make()}>
+          {what === 'plan' ? 'Tehdään…' : 'Tee uudelleen'}
+        </AiButton>
+      </div>
+      <div className="ka-bar" aria-hidden="true"><i style={{ width: `${(done / n) * 100}%` }} /></div>
+      <h3>Tänään</h3>
+      {now.length ? <ul className="ka-list">{now.map(row)}</ul> : <p className="small muted">Tälle päivälle ei ole harjoituksia.</p>}
+      {days.length > 0 && (
+        <button className="btn ghost hsu-all" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? 'Näytä vain tämä päivä' : `Näytä muut päivät (${plural(days.length, 'päivä', 'päivää')})`}
+        </button>
+      )}
+      {all && days.map((day) => (
+        <div key={day}>
+          <h3>{longDay(day)}</h3>
+          <ul className="ka-list">{plan.tyot.filter((t) => t.day === day).map(row)}</ul>
+        </div>
+      ))}
+    </section>
+  );
+}

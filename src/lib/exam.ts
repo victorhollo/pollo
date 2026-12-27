@@ -92,8 +92,8 @@ export function readiness(d: Data, m: Module, date: string) {
   const pages = pagesOf(d, m.id).filter((p) => p.body.trim());
   const cards = cardsOfModule(d, m.id);
   const withCards = new Set(cards.map((c) => c.pageId));
-  const bare = pages.filter((p) => !withCards.has(p.id) && p.type !== 'harjoitus');
-  const counted = pages.filter((p) => p.type !== 'harjoitus');
+  const bare = pages.filter((p) => !withCards.has(p.id) && p.type !== 'harjoitus' && p.type !== 'laskuvihko');
+  const counted = pages.filter((p) => p.type !== 'harjoitus' && p.type !== 'laskuvihko');
   const coverage = counted.length ? (counted.length - bare.length) / counted.length : cards.length ? 1 : 0;
   // laskuaineissa tehtäväkortit painavat enemmän kuin muistikortit
   const maths = /^(MA[AB]?|FY|KE)$/i.test(subjectOf(d, m)?.code ?? '');
