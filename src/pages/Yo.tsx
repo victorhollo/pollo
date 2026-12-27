@@ -66,9 +66,9 @@ export function YoPage() {
           {examsOf(first.s.code).length > 1 ? `, ${EXAM_NAME[first.exam]}` : ''} {longDay(first.date)}.
         </p>
         </div>
-      ) : (
-        <p className="lead">Merkitse aineet, jotka kirjoitat. Pöllö tekee kertaussuunnitelman ja ajastaa kortit YO-päivään.</p>
-      )}
+      ) : chosen.length > 0 ? (
+        <p className="lead">Pöllö tekee kertaussuunnitelman ja ajastaa kortit YO-päivään.</p>
+      ) : null}
 
       {!chosen.length && picker}
 

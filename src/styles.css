@@ -102,7 +102,8 @@ h3 { font-size: var(--m); font-weight: 700; margin: 0 0 8px; letter-spacing: -0.
 .btn.ghost { background: transparent; color: var(--muted); padding: 8px 12px; }
 @media (hover: hover) { .btn.ghost:hover { color: var(--text); background: var(--card2); } }
 .btn.big { min-height: 48px; padding: 12px 32px; }
-.btn:disabled { opacity: .45; cursor: default; transform: none; }
+.btn:disabled, .btn.go:disabled, .btn.main:disabled { background: var(--card3); color: #4F5F6B; opacity: 1; cursor: default; transform: none; }
+.btn.ghost:disabled { background: transparent; color: #6B7A86; }
 .card.dark .btn { background: #FFFFFF1F; color: #fff; }
 .card.dark .btn.go { background: var(--accent); color: var(--text); }
 .kbd { font-size: var(--s); color: var(--muted); font-weight: 400; }
@@ -1718,7 +1719,9 @@ i.op-chip { min-height: 0; width: 14px; height: 14px; padding: 0; border-radius:
 .ics { background: var(--card2); border-radius: 16px; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .ics h3 { margin: 0; font-size: 16px; }
 .ics p { margin: 0; }
-.ics-opts { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.ics-opts { display: flex; flex-direction: column; gap: 0; width: 100%; }
+.ics-opts label { min-height: 44px; }
+.ics-opts input[type=checkbox] { width: 22px; height: 22px; }
 
 /* Varmuuskopiomuistutus */
 .bk { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin-bottom: 24px; }

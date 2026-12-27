@@ -6,6 +6,7 @@
 import { cardsOfModule, examDateOf, pagesOf, subjectOf, type Card, type Data, type Module, type Subject } from './db';
 import { retrievability, type Srs } from './srs';
 import { daysTo } from './stats';
+import { dueTyot } from './suunnitelma';
 import { nextYo, yoModules } from './yo';
 
 /** Montako päivää ennen koetta koeviikkotila alkaa. */
@@ -106,6 +107,14 @@ export function readiness(d: Data, m: Module, date: string) {
       w += weight;
     }
   const recall = w ? sum / w : 0;
-  const value = cards.length ? 0.75 * recall + 0.25 * coverage : 0;
-  return { value, recall, coverage, bare, cards: cards.length };
+  const cardValue = cards.length ? 0.75 * recall + 0.25 * coverage : 0;
+  // harjoitussuunnitelman laskut: osattu = 1, palaa = 0,5, tekemättä = 0
+  const calcs = (m.suunnitelma?.tyot ?? []).filter((t) => t.kind === 'laske');
+  const calcValue = calcs.length ? calcs.reduce((a, t) => a + (t.done || t.blockId ? (t.tulos === 'palaa' ? 0.5 : t.tulos === 'osattu' ? 1 : 0.5) : 0), 0) / calcs.length : 0;
+  const value = calcs.length ? (cards.length ? (cardValue * cards.length + calcValue * calcs.length) / (cards.length + calcs.length) : calcValue) : cardValue;
+  const calcDue = dueTyot(m.suunnitelma, date).length;
+  return { value, recall: calcs.length && !cards.length ? calcValue : recall, coverage, bare, cards: cards.length, calcs: calcs.length, calcDue };
 }
+
+/** Arvio minuutteina yhdelle päivän laskulle. */
+export const CALC_MIN = 8;

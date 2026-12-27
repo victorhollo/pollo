@@ -25,6 +25,7 @@ import { pageTitle } from '../lib/title';
 import { nextYo, yoQueue } from '../lib/yo';
 import { LaskeTanaan } from '../components/Harjoitussuunnitelma';
 import { Ikoni } from '../components/Ikoni';
+import { cardsForPages } from '../components/ExamPlan';
 
 /** Kortti, joka on unohtunut näin monta kertaa, kannattaa muotoilla uudelleen. */
 export const LEECH = 4;
@@ -75,6 +76,7 @@ const PINO = 12;
 function Jako({ marks }: { marks: Mark[] }) {
   const m3 = useMorph<HTMLDivElement>('piles', 0.35);
   const rows = [4, 3, 2, 1].map((g) => ({ g, n: marks.filter((m) => m.g === g).length })).filter((x) => x.n);
+  if (!rows.length) return null; // ei koskaan tyhjää kaaviota
   return (
     <div className="rv-split">
       <div className="rv-bar" aria-hidden="true" ref={m3.ref}>
@@ -530,6 +532,19 @@ export function Review({ query }: { query: URLSearchParams }) {
             <a className="btn go" href={back}>
               Valmis
             </a>
+            {nothing && !yoMode && !liveCards(d).some(scope) && (() => {
+              const ids = d.pages
+                .filter((p) => !p.deleted && p.body.trim() && p.type !== 'harjoitus' && p.type !== 'laskuvihko' && (pageId ? p.id === pageId : modId ? p.moduleId === modId : !subId || d.modules.find((m) => m.id === p.moduleId)?.subjectId === subId))
+                .map((p) => p.id);
+              if (!ids.length) return null;
+              return hasKey() ? (
+                <button className="btn" onClick={() => (toast('Tehdään kortteja…'), void cardsForPages(ids, () => (toast('Kortit tehty. Ne tulevat kertaukseen.'), (location.href = back))))}>
+                  Tee kortit muistiinpanoista
+                </button>
+              ) : (
+                <span className="small muted">Kortit tekoälyllä: <a href={href('asetukset')}>Lisää avain asetuksissa</a></span>
+              );
+            })()}
             {!yoMode && !cram && <LaskeTanaan d={modId ? { ...d, modules: d.modules.filter((m) => m.id === modId) } : d} className="btn" />}
             {!yoMode && !pageId && d.cards.length > 0 && (
               <a className="btn ghost" href={href(modId ? `kortit?moduuli=${modId}` : subId ? `kortit?aine=${subId}` : 'kortit')}>

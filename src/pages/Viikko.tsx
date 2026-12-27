@@ -1,14 +1,15 @@
 // Viikkokooste: viimeiset 7 päivää lukuina ja seuraavat 7 päivää päivä kerrallaan.
+import { useEffect } from 'react';
 import { useData } from '../lib/db';
 import { hmin } from '../lib/focus';
 import { shortDay } from '../lib/laksyt';
 import { href } from '../lib/router';
 import { SubTabs } from '../components/ui';
 import { useMorph } from '../lib/morph';
-import { minutesFor, plural } from '../lib/stats';
+import { isNew, minutesFor, plural, remember } from '../lib/stats';
 import { Luku } from './Tilastot';
 import { pageTitle } from '../lib/title';
-import { viikko } from '../lib/viikko';
+import { groupEmpty, viikko } from '../lib/viikko';
 
 const dm = (t: number) => new Date(t).toLocaleDateString('fi-FI', { day: 'numeric', month: 'numeric' });
 const wd = (t: number) => new Date(t).toLocaleDateString('fi-FI', { weekday: 'long' });
@@ -20,8 +21,12 @@ const wds = (t: number) => new Date(t).toLocaleDateString('fi-FI', { weekday: 's
 function Paivat({ week }: { week: { t: number; n: number }[] }) {
   const m3 = useMorph<HTMLOListElement>('decks');
   const max = Math.max(...week.map((x) => x.n));
+  const sig = week.map((x) => x.n).join(',');
+  const fresh = isNew('viikko-paivat', sig); // sama tieto kuin viimeksi: ei liikettä
+  useEffect(() => remember('viikko-paivat', sig), [sig]);
+  if (max <= 0) return null; // ei koskaan tyhjää kaaviota
   return (
-    <ol className="ti-fc vk-fc" ref={m3.ref}>
+    <ol className="ti-fc vk-fc" ref={fresh ? m3.ref : undefined}>
       {week.map((x, i) => (
         <li key={x.t} className={i === 6 ? 'now' : ''}>
           <span className="sr">{`${i === 6 ? 'Tänään' : wd(x.t)}: ${plural(x.n, 'vastaus', 'vastausta')}`}</span>
@@ -117,7 +122,20 @@ export function ViikkoPage() {
           </div>
         )}
         <ol className="vk-days">
-          {days.map((x) => (
+          {groupEmpty(days, (x) => !x.items.length && !x.reviews).map((g) => {
+            if (Array.isArray(g))
+              return (
+                <li key={g[0].t} className="vk-none">
+                  <div className="vk-d">
+                    <b>{dm(g[0].t)}–{dm(g[g.length - 1].t)}</b>
+                  </div>
+                  <ul className="vk-items">
+                    <li className="small muted">Ei mitään merkittyä</li>
+                  </ul>
+                </li>
+              );
+            const x = g;
+            return (
             <li key={x.t} className={(x.today ? 'now' : '') + (x.items.length || x.reviews ? '' : ' vk-none')}>
               <div className="vk-d">
                 <b>{x.today ? 'Tänään' : wd(x.t)}</b>
@@ -138,7 +156,8 @@ export function ViikkoPage() {
                 {!x.items.length && !x.reviews && <li className="small muted">Ei mitään merkittyä</li>}
               </ul>
             </li>
-          ))}
+            );
+          })}
         </ol>
       </section>
     </div>

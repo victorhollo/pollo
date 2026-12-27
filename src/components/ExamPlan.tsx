@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { toast } from '../App';
 import { hasKey } from '../lib/ai';
-import { readiness, upcoming, type Upcoming } from '../lib/exam';
+import { CALC_MIN, readiness, upcoming, type Upcoming } from '../lib/exam';
 import { startJob } from '../lib/jobs';
 import { href } from '../lib/router';
 import { minutesFor, plural, todayQueue } from '../lib/stats';
@@ -42,16 +42,16 @@ export function ExamPlan({ d, head }: { d: Data; head?: React.ReactNode }) {
   if (!ups.length) return head ? <section className="sheet ep-top">{head}</section> : null;
   const q = todayQueue(d);
   const budget = d.settings.budget ?? 30;
-  const total = minutesFor(q.length);
+  const total = minutesFor(q.length) + ups.filter((u, i) => ups.findIndex((x) => x.m.id === u.m.id) === i).reduce((a, u) => a + readiness(d, u.m, u.date).calcDue * CALC_MIN, 0);
   const ai = hasKey();
 
   // YO-koe näkyy yhtenä rivinä aineelle: valmius on moduulien keskiarvo korttimäärillä painotettuna
   const yoRow = (s: Subject, us: Upcoming[]) => {
     const u = us[0];
     const rs = us.map((x) => readiness(d, x.m, x.date));
-    const w = rs.reduce((a, r) => a + r.cards, 0);
-    const value = w ? rs.reduce((a, r) => a + r.value * r.cards, 0) / w : 0;
-    const recall = w ? rs.reduce((a, r) => a + r.recall * r.cards, 0) / w : 0;
+    const w = rs.reduce((a, r) => a + r.cards + r.calcs, 0);
+    const value = w ? rs.reduce((a, r) => a + r.value * (r.cards + r.calcs), 0) / w : 0;
+    const recall = w ? rs.reduce((a, r) => a + r.recall * (r.cards + r.calcs), 0) / w : 0;
     const bare = rs.flatMap((r) => r.bare);
     const n = q.filter((x) => x.exam?.yo?.id === s.id).length;
     return (
@@ -112,7 +112,7 @@ export function ExamPlan({ d, head }: { d: Data; head?: React.ReactNode }) {
           {n > 0 ? (
             <a className="btn go" href={href(`kertaa?moduuli=${u.m.id}`)}>Kertaa {n} · {minutesFor(n)} min</a>
           ) : (
-            <span className="small muted">{r.cards ? 'Tämän päivän kertaus tehty.' : 'Ei vielä kortteja.'}</span>
+            <span className="small muted">{r.cards || r.calcs ? 'Tämän päivän kertaus tehty.' : 'Ei vielä kortteja.'}</span>
           )}
           {r.bare.length > 0 &&
             (ai ? (
@@ -140,15 +140,17 @@ export function ExamPlan({ d, head }: { d: Data; head?: React.ReactNode }) {
     <section className={'sheet' + (head ? ' ep-top' : '')}>
       <div className="sec-h">
         {head ?? <h2>Koeviikko</h2>}
-        <p className="muted" style={{ margin: 0 }}>
+        <p style={{ margin: 0 }}>
           Tänään noin <b>{total} min</b>
-          {total > budget ? `, eli enemmän kuin aikasi ${budget} min. Tee ensin ylimmät, työ on jaettu tasaisesti kokeisiin asti.` : ` · aikasi ${budget} min.`}{' '}
-          <label className="small">
-            Aikaa päivässä{' '}
+        </p>
+        <p className="small muted" style={{ margin: 0 }}>
+          <label className="row">
+            Aikaa päivässä
             <select className="mini" aria-label="Aikaa päivässä" value={budget} onChange={(e) => updateSettings({ budget: Number(e.target.value) })}>
               {[15, 20, 30, 45, 60, 90, 120].map((m) => <option key={m} value={m}>{m} min</option>)}
             </select>
           </label>
+          {total > budget && ' Työtä on enemmän kuin aikaa. Tee ensin ylimmät, työ on jaettu tasaisesti kokeisiin asti.'}
         </p>
       </div>
       <ol className="mlist">

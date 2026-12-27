@@ -1,6 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Card, Data } from './db';
-import { activity, answersIn, bestStreak, forecast, level, medals, streak, subjectMemory, weekAnswers } from './stats';
+import { activity, answersIn, bestStreak, forecast, isNew, level, medals, remember, streak, subjectMemory, weekAnswers } from './stats';
+
+describe('kaavion animaatio vain muuttuneelle tiedolle', () => {
+  it('uusi tieto animoituu, sama tieto ei', () => {
+    expect(isNew('testi', '1,2')).toBe(true);
+    remember('testi', '1,2');
+    expect(isNew('testi', '1,2')).toBe(false);
+    expect(isNew('testi', '1,3')).toBe(true);
+  });
+});
 
 const NOW = new Date(2026, 11, 15, 14, 30); // tiistai 15.12.2026
 const at = (m: number, day: number, h = 12) => +new Date(2026, m - 1, day, h);

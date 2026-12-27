@@ -16,6 +16,23 @@ export interface Tapahtuma {
   to?: string;
 }
 
+/** Peräkkäiset tyhjät päivät (vähintään 2) yhdeksi ryhmäksi; muut päivät sellaisenaan. Kuluva päivä jää aina omaksi rivikseen. */
+export function groupEmpty<T extends { today?: boolean }>(days: T[], isEmpty: (x: T) => boolean): (T | T[])[] {
+  const out: (T | T[])[] = [];
+  let run: T[] = [];
+  const flush = () => {
+    if (run.length === 1) out.push(run[0]);
+    else if (run.length) out.push(run);
+    run = [];
+  };
+  for (const x of days) {
+    if (isEmpty(x) && !x.today) run.push(x);
+    else (flush(), out.push(x));
+  }
+  flush();
+  return out;
+}
+
 export function viikko(d: Data, now = Date.now()) {
   const to = start(now) + DAY;
   const from = to - 7 * DAY;
