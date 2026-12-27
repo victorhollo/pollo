@@ -10,13 +10,14 @@ import { LiveMd, useStream } from '../components/Live';
 import { copyOf, type Drag, drop, flip, fly, FLY, flyBack, pull, REST, rise, snap, SWIPE, under } from '../lib/kortti';
 import { calm, useMorph, usePrewarm } from '../lib/morph';
 import { Owl3D } from '../components/Owl';
-import { explainCard, hasKey, sameTaskNewNumbers, type TaskVariant } from '../lib/ai';
+import { explainCard, hasKey, type TaskVariant } from '../lib/ai';
+import { aineOf, sameTaskChecked } from '../lib/suunnitelma';
 import { addCardsUndo, deleteCard, getData, liveCards, logReview, moduleOfPage, restoreCard, setPaused, subjectOf, undoReview, updateCard, updatePage, useData, type Card } from '../lib/db';
 import { langOf, speak } from '../lib/speak';
 import { checkTyped, shortAnswer } from '../lib/typed';
 import { tex } from '../lib/math';
 import { noteMd } from '../lib/note';
-import { appendTask, blocksToTask, readDoc, taskAround } from '../lib/vihko';
+import { blocksToTask, prependTask, readDoc, taskAround } from '../lib/vihko';
 import { href } from '../lib/router';
 import { itemKey, parseKey, sidesOf, srsOf } from '../lib/exam';
 import { fmtInterval, grade, GRADES, preview } from '../lib/srs';
@@ -486,8 +487,10 @@ export function Review({ query }: { query: URLSearchParams }) {
     const bs = p && taskAround(readDoc(p.body)?.blocks ?? [], card.taskId);
     const t = bs && bs.length ? blocksToTask(bs) : undefined;
     setAlt({ id: card.id });
+    const m = moduleOfPage(d, card.pageId);
     try {
-      const v = await sameTaskNewNumbers(t ?? { q: card.front, steps: card.back.split('\n'), ans: '' }, c.signal);
+      // sovellus laskee luvut ja kaksi erillistä ratkaisua tarkistaa vastauksen, kuten harjoitussuunnitelman tehtävissä
+      const v = await sameTaskChecked(t ?? { q: card.front, steps: card.back.split('\n'), ans: '' }, (m && aineOf(m)) ?? 'MA', c.signal);
       setAlt({ id: card.id, v });
     } catch (e) {
       if (!c.signal.aborted) setAlt({ id: card.id, err: (e as Error).message });
@@ -496,7 +499,8 @@ export function Review({ query }: { query: URLSearchParams }) {
   const keepAlt = () => {
     const p = card && d.pages.find((x) => x.id === card.pageId);
     if (!p || !alt?.v) return;
-    updatePage(p.id, { body: appendTask(p.body, alt.v) });
+    // vain tehtävänanto ja tyhjä Vastaus-rivi: vastaus jää tänne avaimeksi
+    updatePage(p.id, { body: prependTask(p.body, alt.v.q).body });
     setAlt({ ...alt, added: true });
   };
 
@@ -766,8 +770,8 @@ export function Review({ query }: { query: URLSearchParams }) {
                   </>
                 ) : null}
                 <div className="row">
-                  {!alt.open && <button className="btn" onClick={() => setAlt({ ...alt, open: true })}>Näytä ratkaisu</button>}
-                  {alt.added ? <span className="small muted">Lisätty laskuvihkoon.</span> : <button className="btn ghost" onClick={keepAlt}>Lisää laskuvihkoon</button>}
+                  {!alt.open && <button className="btn" onClick={() => setAlt({ ...alt, open: true })}>{alt.v.steps.length ? 'Näytä ratkaisu' : 'Näytä vastaus'}</button>}
+                  {alt.added ? <span className="small muted">Lisätty laskuvihkon alkuun ilman vastausta.</span> : <button className="btn ghost" onClick={keepAlt}>Lisää laskuvihkoon</button>}
                   <button className="btn ghost" onClick={() => void newNumbers()}>Uudet luvut</button>
                 </div>
               </>

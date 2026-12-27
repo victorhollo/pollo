@@ -7,6 +7,8 @@ import { canSee, hasKey } from '../lib/ai';
 import { checkSolution, type CheckMode } from '../lib/apuri';
 import { addPage, useData } from '../lib/db';
 import { shrink } from '../lib/files';
+import { bookFacts } from '../lib/laskuaine';
+import { aineOf } from '../lib/suunnitelma';
 import { cleanHtml, mdToHtml } from '../lib/note';
 import { go, href } from '../lib/router';
 import { Ikoni } from '../components/Ikoni';
@@ -19,8 +21,9 @@ export function RatkaisuPage({ query }: { query: URLSearchParams }) {
   const [imgs, setImgs] = useState<string[]>([]);
   const [task, setTask] = useState('');
   const [own, setOwn] = useState('');
+  const [book, setBook] = useState('');
   const [busy, setBusy] = useState<CheckMode | ''>('');
-  const [done, setDone] = useState<{ mode: CheckMode; text: string } | null>(null);
+  const [done, setDone] = useState<{ mode: CheckMode; text: string; same?: boolean } | null>(null);
   const [err, setErr] = useState('');
   const [over, setOver] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -28,6 +31,7 @@ export function RatkaisuPage({ query }: { query: URLSearchParams }) {
   const abort = useRef<AbortController | null>(null);
   const out = useRef<HTMLElement>(null);
   const see = canSee();
+  const aine = m ? aineOf(m) : null;
   useEffect(() => () => abort.current?.abort(), []);
 
   const add = async (fs: Iterable<File>) => {
@@ -61,8 +65,8 @@ export function RatkaisuPage({ query }: { query: URLSearchParams }) {
     setBusy(mode);
     requestAnimationFrame(() => out.current?.scrollIntoView({ block: 'nearest' }));
     try {
-      const text = await checkSolution(mode, task, own, see ? imgs : [], c.signal, live.push);
-      setDone({ mode, text: text.trim() });
+      const text = await checkSolution(mode, task, own, see ? imgs : [], c.signal, live.push, { aine, book });
+      setDone({ mode, text: text.trim(), same: !!book.trim() && !!own.trim() && bookFacts(own, book, aine ?? 'MA').r === 'sama' });
     } catch (e) {
       if (!c.signal.aborted) setErr((e as Error).message);
     } finally {
@@ -71,7 +75,7 @@ export function RatkaisuPage({ query }: { query: URLSearchParams }) {
   };
   const save = (mid: string) => {
     const t = task.trim().replace(/\s+/g, ' ');
-    const p = addPage({ moduleId: mid, type: 'muistiinpano', title: t ? t.slice(0, 60) : 'Tarkistettu ratkaisu', body: cleanHtml(mdToHtml(`${t ? `**Tehtävä:** ${task.trim()}\n\n` : ''}${own.trim() ? `**Oma ratkaisu:**\n\n${own.trim()}\n\n` : ''}${done!.text}`)) });
+    const p = addPage({ moduleId: mid, type: 'muistiinpano', title: t ? t.slice(0, 60) : 'Tarkistettu ratkaisu', body: cleanHtml(mdToHtml(`${t ? `**Tehtävä:** ${task.trim()}\n\n` : ''}${own.trim() ? `**Oma ratkaisu:**\n\n${own.trim()}\n\n` : ''}${book.trim() ? `**Kirjan vastaus:** ${book.trim()}\n\n` : ''}${done!.text}`)) });
     setSaving(false);
     toast('Tallennettu muistiinpanoksi.', { label: 'Avaa', run: () => go(`sivu/${p.id}`) });
   };
@@ -108,6 +112,7 @@ export function RatkaisuPage({ query }: { query: URLSearchParams }) {
         <div className="stack">
           <label className="field"><span>Tehtävä (jos se ei näy kuvassa)</span><textarea rows={3} value={task} onChange={(e) => setTask(e.target.value)} placeholder="Esim. Ratkaise x² − 5x + 6 = 0" /></label>
           <label className="field"><span>Ratkaisu tekstinä (jos ei ole kuvaa)</span><textarea rows={4} value={own} onChange={(e) => setOwn(e.target.value)} /></label>
+          <label className="field"><span>Kirjan vastaus (jos on)</span><input type="text" value={book} onChange={(e) => setBook(e.target.value)} placeholder="Esim. x = 2 tai x = 3" /></label>
         </div>
         <div className="row rat-go">
           <button className="btn main" disabled={!ready} onClick={() => void run('tarkista')}>Tarkista ratkaisu</button>
@@ -128,7 +133,8 @@ export function RatkaisuPage({ query }: { query: URLSearchParams }) {
             {done?.mode === 'vihje' && <button className="btn" onClick={() => void run('tarkista')}>Näytä koko tarkistus</button>}
             {done?.mode === 'tarkista' && <button className="btn" onClick={() => (m ? save(m.id) : setSaving(true))}>Tallenna muistiinpanoksi</button>}
           </div>
-          {done && <p className="small muted">Tekoäly voi laskea väärin. Vertaa kirjan vastaukseen.</p>}
+          {done?.same && <p className="small">Vastauksesi on sama kuin kirjan vastaus.</p>}
+          {done && <p className="small muted">{book.trim() ? 'Tekoäly voi laskea väärin, ja kirjassakin voi olla virhe.' : 'Tekoäly voi laskea väärin. Vertaa kirjan vastaukseen.'}</p>}
         </section>
       )}
       {saving && <ModulePicker title="Tallenna muistiinpanoksi" onPick={save} onClose={() => setSaving(false)} />}

@@ -16,6 +16,13 @@ const F: Record<string, (x: number, d?: number) => number> = {
   asin: (x) => (Math.asin(x) * 180) / Math.PI,
   acos: (x) => (Math.acos(x) * 180) / Math.PI,
   atan: (x) => (Math.atan(x) * 180) / Math.PI,
+  // kulmat radiaaneina (värähtely, ympyräliike, aallot)
+  sinr: Math.sin,
+  cosr: Math.cos,
+  tanr: Math.tan,
+  asinr: Math.asin,
+  acosr: Math.acos,
+  atanr: Math.atan,
   round: (x, d = 0) => Math.round(x * 10 ** d + Math.sign(x) * 1e-9) / 10 ** d,
 };
 
@@ -92,8 +99,9 @@ export function laske(src: string, k?: number): number | null {
 }
 
 export const LASKU_OHJE = `Älä laske lopullisia lukuja itse: sovellus laskee ne lausekkeista. Merkitse vastaukseen jokaisen lasketun luvun paikalle {1}, {2}… ja anna niiden lausekkeet samassa järjestyksessä kentässä "laskut".
-- "lasku": lauseke pelkillä luvuilla, desimaalipiste, merkit + - * / ^ ( ) ja funktiot sqrt, ln, log, exp, abs, ceil, floor, sin, cos, tan, asin, acos, atan (kulmat asteina) sekä pi. Summa: sum(500*1.02^k, k, 1, 10). Ei muita muuttujia, yksiköitä, yhtäsuuruusmerkkiä eikä valmiiksi pyöristettyjä välituloksia.
+- "lasku": lauseke pelkillä luvuilla, desimaalipiste, merkit + - * / ^ ( ) ja funktiot sqrt, ln, log, exp, abs, ceil, floor, sin, cos, tan, asin, acos, atan (kulmat asteina), sinr, cosr, tanr, asinr, acosr, atanr (kulmat radiaaneina) sekä pi. Käytä samaa kulmayksikköä kuin tehtävänanto: asteet sin(30), radiaanit sinr(2*pi*0.5*0.3) (esim. värähtelyn vaihe ωt ja kulmanopeus). Summa: sum(500*1.02^k, k, 1, 10). Ei muita muuttujia, yksiköitä, yhtäsuuruusmerkkiä eikä valmiiksi pyöristettyjä välituloksia.
 - "des": montako desimaalia vastaukseen tulee (0–6).
+- Kulma vastauksessa aina yksikön kanssa: "{1}°" tai "{1} rad".
 - Kymmenpotenssimuodossa kirjoita potenssi vastaukseen ja jaa se pois lausekkeesta: "{1} · 10^5 Pa".
 Esimerkki: "ans":"a) {1} €, b) {2} €","laskut":[{"lasku":"20000*0.003/(1-1.003^(-48))","des":2},{"lasku":"20000*0.003","des":2}]
 Jos vastaus on kaava, reaktioyhtälö tai sana, kirjoita se suoraan ja anna "laskut":[].`;

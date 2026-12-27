@@ -8,6 +8,11 @@ describe('laske', () => {
     expect(laske('1.004^-36')).toBeCloseTo(0.866136, 5);
     expect(laske('-2^2+2^3^2')).toBe(508);
     expect(laske('9.81*(sin(30)-0.2*cos(30))')).toBeCloseTo(3.206, 3);
+    // radiaanit omilla funktioillaan, asteet ennallaan
+    expect(laske('sinr(pi/6)')).toBeCloseTo(0.5, 9);
+    expect(laske('cosr(2*pi*0.5*0.3)')).toBeCloseTo(Math.cos(0.3 * Math.PI), 9);
+    expect(laske('asinr(1)')).toBeCloseTo(Math.PI / 2, 9);
+    expect(laske('atan(1)')).toBeCloseTo(45, 9);
     expect(laske('ln(2)/ln(1.05)')).toBeCloseTo(14.2067, 3);
     expect(laske('6.02e23*2')).toBeCloseTo(1.204e24, -20);
     expect(laske('60*round(281.6961,2)-15000')).toBeCloseTo(1902, 6);

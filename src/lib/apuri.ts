@@ -1,5 +1,5 @@
 // Opiskeluapuri: vihje, muistisääntö ja kortin uudelleenmuotoilu kertauksessa, suullinen kuulustelu ja ratkaisun tarkistus.
-import { answerFacts, equationFacts, TARKISTUS_OHJE, type Aine } from './laskuaine';
+import { answerFacts, bookFacts, equationFacts, TARKISTUS_OHJE, type Aine } from './laskuaine';
 import { AiError, ask, LANG, loadAi, parseJson, PROVIDERS } from './ai';
 import type { Passage } from './kysy';
 
@@ -140,15 +140,20 @@ Vastaa vain JSONina: {"score":1,"good":"…","missing":"…","follow":"…"}`,
 
 export type CheckMode = 'vihje' | 'tarkista';
 
-/** Opiskelijan oma ratkaisu kuvasta tai tekstistä: missä kohdassa virhe on. */
-export const checkSolution = (mode: CheckMode, task: string, own: string, images: string[], signal?: AbortSignal, onText?: OnText) =>
-  ask({
+/** Opiskelijan oma ratkaisu kuvasta tai tekstistä: missä kohdassa virhe on. book = kirjan vastaus, jota pidetään luotettavana mutta ei erehtymättömänä. */
+export const checkSolution = (mode: CheckMode, task: string, own: string, images: string[], signal?: AbortSignal, onText?: OnText, extra: { aine?: Aine | null; book?: string } = {}) => {
+  const book = extra.book?.trim() ?? '';
+  const facts = book && own.trim() ? bookFacts(own, book, extra.aine ?? 'MA').text : '';
+  const eqs = equationFacts(own);
+  return ask({
     signal,
     onText,
     images,
     maxTokens: 4000,
     system: `Tarkistat lukiolaisen oman ratkaisun (usein kuva käsin kirjoitetusta laskusta). ${LANG} Puhuttele sinä-muodossa. Markdown, kaavat muodossa $…$ tai omalla rivillään $$…$$.
 Ratkaise tehtävä ensin itse huolellisesti ja vertaa sitten vaihe vaiheelta. Oikea ratkaisu voi edetä eri tavalla kuin omasi. Jos et saa kuvasta jostakin selvää tai tehtävänanto puuttuu, sano se suoraan äläkä arvaa.
+${extra.aine ? TARKISTUS_OHJE[extra.aine] : ''}
+${book ? 'Kirjan vastaus on annettu. Pidä sitä oikeana vastauksena, jos huolellinen oma ratkaisusi ei selvästi osoita muuta. Kirjoissakin on virheitä: jos kirjan vastaus näyttää väärältä, sano se selvästi ja perustele yhdellä virkkeellä.' : ''}
 ${
   mode === 'vihje'
     ? `Anna VAIN vihje, älä oikeaa vastausta äläkä korjattua laskua:
@@ -156,13 +161,14 @@ ${
 - Sitten "**Katso uudelleen:** …" (mikä vaihe) ja yksi johdatteleva kysymys.
 - Jos kaikki on oikein, sano vain se.`
     : `Rakenne:
-- Ensimmäinen rivi lihavoituna: "**Oikein**", "**Melkein oikein**" tai "**Virhe vaiheessa N**".
+- Ensimmäinen rivi lihavoituna: "**Oikein**", "**Melkein oikein**", "**Virhe vaiheessa N**"${book ? ' tai "**Kirjan vastaus voi olla väärin**" (ratkaisussa ei ole virhettä, mutta vastaus eroaa kirjasta)' : ''}.
 - "### Vaiheet": numeroitu luettelo opiskelijan vaiheista. Jokaisen alussa ✓ tai ✗ ja lyhyt perustelu. Ensimmäisen virheen jälkeen kerro, mihin se vaikuttaa.
 - Jos on virhe: "### Näin se menee" ja korjattu ratkaisu virheestä eteenpäin.
 - "### Muista" ja yksi virke, jolla saman virheen välttää. Jos kaikki on oikein, kerro sen sijaan, miten merkinnöistä saa kokeessa täydet pisteet.`
 }`,
-    user: `${task.trim() ? `Tehtävä: ${task.trim()}\n\n` : ''}${own.trim() ? `Opiskelijan ratkaisu:\n${own.trim()}` : 'Opiskelijan ratkaisu on kuvassa.'}`,
+    user: `${task.trim() ? `Tehtävä: ${task.trim()}\n\n` : ''}${own.trim() ? `Opiskelijan ratkaisu:\n${own.trim()}` : 'Opiskelijan ratkaisu on kuvassa.'}${eqs && `\n\nSovelluksen laskema atomien ja varausten tasapaino (varma tieto):\n${eqs}`}${book ? `\n\nKirjan vastaus${mode === 'vihje' ? ' (vain sinulle, älä paljasta)' : ''}: ${book}${facts && `\nSovelluksen vertailu opiskelijan vastaukseen (varma tieto):\n${facts}`}` : ''}`,
   });
+};
 
 export type VihkoMode = 'vihje' | 'kohta' | 'ratkaisu';
 
