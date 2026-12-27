@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Page, Suunnitelma, SuunnitelmaTyo } from './db';
 import { sameAnswer } from './laskuaine';
-import { applyResult, buildTyot, carryOver, daysUntil, dueTyot, kesken, needsSpread, nextTyo, perDay, pickTyo, readAiheet, respread, spread, undoResult } from './suunnitelma';
+import { applyResult, buildTyot, carryOver, daysUntil, dueTyot, kesken, needsSpread, nextTyo, perDay, pickTyo, readAiheet, respread, spread, taskHeading, undoResult } from './suunnitelma';
 
 const aihe = (nimi: string, n: number) => ({ nimi, kertaa: 'k', tyypit: Array.from({ length: n }, (_, i) => ({ nimi: `${nimi}${i}`, paino: 1 + (i % 3) })) });
 
@@ -100,6 +100,23 @@ describe('tulokset ja paluu', () => {
     expect(nextTyo(all, E, D)).toMatchObject({ text: 'c', taso: 2 });
     expect(pickTyo(s, 'a', 1, D)?.id).toBe('a');
     expect(pickTyo(s, 'a', 2, D)).toMatchObject({ text: 'a', taso: 2 });
+  });
+  it('seuraava: aiheet sekaisin, palaava ja päivä voittavat', () => {
+    const prev = w('p', { aihe: 'A', text: 'x', done: 5, tulos: 'osattu' });
+    const s = plan(prev, w('a', { aihe: 'A', text: 'x' }), w('b', { aihe: 'A', text: 'y' }), w('c', { aihe: 'B', text: 'z' }));
+    expect(nextTyo(s, E, D)?.id).toBe('c');
+    // sama aihe, eri tyyppi, jos muuta ei ole
+    expect(nextTyo(plan(prev, w('a', { text: 'x' }), w('b', { text: 'y' })), E, D)?.id).toBe('b');
+    // palaava ensin, vaikka aihe on sama
+    expect(nextTyo(plan(prev, w('a', { text: 'x', askel: 1 }), w('c', { aihe: 'B', text: 'z' })), E, D)?.id).toBe('a');
+    // huomisen työ ei ohita tämän päivän työtä
+    expect(nextTyo(plan(prev, w('a', { text: 'x' }), w('c', { aihe: 'B', text: 'z', day: '2026-12-28' })), E, D)?.id).toBe('a');
+    // ilman edellistä järjestys säilyy
+    expect(nextTyo(plan(w('a'), w('c', { aihe: 'B' })), E, D)?.id).toBe('a');
+  });
+  it('vihkon otsikko ei kerro tyyppiä, ellei sitä valittu itse', () => {
+    expect(taskHeading(w('a', { text: 'Nykyarvo' }), 'Laske.')).toBe('Laskutehtävä (soveltava): Laske.');
+    expect(taskHeading(w('a', { text: 'Nykyarvo' }), 'Laske.', true)).toBe('Nykyarvo (soveltava): Laske.');
   });
 });
 

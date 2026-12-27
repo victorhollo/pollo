@@ -401,15 +401,35 @@ export function kesken(s: Suunnitelma | undefined, pages: Page[] = getData().pag
   return open.sort((a, b) => (b.askel ? 1 : 0) - (a.askel ? 1 : 0) || (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))[0] ?? null;
 }
 
-/** Pöllön valitsema seuraava: palaavat, päivän työt, kokeilemattomat ja viimeksi se, jota on laskettu vähiten. */
+/**
+ * Aiheet sekaisin: yhtä kiireellisistä (sama joukko ja sama päivä, listan järjestyksessä) ensimmäinen, jonka aihe
+ * eroaa edellisestä tehtävästä, muuten ensimmäinen eri tyyppi, muuten ensimmäinen.
+ */
+function sekaisin(list: SuunnitelmaTyo[], prev: SuunnitelmaTyo | undefined): SuunnitelmaTyo | undefined {
+  const day = list.reduce((d, t) => (t.day < d ? t.day : d), list[0]?.day ?? '');
+  const same = list.filter((t) => t.day === day);
+  if (!prev) return same[0];
+  return same.find((t) => norm(t.aihe) !== norm(prev.aihe) && t.text !== prev.text) ?? same.find((t) => t.text !== prev.text) ?? same[0];
+}
+
+/** Viimeksi aloitettu tai tehty lasku. */
+const edellinen = (s: Suunnitelma) =>
+  s.tyot.filter((t) => t.kind === 'laske' && (t.blockId || t.done)).reduce<SuunnitelmaTyo | undefined>((a, t) => (!a || tyoAika(t) > tyoAika(a) ? t : a), undefined);
+
+/** Pöllön valitsema seuraava: palaavat, päivän työt, kokeilemattomat ja viimeksi se, jota on laskettu vähiten. Samassa joukossa aiheet vuorottelevat. */
 export function nextTyo(s: Suunnitelma, exam: string | undefined, today = isoDay()): SuunnitelmaTyo | null {
   const due = dueTyot(s, exam, today).filter((t) => !t.blockId);
   const free = s.tyot.filter((t) => t.kind === 'laske' && !t.done && !t.blockId && !t.askel);
-  const next = due.find((t) => t.askel) ?? due[0] ?? free[0];
+  const prev = edellinen(s);
+  const back = due.filter((t) => t.askel);
+  const next = sekaisin(back.length ? back : due.length ? due : free, prev);
   if (next) return next;
   const types = new Map<string, { t: SuunnitelmaTyo; n: number }>();
   for (const t of s.tyot) if (t.kind === 'laske') types.set(t.text, { t, n: (types.get(t.text)?.n ?? 0) + 1 });
-  const least = [...types.values()].sort((a, b) => a.n - b.n)[0]?.t;
+  const all = [...types.values()];
+  const n = Math.min(...all.map((x) => x.n));
+  const fewest = all.filter((x) => x.n === n).map((x) => x.t);
+  const least = fewest.find((t) => !prev || (norm(t.aihe) !== norm(prev.aihe) && t.text !== prev.text)) ?? fewest.find((t) => t.text !== prev?.text) ?? fewest[0];
   return least ? uusi(least, today, { taso: taso((least.taso ?? 0) + (least.tulos === 'osattu' ? 1 : 0)) }) : null;
 }
 
@@ -456,8 +476,11 @@ export const undoRecord = (moduleId: string, id: string) => change(moduleId, (s)
 /** Tehtävä, joka vihkosta avataan seuraavaksi. */
 export const avattu: { row: string | null } = { row: null };
 
-/** Tekee tehtävän moduulin laskuharjoitusvihkoon ja palauttaa vihkon sivun. */
-export async function startTask(m: Module, t: SuunnitelmaTyo, signal?: AbortSignal, before?: () => Promise<void>): Promise<string> {
+/** Otsikko vihkoon. Tyyppi näkyy vain itse valitussa (oma): kokeessakin menetelmä pitää tunnistaa itse. */
+export const taskHeading = (t: SuunnitelmaTyo, q: string, oma = false) => `${oma ? t.text : 'Laskutehtävä'} (${TASOT[t.taso ?? 0].toLowerCase()}): ${q}`;
+
+/** Tekee tehtävän moduulin laskuharjoitusvihkoon ja palauttaa vihkon sivun. oma = opiskelija valitsi tyypin itse. */
+export async function startTask(m: Module, t: SuunnitelmaTyo, signal?: AbortSignal, before?: () => Promise<void>, oma = false): Promise<string> {
   const max = Math.min(12000, PROVIDERS[loadAi().provider].chunk);
   const own = () => livePages(getData()).find((p) => p.moduleId === m.id && isOwnVihko(p));
   const src = livePages(getData()).find((p) => p.id === t.pageId);
@@ -467,7 +490,7 @@ export async function startTask(m: Module, t: SuunnitelmaTyo, signal?: AbortSign
   await before?.();
   // vihko haetaan vasta nyt, ettei tehtävän teon aikana kirjoitettu katoa
   const page = own() ?? addPage({ moduleId: m.id, type: 'laskuvihko', title: VIHKON_NIMI });
-  const { body, id } = prependTask(isVihko(page.body) ? page.body : '', `${t.text} (${TASOT[t.taso ?? 0].toLowerCase()}): ${task.q}`);
+  const { body, id } = prependTask(isVihko(page.body) ? page.body : '', taskHeading(t, task.q, oma));
   updatePage(page.id, { body }, 'tekoäly');
   const { lisa: _l, ...rest } = t;
   const made: SuunnitelmaTyo = { ...rest, vihkoId: page.id, blockId: id, ans: task.ans, apu: undefined, muutettu: Date.now() };

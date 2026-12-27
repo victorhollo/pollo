@@ -1,11 +1,13 @@
 // Harjoitussuunnitelma moduulin sivulla: mitä lasketaan minäkin päivänä kokeeseen asti. Tehtävän teko avaa laskuvihkon.
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { toast } from '../App';
+import { hasKey } from '../lib/ai';
 import { examDateOf, getData, updateModule, type Data, type Module, type SuunnitelmaTyo } from '../lib/db';
 import { go, href } from '../lib/router';
 import { plural } from '../lib/stats';
 import { avattu, carryOver, dueTyot, isoDay, kertausSivu, kesken, makePlan, needsSpread, nextTyo, pickTyo, respread, setDone, startKertaus, startTask, TASOT, vihkossa } from '../lib/suunnitelma';
 import { AiButton } from './AiKey';
+import { AiLaskuri } from './Vihko';
 import { longDay } from './DatePick';
 import { Ikoni } from './Ikoni';
 
@@ -48,12 +50,13 @@ export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) 
       setBusy(m.id);
     }
   };
-  const start = async (t: SuunnitelmaTyo | null) => {
+  /** oma = itse valittu tyyppi: se saa näkyä vihkon otsikossa. */
+  const start = async (t: SuunnitelmaTyo | null, oma = false) => {
     if (!t || busy[m.id]) return;
     const at = location.hash;
     setBusy(m.id, t.id);
     try {
-      const page = await (t.kind === 'kertaa' ? startKertaus : startTask)(m, t);
+      const page = t.kind === 'kertaa' ? await startKertaus(m, t) : await startTask(m, t, undefined, undefined, oma);
       // jos opiskelija on jo siirtynyt muualle, häntä ei viedä pois
       if (location.hash === at) go(`sivu/${page}`);
       else toast(t.kind === 'kertaa' ? 'Kertaus on valmis.' : 'Laskutehtävä on valmis.', { label: 'Avaa', run: () => go(`sivu/${page}`) });
@@ -107,14 +110,16 @@ export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) 
     const pages = getData().pages;
     const vihko = pages.find((p) => p.id === t.vihkoId && !p.deleted);
     const kertaus = t.kind === 'kertaa' ? kertausSivu(m, t) : undefined;
+    // aloitetun tehtävän tyyppi ja aihe vasta tarkistuksen jälkeen: kokeessakin menetelmä pitää tunnistaa itse
+    const piilo = t.kind === 'laske' && !!t.blockId && !t.tulos && !t.done;
     return (
       <li key={t.id} className={'hsu-row' + (t.done ? ' done' : '')}>
         <label>
           <input type="checkbox" checked={!!t.done} onChange={(e) => setDone(m.id, t.id, e.target.checked)} />
           <span>
-            <span className="hsu-t">{t.text}</span>
+            <span className="hsu-t">{piilo ? 'Laskutehtävä' : t.text}</span>
             <span className="small muted">
-              {t.kind === 'kertaa' ? 'Kertaa' : TASOT[t.taso ?? 0]} · {t.aihe}
+              {t.kind === 'kertaa' ? 'Kertaa' : TASOT[t.taso ?? 0]}{piilo ? ' · aloitettu, tyyppi näkyy tarkistuksen jälkeen' : ` · ${t.aihe}`}
               {t.askel && !t.done && ' · uudelleen uusilla luvuilla'}
               {t.tulos && (t.tulos === 'osattu' ? ' · osattu' : ' · palaa harjoitteluun')}
               {!t.pageId && ' · ei materiaalissasi'}
@@ -166,7 +171,8 @@ export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) 
         <select aria-label="Taso" value={own.taso} onChange={(e) => setOwn({ ...own, taso: Number(e.target.value) as 0 | 1 | 2 })}>
           {TASOT.map((t, i) => <option key={t} value={i}>{t}</option>)}
         </select>
-        <AiButton className="btn" disabled={!!what} run={() => void start(pickTyo(plan, ownText, own.taso))}>Tee tehtävä</AiButton>
+        <AiButton className="btn" disabled={!!what} run={() => void start(pickTyo(plan, ownText, own.taso), true)}>Tee tehtävä</AiButton>
+        {hasKey() && <AiLaskuri />}
       </div>
       {days.length > 0 && (
         <button className="btn ghost hsu-all" aria-expanded={all} onClick={() => setAll(!all)}>

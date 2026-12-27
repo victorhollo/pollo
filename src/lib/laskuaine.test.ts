@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answerFacts, balance, compareAnswers, equationFacts, equations, laskuaine, numbers, ownAnswer, sameAnswer, type Aine } from './laskuaine';
+import { answerFacts, balance, compareAnswers, equationFacts, equations, laskuaine, numbers, ownAnswer, sameAnswer, surelyRight, type Aine } from './laskuaine';
 
 const bal = (s: string) => equations(s).map(balance);
 
@@ -181,5 +181,18 @@ describe('answerFacts', () => {
     expect(f('21,4 g Fe2O3', '21,4 g', 'KE')).toBe('OIKEIN');
     expect(f('42,9 g', '21,4 g', 'KE')).toBe('EROAA');
     expect(f('', '21,4 g', 'KE')).toBe('');
+  });
+});
+
+describe('surelyRight', () => {
+  const r = (own: string, ans: string, aine: 'MA' | 'FY' | 'KE') => surelyRight('Tehtävä\n$x = 1$\nVastaus: ' + own, ans, aine);
+  it('hyväksyy ilman tekoälyä vain varman', () => {
+    expect(r('281,70 €', '281,70 €', 'MA')).toBe(true);
+    expect(r('72 km/h', '20 m/s', 'FY')).toBe(true);
+    expect(r('3,2', '3,2 m/s^2', 'FY')).toBe(false);
+    expect(r('765,95 €', '281,70 €', 'MA')).toBe(false);
+    expect(r('a) 739,88 €', 'a) 739,88 €, b) 57572,37 €', 'MA')).toBe(false);
+    expect(r('10', '9,6', 'MA')).toBe(false);
+    expect(surelyRight('Tehtävä\n$x = 1$', '1', 'MA')).toBe(false);
   });
 });

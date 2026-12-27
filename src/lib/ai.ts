@@ -63,6 +63,99 @@ export function saveAi(s: AiSettings) {
 export const cleanKey = (k: string) => k.replace(/[^\x21-\x7e]/g, '');
 export const hasKey = (s = loadAi()) => !!cleanKey(s.keys[s.provider] ?? '');
 
+/* ---------- Geminin pyyntölaskuri ---------- */
+// Ilmaisella Geminillä on päiväraja mallia kohden. Pyynnöt lasketaan tällä laitteella, joten luku on arvio.
+
+/** Ilmaisen Geminin päiväraja kummallekin paremmalle mallille (Googlen raja, voi muuttua). */
+export const GEMINI_PAIVA = 20;
+const PAREMMAT: string[] = PROVIDERS.gemini.models.slice(0, 2).map((m) => m.id);
+const KEVYT = PROVIDERS.gemini.models[2].name;
+const CKEY = 'pollo.aiCount';
+/** Ikkunan tapahtuma, kun laskuri muuttuu. */
+export const LASKURI_MUUTTUI = 'pollo-ai-count';
+
+export interface Laskuri {
+  /** Googlen päivä (Tyynenmeren aikaa) muodossa vvvv-kk-pp. */
+  day: string;
+  n: Record<string, number>;
+  /** Mallit, joiden päiväraja tuli palvelimelta vastaan tänä päivänä. */
+  full?: Record<string, true>;
+}
+
+const laParts = (now: Date) => {
+  const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(now);
+  const g = (t: string) => p.find((x) => x.type === t)?.value ?? '0';
+  return { day: `${g('year')}-${g('month')}-${g('day')}`, h: +g('hour') % 24, m: +g('minute'), s: +g('second') };
+};
+
+/** Googlen käyttörajojen päivä: vaihtuu keskiyöllä Tyynenmeren aikaa. */
+export const pacificDay = (now = new Date()) => laParts(now).day;
+
+/** Hetki, jolloin päiväraja seuraavan kerran nollautuu. */
+export function nextReset(now = new Date()): Date {
+  const { h, m, s } = laParts(now);
+  const r = new Date(now.getTime() - (now.getTime() % 1000) + (86400 - (h * 3600 + m * 60 + s)) * 1000);
+  // kesäajan vaihtumispäivä on tunnin pidempi tai lyhyempi
+  const rh = laParts(r).h;
+  return rh === 23 ? new Date(r.getTime() + 3600000) : rh === 1 ? new Date(r.getTime() - 3600000) : r;
+}
+
+const localDay = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+/** Nollautumisaika suomeksi, esim. "huomenna klo 10.00". */
+export function resetText(now = new Date()): string {
+  const r = nextReset(now);
+  const klo = `klo ${r.getHours()}.${String(r.getMinutes()).padStart(2, '0')}`;
+  return `${localDay(r) === localDay(now) ? 'tänään' : 'huomenna'} ${klo}`;
+}
+
+export function readLaskuri(now = new Date()): Laskuri {
+  const day = pacificDay(now);
+  try {
+    const j = JSON.parse(localStorage.getItem(CKEY) ?? '');
+    if (j && j.day === day && j.n && typeof j.n === 'object') return { day, n: j.n, ...(j.full && typeof j.full === 'object' && { full: j.full }) };
+  } catch { /* ei vielä laskuria */ }
+  return { day, n: {} };
+}
+function writeLaskuri(f: (c: Laskuri) => Laskuri) {
+  try {
+    localStorage.setItem(CKEY, JSON.stringify(f(readLaskuri())));
+  } catch { /* yksityinen tila */ }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(LASKURI_MUUTTUI));
+}
+/** Pyyntö lähtee: lasketaan heti, koska palvelu laskee sen rajaan, vaikka vastaus jäisi kesken. */
+export const countRequest = (c: Laskuri, model: string): Laskuri => ({ ...c, n: { ...c.n, [model]: (c.n[model] ?? 0) + 1 } });
+export const markFull = (c: Laskuri, model: string): Laskuri => ({ ...c, full: { ...c.full, [model]: true } });
+const isFull = (model: string) => !!readLaskuri().full?.[model];
+
+export interface Kaytto {
+  /** Rivi näkyviin, esim. "Parempi malli 14/40 tänään (arvio)". */
+  text: string;
+  /** Selitys (title). */
+  title: string;
+  /** Palvelin on ilmoittanut päivärajan täyttyneen. */
+  full: boolean;
+}
+
+/** Parempien Gemini-mallien käyttö tänään. Muilla palveluilla null. */
+export function kaytto(c: Laskuri, provider: Provider, now = new Date()): Kaytto | null {
+  if (provider !== 'gemini') return null;
+  const n = PAREMMAT.reduce((a, m) => a + (c.n[m] ?? 0), 0);
+  const max = PAREMMAT.length * GEMINI_PAIVA;
+  const reset = resetText(now);
+  const title = `Laskettu tällä laitteella, joten luku on arvio. Googlen raja on noin ${GEMINI_PAIVA} pyyntöä mallia kohden päivässä, ja se nollautuu ${reset}.`;
+  const full = PAREMMAT.filter((m) => c.full?.[m]);
+  if (full.length === PAREMMAT.length)
+    return { text: `Parempien mallien päiväraja on täynnä. Pöllö käyttää nyt mallia ${KEVYT}, joka laskee epätarkemmin. Raja nollautuu ${reset}.`, title, full: true };
+  if (full.length) {
+    const name = PROVIDERS.gemini.models.find((m) => m.id === full[0])?.name ?? full[0];
+    return { text: `Parempi malli ${n}/${max} tänään (arvio). ${name}: päiväraja täynnä, käytössä toinen malli.`, title, full: true };
+  }
+  return { text: `Parempi malli ${n}/${max} tänään (arvio)`, title, full: false };
+}
+
+/** Nykyisen palvelun käyttö tältä laitteelta. */
+export const kayttoNyt = (s = loadAi()) => kaytto(readLaskuri(), s.provider);
+
 export class AiError extends Error {}
 class NextModelError extends AiError {
   constructor(msg: string, public busy = false, public ms = 0, public day = false) {
@@ -106,10 +199,12 @@ export async function ask(req: Req, s = loadAi()): Promise<string> {
   const key = cleanKey(s.keys[s.provider] ?? '');
   if (!key) throw new AiError(`Lisää ${p.free ? 'ilmainen ' : ''}${p.name}-avain asetuksiin.`);
   const chosen = s.models[s.provider] ?? p.models[0].id;
-  const busy = (m: string) => ((slow.get(m) ?? 0) > Date.now() ? 1 : 0);
+  // päiväraja täynnä tänään: malli jonon viimeiseksi, ettei jokainen pyyntö kuluta yritystä siihen
+  const busy = (m: string) => ((slow.get(m) ?? 0) > Date.now() || (s.provider === 'gemini' && isFull(m)) ? 1 : 0);
   const chain = [chosen, ...p.models.map((m) => m.id).filter((m) => m !== chosen)].sort((a, b) => busy(a) - busy(b));
   let first: unknown;
   let again = true;
+  let days = 0; // monenko mallin päiväraja tuli vastaan
   for (let i = 0; i < chain.length; i++) {
     try {
       return await call(s.provider, chain[i], key, req, i < chain.length - 1 ? FIRST_MS : LAST_MS);
@@ -124,6 +219,7 @@ export async function ask(req: Req, s = loadAi()): Promise<string> {
       }
       if (!(e instanceof NextModelError)) throw e;
       if (e.busy || e.day) slow.set(chain[i], Date.now() + (e.day ? 12 * SLOW_FOR : SLOW_FOR));
+      if (e.day) days++;
       first ??= e;
       if (i === chain.length - 1 && again && (e.busy || (e.ms > 0 && e.ms <= 60000))) {
         // viimeinenkin malli ruuhkassa tai minuuttiraja täynnä: hetken päästä kerran uudelleen
@@ -133,6 +229,8 @@ export async function ask(req: Req, s = loadAi()): Promise<string> {
       }
     }
   }
+  if (s.provider === 'gemini' && days === chain.length)
+    throw new AiError(`Geminin ilmainen päiväraja on täynnä kaikilla malleilla. Se nollautuu ${resetText()}. Siihen asti voit vaihtaa palvelua asetuksista.`);
   throw first;
 }
 
@@ -168,6 +266,7 @@ async function call(provider: Provider, model: string, key: string, req: Req, wa
 async function send(provider: Provider, model: string, key: string, req: Req): Promise<string> {
   const name = PROVIDERS[provider].name;
   const max = req.maxTokens ?? 8000;
+  if (provider === 'gemini') writeLaskuri((c) => countRequest(c, model));
   let res: Response;
   try {
     if (provider === 'anthropic') {
@@ -254,10 +353,16 @@ async function send(provider: Provider, model: string, key: string, req: Req): P
       // Gemini: päiväraja on mallikohtainen, minuuttiraja kertoo odotusajan
       const day = /PerDay/.test(body);
       const min = day ? null : /retry in ([\d.]+)(ms|s)/i.exec(body);
+      if (day && provider === 'gemini') writeLaskuri((c) => markFull(c, model));
+      const malli = PROVIDERS.gemini.models.find((m) => m.id === model)?.name ?? model;
       throw new NextModelError(
         /request too large|tokens per minute/i.test(msg)
           ? `Teksti on liian pitkä palvelun ${name} ilmaiselle rajalle. Kokeile Geminiä asetuksista, se jaksaa pitkät tekstit.`
-          : `Palvelun ${name} ilmainen käyttöraja tuli vastaan. Odota hetki tai vaihda palvelua asetuksista.`,
+          : provider === 'gemini' && day
+            ? `Mallin ${malli} päiväraja on täynnä. Se nollautuu ${resetText()}.`
+            : provider === 'gemini'
+              ? `Geminin minuuttiraja tuli vastaan: liian monta pyyntöä lyhyessä ajassa. Odota minuutti ja yritä uudelleen.`
+              : `Palvelun ${name} ilmainen käyttöraja tuli vastaan. Odota hetki tai vaihda palvelua asetuksista.`,
         false,
         min ? +min[1] * (min[2] === 's' ? 1000 : 1) : 0,
         day,

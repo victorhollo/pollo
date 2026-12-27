@@ -417,7 +417,14 @@ export function answerFacts(text: string, ans: string, aine: Aine): string {
   const r = ownAnswer(text, ans, aine);
   if (r === 'eri') return '- Opiskelijan vastaus EROAA tehtävän vastauksesta. Etsi ensimmäinen kohta, joka on väärin. Jos ratkaisusta ei löydy virhettä, tehtävän oma vastaus voi olla väärin: sano silloin se.';
   if (r !== 'sama') return '';
-  const units = (s: string) => osat(s).flatMap((p) => p.items.map(arvo)).filter((x) => x.v !== null && x.unit !== null).length;
-  if (aine !== 'MA' && units(ownAnswerText(text)) < units(ans)) return '- Vastauksen lukuarvo on oikein, mutta siitä PUUTTUU YKSIKKÖ. Se on ratkaisun ainoa virhe. Ensimmäinen rivi on "**Tässä on virhe**" ja toinen rivi kertoo, että yksikkö puuttuu.';
+  if (unitMissing(text, ans, aine)) return '- Vastauksen lukuarvo on oikein, mutta siitä PUUTTUU YKSIKKÖ. Se on ratkaisun ainoa virhe. Ensimmäinen rivi on "**Tässä on virhe**" ja toinen rivi kertoo, että yksikkö puuttuu.';
   return '- Opiskelijan vastaus on OIKEIN, myös yksikkö. Ensimmäinen rivi on "**Oikein**".';
 }
+
+const unitMissing = (text: string, ans: string, aine: Aine) => {
+  const units = (s: string) => osat(s).flatMap((p) => p.items.map(arvo)).filter((x) => x.v !== null && x.unit !== null).length;
+  return aine !== 'MA' && units(ownAnswerText(text)) < units(ans);
+};
+
+/** Vastaus-rivi on varmasti sama kuin tehtävän vastaus, yksikköä myöten: tulos kirjataan ilman tekoälyä. */
+export const surelyRight = (text: string, ans: string, aine: Aine): boolean => ownAnswer(text, ans, aine) === 'sama' && !unitMissing(text, ans, aine);

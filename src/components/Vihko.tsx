@@ -2,10 +2,10 @@
 // sivulle, joten versiohistoria ja synkka toimivat. Mathbookin "Tehtäväkortti"-napista valitut rivit tulevat tänne kortiksi.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '../App';
-import { canSee, hasKey, sameTaskNewNumbers } from '../lib/ai';
+import { canSee, hasKey, kayttoNyt, LASKURI_MUUTTUI, sameTaskNewNumbers } from '../lib/ai';
 import { checkVihko, type VihkoMode } from '../lib/apuri';
 import { examDateOf, getData, putTaskCard, updateModule, updatePage, type Page } from '../lib/db';
-import { ownAnswer } from '../lib/laskuaine';
+import { ownAnswer, surelyRight } from '../lib/laskuaine';
 import { hasMath, useMath } from '../lib/math';
 import { href } from '../lib/router';
 import { aineOf, avattu, isoDay, kesken, nextTyo, plusDays, record, setApu, startTask, TASOT, tyoAt, undoRecord } from '../lib/suunnitelma';
@@ -20,7 +20,21 @@ SRC.searchParams.set('upotus', '1');
 type Draft = { taskId: string; blocks: MbBlock[]; front: string; back: string; busy?: boolean; err?: string; added?: boolean };
 
 /** epavarma = tehtävän oma vastaus voi olla väärin, eikä tulosta kirjattu. virhe = tarkistus löysi virheen ja kirjasi tuloksen tälle työlle. */
-type Help = { mode: VihkoMode; busy: boolean; text: string; err?: string; old?: boolean; epavarma?: boolean; virhe?: string; peruttu?: boolean };
+/** varma = Vastaus-rivi on sama kuin tehtävän vastaus: tulos kirjattiin ilman tekoälyä. vaiheet = sen jälkeen pyydetty välivaiheiden tarkistus, joka ei muuta tulosta. */
+type Help = { mode: VihkoMode; busy: boolean; text: string; err?: string; old?: boolean; epavarma?: boolean; virhe?: string; peruttu?: boolean; varma?: boolean; vaiheet?: boolean };
+
+/** Parempien Gemini-mallien pyynnöt tänään tällä laitteella. Muilla palveluilla ei mitään. */
+export function AiLaskuri() {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const f = () => tick((n) => n + 1);
+    addEventListener(LASKURI_MUUTTUI, f);
+    addEventListener('storage', f);
+    return () => (removeEventListener(LASKURI_MUUTTUI, f), removeEventListener('storage', f));
+  }, []);
+  const k = kayttoNyt();
+  return k && <span className={'small ai-laskuri' + (k.full ? ' taynna' : ' muted')} title={k.title}>{k.text}</span>;
+}
 
 export function Vihko({ page }: { page: Page }) {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -120,27 +134,33 @@ export function Vihko({ page }: { page: Page }) {
       if (!c.signal.aborted) setDraft((d) => d && { ...d, busy: false, err: (e as Error).message });
     }
   };
-  const ask = async (mode: VihkoMode) => {
+  /** vaiheet = välivaiheiden tarkistus oikein kirjatulle vastaukselle: tekoäly tarkistaa, tulos ei muutu. */
+  const ask = async (mode: VihkoMode, vaiheet = false) => {
     helpCtrl.current?.abort();
     const c = new AbortController();
     helpCtrl.current = c;
     live.reset();
-    setHelp({ mode, busy: true, text: '' });
+    setHelp({ mode, busy: true, text: '', vaiheet });
     // Mathbook lähettää viimeisen muutoksen pienellä viiveellä
     await new Promise((r) => setTimeout(r, 300));
     if (c.signal.aborted) return;
     flush();
-    setHelp({ mode, busy: true, text: '' });
+    setHelp({ mode, busy: true, text: '', vaiheet });
     const blocks = readDoc(body())?.blocks ?? [];
     const mine = own(blocks);
     const v = vihkoText(mine?.blocks ?? blocks, mine ? null : picked || edited.current);
     if (!v.text) return setHelp({ mode, busy: false, text: '', err: 'Vihko on vielä tyhjä. Kirjoita ensin tehtävä.' });
+    const aine = mod && aineOf(mod);
+    // Vastaus-rivi on varmasti sama kuin tehtävän vastaus: oikein ilman tekoälyä, päivän raja säästyy
+    if (mode === 'kohta' && !vaiheet && mine && mod && aine && mine.tyo.ans && surelyRight(v.text, mine.tyo.ans, aine)) {
+      record(mod.id, mine.tyo.id, true);
+      return setHelp({ mode, busy: false, varma: true, text: '**Oikein**\n\nVastauksesi on sama kuin tehtävän vastaus. Pöllö ei kysynyt tekoälyltä, joten välivaiheita ei tarkistettu.' });
+    }
     try {
-      const aine = mod && aineOf(mod);
       const text = (await checkVihko(mode, v.text, canSee() ? v.images : [], c.signal, (t) => !c.signal.aborted && live.push(t), { aine, ans: mine?.tyo.ans })).trim();
       if (c.signal.aborted) return;
       let epavarma = false, virhe: string | undefined;
-      if (mine && mod) {
+      if (mine && mod && !vaiheet) {
         const verdict = mode === 'kohta' ? text.match(/^[\s*#]*(oikein tähän asti|oikein|tässä on virhe|vastaus voi olla väärin)/i)?.[1].toLowerCase() : '';
         // vastausrivi eroaa tehtävän vastauksesta, mutta virhettä ei löydy: tehtävän oma vastaus voi olla väärin
         const eroaa = aine && mine.tyo.ans ? ownAnswer(v.text, mine.tyo.ans, aine) === 'eri' : false;
@@ -212,7 +232,8 @@ export function Vihko({ page }: { page: Page }) {
           <>
             {tyo && (
               <p className="vihko-tyo">
-                <b>{tyo.text}</b>
+                {/* tyyppi vasta tarkistuksen jälkeen: kokeessakin menetelmä pitää tunnistaa itse */}
+                <b>{tyo.tulos ? tyo.text : 'Laskutehtävä'}</b>
                 <span className="small muted">{TASOT[tyo.taso ?? 0]}{tyo.tulos && (tyo.tulos === 'osattu' ? ' · osattu' : ' · palaa harjoitteluun')}</span>
               </p>
             )}
@@ -234,6 +255,7 @@ export function Vihko({ page }: { page: Page }) {
                 </button>
               </>
             )}
+            <AiLaskuri />
           </>
         ) : (
           <span className="small muted">Vihje ja Tarkista tarvitsevat tekoälyavaimen. <a href={href('asetukset')}>Lisää avain asetuksissa</a></span>
@@ -255,6 +277,7 @@ export function Vihko({ page }: { page: Page }) {
           {!help.busy && !help.err && (
             <>
               {help.old && <p className="small muted">Olet muokannut vihkoa tämän jälkeen. Tarkista uudelleen, kun olet valmis.</p>}
+              {help.vaiheet && <p className="small muted">Tulos kirjattiin jo vastauksen perusteella. Tämä tarkistus ei muuta sitä.</p>}
               {help.epavarma && <p className="vihko-tulos">Tehtävän oma vastaus voi olla väärin. Tulosta ei kirjattu.</p>}
               {help.peruttu && <p className="vihko-tulos">Tulos poistettu. Voit tarkistaa tehtävän uudelleen.</p>}
               {tyo?.tulos && help.mode !== 'vihje' && (
@@ -267,8 +290,9 @@ export function Vihko({ page }: { page: Page }) {
               {help.virhe && tyo?.id === help.virhe && tyo.tulos === 'palaa' && (
                 <button className="btn ghost" onClick={wrongCheck} title="Tulos poistetaan, ja tehtävä jää vihkoon">Tarkistus oli väärin</button>
               )}
+              {help.varma && <button className="btn" onClick={() => void ask('kohta', true)}>Tarkista myös välivaiheet</button>}
               {help.mode !== 'ratkaisu' && <button className="btn" onClick={() => void ask('ratkaisu')}>Näytä koko ratkaisu</button>}
-              <p className="small muted">{tyo ? 'Tekoäly voi laskea väärin. Jos tehtävä on mahdoton, paina Tehtävässä on virhe.' : 'Tekoäly voi laskea väärin. Vertaa kirjan vastaukseen.'}</p>
+              {!help.varma && <p className="small muted">{tyo ? 'Tekoäly voi laskea väärin. Jos tehtävä on mahdoton, paina Tehtävässä on virhe.' : 'Tekoäly voi laskea väärin. Vertaa kirjan vastaukseen.'}</p>}
             </>
           )}
         </section>
