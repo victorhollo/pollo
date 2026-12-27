@@ -1,5 +1,6 @@
 import { isLukio } from './lib/taso';
 import { Harjoituskoe } from './pages/Harjoituskoe';
+import { Laskukoe } from './pages/Laskukoe';
 import { useEffect, useRef, useState } from 'react';
 import { ModulePicker } from './components/ModulePicker';
 import { Search } from './components/Search';
@@ -133,6 +134,7 @@ export function App() {
     else if (page === 'kertaa') body = <Review key={query.toString()} query={query} />;
     else if (page === 'jakso') body = <JaksoPage key={query.toString()} k={query.get('k') ?? undefined} osa={query.get('osa') ?? undefined} />;
     else if (page === 'harjoituskoe' && query.get('moduuli')) body = <Harjoituskoe key={query.toString()} moduleId={query.get('moduuli')!} />;
+    else if (page === 'laskukoe' && query.get('moduuli')) body = <Laskukoe key={query.get('moduuli')!} moduleId={query.get('moduuli')!} />;
     else if (page === 'tiivistelma' && query.get('moduuli')) body = <Tiivistelma key={query.get('moduuli')!} moduleId={query.get('moduuli')!} />;
     else if (page === 'yhdista' && (query.get('moduuli') || query.get('aine'))) body = <Yhdista key={query.toString()} moduleId={query.get('moduuli') ?? undefined} subjectId={query.get('aine') ?? undefined} />;
     else if (page === 'kortit') body = <CardsPage key={query.toString()} query={query} />;

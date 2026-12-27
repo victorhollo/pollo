@@ -36,6 +36,8 @@ export interface Module {
   koealue?: KoeKohta[];
   /** laskuaineiden harjoitussuunnitelma kokeeseen */
   suunnitelma?: Suunnitelma;
+  /** viimeisin ajastettu laskukoe omista vanhoista tehtävistä (ks. lib/laskukoe.ts); kesken oleva jatkuu latauksen jälkeen */
+  laskukoe?: Laskukoe;
   /** opettajan antama arvosana: 4–10, S = suoritettu, H = hylätty */
   grade?: Grade;
   created: number;
@@ -77,6 +79,35 @@ export interface Suunnitelma {
   tyot: SuunnitelmaTyo[];
   /** tarkoituksella poistetut työt (id → milloin), ettei toisen laitteen synkka tuo niitä takaisin */
   poistetut?: Record<string, number>;
+}
+
+export interface LaskukoeTehtava {
+  /** suunnitelman vanha työ, josta tehtävä otettiin; sitä ei muuteta */
+  tyoId: string;
+  q: string;
+  ans: string;
+  aihe: string;
+  /** tehtävätyyppi ja taso: ei näytetä kokeessa, tarvitaan väärin menneen kirjaukseen */
+  tyyppi: string;
+  taso: 0 | 1 | 2;
+  pageId?: string;
+  /** opiskelijan laskut ja lopullinen vastaus */
+  lasku?: string;
+  vastaus?: string;
+  /** lopullinen tulos: vertailu tai opiskelijan oma merkintä, kun vertailu ei ratkea */
+  tulos?: 'oikein' | 'vaarin';
+  /** suunnitelmaan väärin menneestä kirjatun uuden työn id: kirjataan vain kerran */
+  kirjattu?: string;
+}
+
+export interface Laskukoe {
+  id: string;
+  /** aloitusaika (ms): jäljellä oleva aika lasketaan tästä, joten se kestää latauksen ja lukitun puhelimen */
+  alku: number;
+  min: number;
+  /** palautettu tai aika loppui (ms) */
+  palautettu?: number;
+  tehtavat: LaskukoeTehtava[];
 }
 
 export interface KoeKohta {
