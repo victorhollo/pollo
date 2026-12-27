@@ -140,3 +140,10 @@ export function appendTask(body: string, t: TaskVariant) {
   const d = readDoc(body) ?? { app: 'laskuvihko', v: 1, title: '', deg: true, blocks: [] };
   return JSON.stringify({ ...d, blocks: [...d.blocks, ...taskToBlocks(t)] });
 }
+
+/** Uusi harjoitustehtävä vihkon alkuun, jolloin se on vihkon auetessa heti näkyvissä. Perään tyhjä laskurivi ja vastausrivi. */
+export function prependTask(body: string, q: string): { body: string; id: string } {
+  const d = readDoc(body) ?? { app: 'laskuvihko', v: 1, title: '', deg: true, blocks: [] };
+  const rows: MbBlock[] = [...taskToBlocks({ q, steps: [''], ans: '' }), { id: bid(), type: 'text', html: '<b>Vastaus:</b> ' }];
+  return { body: JSON.stringify({ ...d, blocks: [...rows, ...d.blocks] }), id: rows[0].id };
+}

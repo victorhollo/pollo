@@ -4,9 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '../App';
 import { canSee, hasKey, sameTaskNewNumbers } from '../lib/ai';
 import { checkVihko, type VihkoMode } from '../lib/apuri';
-import { getData, putTaskCard, updatePage, type Page } from '../lib/db';
+import { examDateOf, getData, putTaskCard, updatePage, type Page } from '../lib/db';
 import { hasMath, useMath } from '../lib/math';
 import { href } from '../lib/router';
+import { aineOf, avattu, isoDay, nextTyo, plusDays, record, setApu, startTask, TASOT, tyoAt, undoRecord } from '../lib/suunnitelma';
 import { blocksToTask, editedRow, readDoc, taskBack, taskToBlocks, vihkoTasks, vihkoText, type MbBlock } from '../lib/vihko';
 import { Ikoni } from './Ikoni';
 import { LiveMd, useStream } from './Live';
@@ -29,13 +30,21 @@ export function Vihko({ page }: { page: Page }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [gone, setGone] = useState(false);
   useMath(!!draft);
-  const edited = useRef<string | null>(null); // viimeksi muokattu rivi: siitä tarkistus tietää, mikä tehtävä on kesken
+  const edited = useRef<string | null>(avattu.row); // viimeksi muokattu rivi: siitä tarkistus tietää, mikä tehtävä on kesken
   const helpCtrl = useRef<AbortController | null>(null);
   const [pick, setPick] = useState(''); // valittu tehtävä, tyhjä = viimeksi muokattu
   const [help, setHelp] = useState<Help | null>(null);
   const live = useStream();
+  const [making, setMaking] = useState(false);
+  const [, moved] = useState(0); // muokattu rivi vaihtui
   const tasks = useMemo(() => vihkoTasks(readDoc(page.body)?.blocks ?? []), [page.body]);
   const picked = tasks.some((t) => t.id === pick) ? pick : '';
+
+  // harjoitussuunnitelman tehtävä, jota nyt lasketaan
+  const mod = getData().modules.find((x) => x.id === page.moduleId);
+  const own = (blocks = readDoc(page.body)?.blocks ?? []) => tyoAt(getData().modules.find((x) => x.id === page.moduleId)?.suunnitelma, blocks, picked || edited.current);
+  const tyo = own()?.tyo;
+  const paluu = tyo && mod?.suunnitelma?.tyot.find((t) => t.askel && !t.done && t.text === tyo.text);
 
   const send = (m: object) => frame.current?.contentWindow?.postMessage({ mathbook: 1, ...m }, SRC.origin);
   const body = () => getData().pages.find((x) => x.id === page.id)?.body ?? '';
@@ -59,7 +68,7 @@ export function Vihko({ page }: { page: Page }) {
         if (m.data === shown.current) return;
         const row = editedRow(readDoc(shown.current ?? '')?.blocks ?? [], readDoc(m.data)?.blocks ?? []);
         if (row) {
-          edited.current = row;
+          if (edited.current !== row) (edited.current = row), moved((n) => n + 1);
           setHelp((h) => (h && !h.old ? { ...h, old: true } : h));
         }
         shown.current = pending.current = m.data;
@@ -119,13 +128,48 @@ export function Vihko({ page }: { page: Page }) {
     if (c.signal.aborted) return;
     flush();
     setHelp({ mode, busy: true, text: '' });
-    const v = vihkoText(readDoc(body())?.blocks ?? [], picked || edited.current);
+    const blocks = readDoc(body())?.blocks ?? [];
+    const mine = own(blocks);
+    const v = vihkoText(mine?.blocks ?? blocks, mine ? null : picked || edited.current);
     if (!v.text) return setHelp({ mode, busy: false, text: '', err: 'Vihko on vielä tyhjä. Kirjoita ensin tehtävä.' });
     try {
-      const text = (await checkVihko(mode, v.text, canSee() ? v.images : [], c.signal, (t) => !c.signal.aborted && live.push(t))).trim();
-      if (!c.signal.aborted) setHelp((h) => h && { ...h, busy: false, text });
+      const text = (await checkVihko(mode, v.text, canSee() ? v.images : [], c.signal, (t) => !c.signal.aborted && live.push(t), { aine: mod && aineOf(mod), ans: mine?.tyo.ans })).trim();
+      if (c.signal.aborted) return;
+      if (mine && mod) {
+        const verdict = mode === 'kohta' ? text.match(/^[\s*#]*(oikein tähän asti|oikein|tässä on virhe)/i)?.[1].toLowerCase() : '';
+        if (mode === 'vihje') setApu(mod.id, mine.tyo.id);
+        else if (mode === 'ratkaisu') record(mod.id, mine.tyo.id, false);
+        else if (verdict === 'oikein' || verdict === 'tässä on virhe') record(mod.id, mine.tyo.id, verdict === 'oikein');
+      }
+      setHelp((h) => h && { ...h, busy: false, text });
     } catch (e) {
       if (!c.signal.aborted) setHelp((h) => h && { ...h, busy: false, err: (e as Error).message });
+    }
+  };
+  const next = async (faulty = false) => {
+    if (!mod?.suunnitelma || making) return;
+    const old = tyo;
+    if (faulty && old) undoRecord(mod.id, old.id);
+    const s = getData().modules.find((x) => x.id === mod.id)?.suunnitelma;
+    const t = s && (faulty && old ? s.tyot.find((x) => x.id === old.id) : nextTyo(s, examDateOf(getData(), mod)));
+    if (!t) return;
+    setMaking(true);
+    try {
+      await startTask(mod, t, undefined, async () => {
+        // viimeiset näppäilyt talteen ennen kuin vihko ladataan uuden tehtävän kanssa
+        if (frame.current) frame.current.inert = true;
+        await new Promise((r) => setTimeout(r, 400));
+        flush();
+      });
+      edited.current = avattu.row;
+      setPick('');
+      helpCtrl.current?.abort();
+      setHelp(null);
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      if (frame.current) frame.current.inert = false;
+      setMaking(false);
     }
   };
   const closeHelp = () => (helpCtrl.current?.abort(), setHelp(null));
@@ -136,7 +180,13 @@ export function Vihko({ page }: { page: Page }) {
       <div className="vihko-bar">
         {hasKey() ? (
           <>
-            {tasks.length > 1 && (
+            {tyo && (
+              <p className="vihko-tyo">
+                <b>{tyo.text}</b>
+                <span className="small muted">{TASOT[tyo.taso ?? 0]}{tyo.tulos && (tyo.tulos === 'osattu' ? ' · osattu' : ' · palaa harjoitteluun')}</span>
+              </p>
+            )}
+            {!tyo && tasks.length > 1 && (
               <select aria-label="Tarkistettava tehtävä" value={picked} onChange={(e) => setPick(e.target.value)}>
                 <option value="">Viimeksi muokattu tehtävä</option>
                 {tasks.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -144,6 +194,16 @@ export function Vihko({ page }: { page: Page }) {
             )}
             <button className="btn" disabled={!ready || help?.busy} onClick={() => void ask('vihje')}>Vihje</button>
             <button className="btn main" disabled={!ready || help?.busy} onClick={() => void ask('kohta')}>Tarkista</button>
+            {tyo && (
+              <>
+                <button className="btn" disabled={!ready || making} onClick={() => void next()}>
+                  {making ? <><span className="spin" /> Tehdään…</> : 'Seuraava tehtävä'}
+                </button>
+                <button className="btn ghost" disabled={!ready || making} onClick={() => void next(true)} title="Tehtävä ei vaikuta tuloksiin ja saat tilalle uuden">
+                  Tehtävässä on virhe
+                </button>
+              </>
+            )}
           </>
         ) : (
           <span className="small muted">Vihje ja Tarkista tarvitsevat tekoälyavaimen. <a href={href('asetukset')}>Lisää avain asetuksissa</a></span>
@@ -165,8 +225,15 @@ export function Vihko({ page }: { page: Page }) {
           {!help.busy && !help.err && (
             <>
               {help.old && <p className="small muted">Olet muokannut vihkoa tämän jälkeen. Tarkista uudelleen, kun olet valmis.</p>}
+              {tyo?.tulos && help.mode !== 'vihje' && (
+                <p className="vihko-tulos">
+                  {tyo.tulos === 'osattu'
+                    ? 'Osasit tämän ensimmäisellä tarkistuksella ilman vihjettä.'
+                    : `Tämä tehtävätyyppi palaa ${paluu ? (paluu.day <= isoDay() ? 'vielä tänään' : paluu.day === plusDays(isoDay(), 1) ? 'huomenna' : 'lähipäivinä') : 'myöhemmin'} uusilla luvuilla.`}
+                </p>
+              )}
               {help.mode !== 'ratkaisu' && <button className="btn" onClick={() => void ask('ratkaisu')}>Näytä koko ratkaisu</button>}
-              <p className="small muted">Tekoäly voi laskea väärin. Vertaa kirjan vastaukseen.</p>
+              <p className="small muted">{tyo ? 'Tekoäly voi laskea väärin. Jos tehtävä on mahdoton, paina Tehtävässä on virhe.' : 'Tekoäly voi laskea väärin. Vertaa kirjan vastaukseen.'}</p>
             </>
           )}
         </section>

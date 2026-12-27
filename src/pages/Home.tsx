@@ -20,6 +20,7 @@ import { tasoOf } from '../lib/taso';
 import { GeneralHome, TasoPick } from './Yleinen';
 import { Ensiaskeleet } from '../components/Ensiaskeleet';
 import { Widgets } from '../components/Widgets';
+import { LaskeTanaan } from '../components/Harjoitussuunnitelma';
 import { Tanaan } from '../components/Tanaan';
 import { Owl3D } from '../components/Owl';
 import { Ikoni } from '../components/Ikoni';
@@ -210,6 +211,7 @@ export function Home() {
             </>
           }
         >
+          <div className="lt"><LaskeTanaan d={d} className="btn" /></div>
           <NowLesson laksy={(moduleId) => setLk({ moduleId })} />
           <HomeLaksyt open={setLk} />
         </Tanaan>

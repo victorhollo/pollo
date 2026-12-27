@@ -40,15 +40,21 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
+## Laskujen tulokset ja aineet, osat 3 ja 4 (27.12., julkaistu)
+- Tarkista kirjaa tuloksen suunnitelmaan (`applyResult`): oikein 1. tarkistuksella ilman vihjettä = osattu, muuten tyyppi palaa 1, 3, 7 ja 21 päivän päästä uusilla luvuilla (`askel`), taso ±1. `nextTyo` valitsee seuraavan, `undoResult` = "Tehtävässä on virhe". Kaikki tiedostossa `suunnitelma.ts`.
+- Vihkossa vain oma tehtävä menee tarkistukseen (`tyoAt`), mukana kahdesti laskettu vastaus. Uusi tehtävä tulee vihkon ALKUUN (`prependTask`), koska Mathbook avautuu alusta.
+- `laskuaine.ts`: FY/KE-ohjeet tekoälylle, vastausten vertailu ja reaktioyhtälön tasapaino, jonka sovellus laskee itse.
+- Etusivulla ja kertauksen lopussa linkki päivän laskuihin (`LaskeTanaan`). Testi `~/pollo-tests/laskut.cjs`. Oikealla tekoälyllä kokeilematta.
+
 ## Harjoitussuunnitelma (27.12., julkaistu)
 - Laskuaineen moduulin sivulla: tekoäly lukee koko materiaalin (pitkä osissa), koealueen ja opetussuunnitelman (`lopsSisallot.ts`, ePerusteet, MAA/MAB/MAY/FY/KE) ja antaa aiheet ja tehtävätyypit. Päivät jakaa sovellus (`spread`, `buildTyot` tiedostossa `suunnitelma.ts`), väliin jääneet siirtyvät itse. Data: `Module.suunnitelma`.
 - "Harjoittele" tekee tehtävän vihkoon "Laskuharjoitus"; tekoäly laskee sen kahdesti ja erilaiset vastaukset hylätään (`sameAnswer`, vain pyöristysero sallittu).
 - Laskuvihkon korteilla oma ohje (menetelmät, ei tuloksia); vihkot eivät ole mukana moduulin "Kortit tekoälyllä" -napissa. Sivun kortit saa poistettua kerralla (Muut tavat).
-- Testi `~/pollo-tests/suunnitelma.cjs` (tekoäly jäljitelty). Puuttuu vielä: osa 3 (osaaminen tarkistuksesta, väärien paluu kertaukseen).
+- Testi `~/pollo-tests/suunnitelma.cjs` (tekoäly jäljitelty).
 
 ## Laskuharjoittelu, osa 1 (26.12.)
 - Laskuvihkossa napit Vihje ja Tarkista (`Vihko.tsx`, `checkVihko` tiedostossa `apuri.ts`, `vihkoTasks`/`editedRow`/`vihkoText` tiedostossa `vihko.ts`). Tarkistus näyttää vain virheen paikan, "Näytä koko ratkaisu" loput. Tehtävä = viimeksi muokattu tai valikosta valittu.
-- Testi `~/pollo-tests/vihje.cjs`. Seuraavat osat: 2 Laskuharjoitus (MAA9), 3 paluu kertaukseen ja tasot, 4 FY-yksiköt ja KE-reaktioyhtälöt. Päätökset: `~/remote/sessions/pollo-laskuharjoittelu.md`.
+- Testi `~/pollo-tests/vihje.cjs`. Päätökset: `~/remote/sessions/pollo-laskuharjoittelu.md`.
 
 ## Muutos 25.12. (asetusten synkka, julkaistu)
 - Vika: synkka valitsi asetukset kokonaisina uudemmalta laitteelta. Uuden laitteen ensivastaus "Jotain muuta" vei toiselta laitteelta alkuvuoden, jakson ja muut asetukset, ja etusivu vaihtui yleiseen näkymään (Opinnot ja YO pois).

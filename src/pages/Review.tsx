@@ -23,6 +23,7 @@ import { fmtInterval, grade, GRADES, preview } from '../lib/srs';
 import { moreNew, plural, todayQueue } from '../lib/stats';
 import { pageTitle } from '../lib/title';
 import { nextYo, yoQueue } from '../lib/yo';
+import { LaskeTanaan } from '../components/Harjoitussuunnitelma';
 import { Ikoni } from '../components/Ikoni';
 
 /** Kortti, joka on unohtunut näin monta kertaa, kannattaa muotoilla uudelleen. */
@@ -529,6 +530,7 @@ export function Review({ query }: { query: URLSearchParams }) {
             <a className="btn go" href={back}>
               Valmis
             </a>
+            {!yoMode && !cram && <LaskeTanaan d={modId ? { ...d, modules: d.modules.filter((m) => m.id === modId) } : d} className="btn" />}
             {!yoMode && !pageId && d.cards.length > 0 && (
               <a className="btn ghost" href={href(modId ? `kortit?moduuli=${modId}` : subId ? `kortit?aine=${subId}` : 'kortit')}>
                 Katso kortit

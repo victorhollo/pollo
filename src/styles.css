@@ -1258,8 +1258,19 @@ div.crumb a.crumb-f { gap: 6px; }
 .hsu-t { line-height: 1.4; overflow-wrap: anywhere; }
 .hsu-row.done .hsu-t { color: var(--muted); text-decoration: line-through; text-decoration-color: rgb(65 89 106 / .5); }
 .hsu-row .btn { flex: none; min-height: 44px; }
+.hsu-tulos { margin: 12px 0 0; padding: 12px 16px; border-radius: 12px; background: var(--card2); }
+.hsu-oma { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+.hsu-oma select { flex: 1 1 200px; min-width: 0; max-width: 100%; min-height: 44px; }
+.hsu-oma select + select { flex: 0 1 130px; }
+.hsu-oma .btn { min-height: 44px; }
+.lt { display: flex; flex-wrap: wrap; gap: 8px; }
+.lt:empty { display: none; }
+.lt .btn { min-height: 44px; }
+.vihko-tyo { flex: 1 1 240px; min-width: 0; margin: 0; }
+.vihko-tyo > * { display: block; overflow-wrap: anywhere; }
+.vihko-help .vihko-tulos { margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--card2); }
 .hsu-all { margin-top: 12px; min-height: 44px; }
-@media (max-width: 640px) { .hsu-start { flex-direction: column; align-items: stretch; } }
+@media (max-width: 640px) { .hsu-start { flex-direction: column; align-items: stretch; }  .vihko-bar .vihko-tyo { flex-basis: 100%; } .vihko-bar:has(.vihko-tyo) { justify-content: flex-start; } }
 .ka-mini { color: var(--muted); text-decoration: none; }
 @media (hover: hover) { .ka-mini:hover { color: var(--text); text-decoration: underline; } }
 @media (max-width: 640px) {

@@ -2,9 +2,10 @@
 // Tekoäly löytää aiheet ja tehtävätyypit, mutta päivät jakaa sovellus, joten väliin jääneet työt voi siirtää ilman tekoälyä.
 import { AiError, ask, chunks, LANG, loadAi, parseJson, PROVIDERS, type TaskVariant } from './ai';
 import { addPage, getData, livePages, uid, updateModule, updatePage, type Module, type Page, type Suunnitelma, type SuunnitelmaTyo } from './db';
+import { laskuaine, sameAnswer, TARKISTUS_OHJE, TEHTAVA_OHJE } from './laskuaine';
 import { noteMd } from './note';
 import { pageTitle } from './title';
-import { appendTask, isVihko, readDoc, vihkoText } from './vihko';
+import { blockText, isVihko, prependTask, readDoc, vihkoText, type MbBlock } from './vihko';
 
 export const TASOT = ['Perus', 'Soveltava', 'Koetaso'] as const;
 /** Enintään näin monta työtä päivää kohden, kun samoja tyyppejä kerrataan vaikeampina. */
@@ -28,13 +29,14 @@ export function daysUntil(from: string, exam: string): string[] {
 /** Tekemättömät työt tasaisesti jäljellä oleville päiville, järjestys säilyy. Tehdyt pysyvät paikallaan. */
 export function spread(list: SuunnitelmaTyo[], from: string, exam: string): SuunnitelmaTyo[] {
   const days = daysUntil(from, exam);
-  const n = list.filter((t) => !t.done).length;
+  const n = list.filter((t) => !t.done && !t.askel).length;
   let i = 0;
-  return list.map((t) => (t.done ? t : { ...t, day: days[Math.floor((i++ * days.length) / n)] }));
+  // palaavilla on oma päivänsä: vain myöhässä oleva siirtyy. Kokeen jälkeen muita töitä ei enää siirretä.
+  return list.map((t) => (t.done || (!t.askel && exam < from) ? t : t.askel ? (t.day < from ? { ...t, day: from } : t) : { ...t, day: days[Math.floor((i++ * days.length) / n)] }));
 }
 
 /** Onko töitä jäänyt väliin tai koepäivä vaihtunut? */
-export const needsSpread = (s: Suunnitelma, today: string, exam: string) => s.exam !== exam || s.tyot.some((t) => !t.done && t.day < today);
+export const needsSpread = (s: Suunnitelma, today: string, exam: string) => s.exam !== exam || s.tyot.some((t) => !t.done && t.day < today && (!!t.askel || exam >= today));
 
 export interface Aihe {
   nimi: string;
@@ -82,6 +84,8 @@ async function curriculum(code: string) {
   const s = SISALLOT[code.toUpperCase().replace(/\s/g, '')];
   return s ? `Tavoitteet:\n${s.tavoitteet.map((t) => '- ' + t).join('\n')}\nKeskeiset sisällöt:\n${s.sisallot.map((t) => '- ' + t).join('\n')}` : '';
 }
+
+export const aineOf = (m: Module) => laskuaine(m.code.replace(/[\s\d].*$/, ''));
 
 export async function makePlan(m: Module, exam: string, signal?: AbortSignal): Promise<Suunnitelma> {
   const pages = modulePages(m.id);
@@ -142,24 +146,6 @@ ${text || '(ei materiaalia)'}`,
 
 /* ---------- tehtävä suunnitelman kohdasta ---------- */
 
-const numbers = (s: string) =>
-  (s
-    .replace(/\{,\}/g, ',')
-    .replace(/\\[,;: ]|~|[\u00a0\u202f\u2009]/g, ' ')
-    .replace(/(\d) (?=\d{3}(?!\d))/g, '$1')
-    .match(/\d+(?:[.,]\d+)?/g) ?? []
-  ).map((x) => ({ n: Number(x.replace(',', '.')), dec: x.split(/[.,]/)[1]?.length ?? 0 }));
-
-/** Ovatko kaksi vastausta samat? Vain pyöristys saa erottaa: koronkorko ja yksinkertainen korko voivat olla hyvin lähellä toisiaan. */
-export function sameAnswer(a: string, b: string): boolean {
-  const [x, y] = [numbers(a), numbers(b)].sort((p, q) => p.length - q.length);
-  if (!x.length) {
-    const flat = (s: string) => s.toLowerCase().replace(/[\s$.]/g, '');
-    return !y.length && !!flat(a) && flat(a) === flat(b);
-  }
-  return x.every((a) => y.some((b) => Math.abs(a.n - b.n) <= Math.max(0.501 * 10 ** -Math.min(a.dec, b.dec), Math.abs(a.n) * 1e-4)));
-}
-
 const LEVEL = [
   'Perustaso: yksi menetelmä, suora sovellus, selkeät luvut.',
   'Soveltava: opiskelijan pitää itse valita menetelmä ja yhdistää kaksi vaihetta.',
@@ -168,6 +154,7 @@ const LEVEL = [
 
 /** Uusi tehtävä, jonka tekoäly on laskenut kahdesti. Jos vastaukset eroavat, tehtävä hylätään. */
 export async function makeTask(m: Module, t: SuunnitelmaTyo, source: string, earlier: string, signal?: AbortSignal): Promise<TaskVariant> {
+  const aine = aineOf(m) ?? 'MA';
   for (let i = 0; i < 3; i++) {
     const r = parseJson<Partial<TaskVariant>>(
       await ask({
@@ -177,6 +164,7 @@ export async function makeTask(m: Module, t: SuunnitelmaTyo, source: string, ear
         system: `Teet lukiolaiselle yhden laskutehtävän. ${LANG}
 ${LEVEL[t.taso ?? 0]}
 Käytä materiaalin merkintöjä ja tehtävien tyyliä, mutta älä kopioi sen tehtäviä. Tehtävässä pitää olla kaikki tarvittavat tiedot, eikä siinä saa viitata kuvaan tai kirjaan. Laske ratkaisu huolellisesti.
+${TEHTAVA_OHJE[aine]}
 Vastaa vain JSONina: {"q":"tehtävänanto, kaavat $…$-merkkien välissä, pelkät luvut ja yksiköt tavallisena tekstinä","ans":"pelkkä lopullinen vastaus yksikköineen, luvut desimaalilukuina"}`,
         user: `Kurssi: ${m.code} ${m.name}\nAihe: ${t.aihe}\nTehtävätyyppi: ${t.text}${earlier && `\n\nNäitä on jo tehty, tee erilainen:\n${earlier}`}${source && `\n\nMateriaali:\n${source}`}`,
       }),
@@ -189,33 +177,128 @@ Vastaa vain JSONina: {"q":"tehtävänanto, kaavat $…$-merkkien välissä, pelk
         json: true,
         maxTokens: 4000,
         system: `Ratkaise laskutehtävä huolellisesti vaihe vaiheelta. ${LANG}
-Vastaa vain JSONina: {"vaiheet":["…"],"ans":"pelkkä lopullinen vastaus yksikköineen, luvut desimaalilukuina"}. Jos tehtävästä puuttuu tietoja tai se on ristiriitainen, ans on "ei ratkea".`,
+Vastaa vain JSONina: {"vaiheet":["…"],"ans":"pelkkä lopullinen vastaus yksikköineen, luvut desimaalilukuina"}. Jos tehtävästä puuttuu tietoja tai se on ristiriitainen, ans on "ei ratkea".${aine === 'KE' ? '\n' + TARKISTUS_OHJE.KE : ''}`,
         user: q,
       }),
     );
-    if (sameAnswer(ans, String(again.ans ?? ''))) return { q, steps: [], ans };
+    if (sameAnswer(ans, String(again.ans ?? ''), aine)) return { q, steps: [], ans };
   }
   throw new AiError('Tekoäly ei saanut tehtävästä kahdesti samaa vastausta, joten sitä ei näytetä. Yritä uudelleen.');
 }
 
-const patchTyo = (moduleId: string, id: string, p: Partial<SuunnitelmaTyo>) => {
-  const s = getData().modules.find((x) => x.id === moduleId)?.suunnitelma;
-  if (s) updateModule(moduleId, { suunnitelma: { ...s, tyot: s.tyot.map((t) => (t.id === id ? { ...t, ...p } : t)) } });
+/* ---------- tulokset ja paluu ---------- */
+
+/** Päiviä seuraavaan kertaan: väärin mennyt tyyppi palaa huomenna, sitten yhä harvemmin. */
+const VALIT = [1, 3, 7, 21];
+export const plusDays = (day: string, n: number) => {
+  const [y, m, d] = day.split('-').map(Number);
+  return isoDay(new Date(y, m - 1, d + n, 12));
 };
+const taso = (n: number) => Math.min(2, Math.max(0, n)) as 0 | 1 | 2;
+const uusi = (t: SuunnitelmaTyo, day: string, p: Partial<SuunnitelmaTyo>): SuunnitelmaTyo => ({ id: uid(), day, kind: 'laske', aihe: t.aihe, text: t.text, taso: t.taso ?? 0, ...(t.pageId && { pageId: t.pageId }), ...p });
+
+/** Tarkistuksen tulos suunnitelmaan. Vain ensimmäinen tulos lasketaan: korjattu lasku ei tee tyypistä osattua. */
+export function applyResult(s: Suunnitelma, id: string, oikein: boolean, today: string): Suunnitelma {
+  const t = s.tyot.find((x) => x.id === id);
+  if (!t || t.tulos) return s;
+  const osattu = oikein && !t.apu;
+  const tyot = s.tyot.map((x) => (x.id === id ? { ...x, done: Date.now(), tulos: osattu ? ('osattu' as const) : ('palaa' as const) } : x));
+  const askel = osattu ? (t.askel ? t.askel + 1 : 0) : 1;
+  if (!askel || askel > VALIT.length) return { ...s, tyot };
+  let day = plusDays(today, VALIT[askel - 1]);
+  // viimeinen kertaus ehtii vielä ennen koetta
+  const last = plusDays(s.exam, -1);
+  if (day >= s.exam && last > today) day = last;
+  const p = { askel, taso: taso((t.taso ?? 0) + (osattu ? 1 : oikein ? 0 : -1)), mista: id };
+  const same = tyot.find((x) => x.askel && !x.done && !x.blockId && x.text === t.text);
+  return { ...s, tyot: same ? tyot.map((x) => (x === same ? { ...x, day: x.day < day ? x.day : day, askel: Math.min(x.askel!, askel), taso: taso(Math.min(x.taso ?? 0, p.taso)) } : x)) : [...tyot, uusi(t, day, p)] };
+}
+
+/** Tehtävässä oli virhe: tulos ja siitä syntynyt paluu pois, työ on taas tekemättä. */
+export const undoResult = (s: Suunnitelma, id: string): Suunnitelma => ({
+  ...s,
+  tyot: s.tyot
+    .filter((t) => t.mista !== id || t.done || t.blockId)
+    .map((t) => (t.id === id ? { ...t, done: undefined, tulos: undefined, apu: undefined, blockId: undefined, vihkoId: undefined, ans: undefined } : t)),
+});
+
+/** Tälle päivälle kuuluvat laskut. Kokeen jälkeen vain palaavat tyypit. */
+export function dueTyot(s: Suunnitelma | undefined, exam: string | undefined, today = isoDay()): SuunnitelmaTyo[] {
+  if (!s) return [];
+  const e = exam ?? s.exam;
+  return (needsSpread(s, today, e) ? spread(s.tyot, today, e) : s.tyot).filter((t) => t.kind === 'laske' && !t.done && t.day <= today && (!!t.askel || e >= today));
+}
+
+/** Pöllön valitsema seuraava: palaavat, päivän työt, kokeilemattomat ja viimeksi se, jota on laskettu vähiten. */
+export function nextTyo(s: Suunnitelma, exam: string | undefined, today = isoDay()): SuunnitelmaTyo | null {
+  const due = dueTyot(s, exam, today).filter((t) => !t.blockId);
+  const free = s.tyot.filter((t) => t.kind === 'laske' && !t.done && !t.blockId && !t.askel);
+  const next = due.find((t) => t.askel) ?? due[0] ?? free[0];
+  if (next) return next;
+  const types = new Map<string, { t: SuunnitelmaTyo; n: number }>();
+  for (const t of s.tyot) if (t.kind === 'laske') types.set(t.text, { t, n: (types.get(t.text)?.n ?? 0) + 1 });
+  const least = [...types.values()].sort((a, b) => a.n - b.n)[0]?.t;
+  return least ? uusi(least, today, { taso: taso((least.taso ?? 0) + (least.tulos === 'osattu' ? 1 : 0)) }) : null;
+}
+
+/** Itse valittu tyyppi ja taso. */
+export function pickTyo(s: Suunnitelma, text: string, level: 0 | 1 | 2, today = isoDay()): SuunnitelmaTyo | null {
+  const same = s.tyot.filter((t) => t.kind === 'laske' && t.text === text);
+  return same.find((t) => !t.done && !t.blockId && (t.taso ?? 0) === level) ?? (same[0] ? uusi(same[0], today, { taso: level }) : null);
+}
+
+const OMA = /^[^\n]{1,170} \((perus|soveltava|koetaso)\): /i;
+const MUU = /^(tehtävä|teht\.?|t\.?)\s*\d/i;
+/** Suunnitelman tehtävä, johon vihkon rivi kuuluu, ja sen rivit. Ilman riviä vihkon ylin eli uusin. */
+export function tyoAt(s: Suunnitelma | undefined, blocks: MbBlock[], row: string | null): { tyo: SuunnitelmaTyo; blocks: MbBlock[] } | null {
+  if (!s) return null;
+  const ids = new Map(s.tyot.flatMap((t) => (t.blockId ? [[t.blockId, t] as const] : [])));
+  const starts = (b: MbBlock) => {
+    if (ids.has(b.id)) return true;
+    const text = b.type === 'text' ? blockText(b.html ?? '') : '';
+    return OMA.test(text) || MUU.test(text);
+  };
+  let a = row ? blocks.findIndex((b) => b.id === row) : 0;
+  if (a < 0) a = 0;
+  while (a > 0 && !starts(blocks[a])) a--;
+  const tyo = blocks[a] && ids.get(blocks[a].id);
+  if (!tyo) return null;
+  let b = a + 1;
+  while (b < blocks.length && !starts(blocks[b])) b++;
+  return { tyo, blocks: blocks.slice(a, b) };
+}
+
+const planOf = (moduleId: string) => getData().modules.find((x) => x.id === moduleId)?.suunnitelma;
+const change = (moduleId: string, f: (s: Suunnitelma) => Suunnitelma) => {
+  const s = planOf(moduleId);
+  if (s) updateModule(moduleId, { suunnitelma: f(s) });
+};
+const patchTyo = (moduleId: string, id: string, p: Partial<SuunnitelmaTyo>) => change(moduleId, (s) => ({ ...s, tyot: s.tyot.map((t) => (t.id === id ? { ...t, ...p } : t)) }));
 export const setDone = (moduleId: string, id: string, done: boolean) => patchTyo(moduleId, id, { done: done ? Date.now() : undefined });
+export const setApu = (moduleId: string, id: string) => {
+  if (!planOf(moduleId)?.tyot.find((t) => t.id === id)?.tulos) patchTyo(moduleId, id, { apu: true });
+};
+export const record = (moduleId: string, id: string, oikein: boolean) => change(moduleId, (s) => applyResult(s, id, oikein, isoDay()));
+export const undoRecord = (moduleId: string, id: string) => change(moduleId, (s) => undoResult(s, id));
+
+/** Tehtävä, joka vihkosta avataan seuraavaksi. */
+export const avattu: { row: string | null } = { row: null };
 
 /** Tekee tehtävän moduulin laskuharjoitusvihkoon ja palauttaa vihkon sivun. */
-export async function startTask(m: Module, t: SuunnitelmaTyo, signal?: AbortSignal): Promise<string> {
+export async function startTask(m: Module, t: SuunnitelmaTyo, signal?: AbortSignal, before?: () => Promise<void>): Promise<string> {
   const max = Math.min(12000, PROVIDERS[loadAi().provider].chunk);
   const own = () => livePages(getData()).find((p) => p.moduleId === m.id && isOwnVihko(p));
   const src = livePages(getData()).find((p) => p.id === t.pageId);
   const old = readDoc(own()?.body ?? '');
-  const earlier = old ? vihkoText(old.blocks, null).text.slice(-2500) : '';
+  const earlier = old ? vihkoText(old.blocks.slice(0, 40), null).text.slice(0, 2500) : '';
   const task = await makeTask(m, t, src ? noteMd(src.body).slice(0, max) : '', earlier, signal);
+  await before?.();
   // vihko haetaan vasta nyt, ettei tehtävän teon aikana kirjoitettu katoa
   const page = own() ?? addPage({ moduleId: m.id, type: 'laskuvihko', title: VIHKON_NIMI });
-  const body = appendTask(isVihko(page.body) ? page.body : '', { ...task, q: `${t.text} (${TASOT[t.taso ?? 0].toLowerCase()}): ${task.q}`, steps: [''], ans: '' });
+  const { body, id } = prependTask(isVihko(page.body) ? page.body : '', `${t.text} (${TASOT[t.taso ?? 0].toLowerCase()}): ${task.q}`);
   updatePage(page.id, { body }, 'tekoäly');
-  patchTyo(m.id, t.id, { vihkoId: page.id });
+  const made: SuunnitelmaTyo = { ...t, vihkoId: page.id, blockId: id, ans: task.ans, apu: undefined };
+  change(m.id, (s) => ({ ...s, tyot: s.tyot.some((x) => x.id === t.id) ? s.tyot.map((x) => (x.id === t.id ? { ...made, day: x.day } : x)) : [...s.tyot, made] }));
+  avattu.row = id;
   return page.id;
 }

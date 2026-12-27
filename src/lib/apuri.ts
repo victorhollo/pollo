@@ -1,4 +1,5 @@
 // Opiskeluapuri: vihje, muistisääntö ja kortin uudelleenmuotoilu kertauksessa, suullinen kuulustelu ja ratkaisun tarkistus.
+import { equationFacts, TARKISTUS_OHJE, type Aine } from './laskuaine';
 import { AiError, ask, LANG, loadAi, parseJson, PROVIDERS } from './ai';
 import type { Passage } from './kysy';
 
@@ -166,7 +167,7 @@ ${
 export type VihkoMode = 'vihje' | 'kohta' | 'ratkaisu';
 
 /** Laskuvihkon tehtävä: vihje, virheen paikka tai koko ratkaisu. Vain viimeinen paljastaa oikean laskun. */
-export const checkVihko = (mode: VihkoMode, text: string, images: string[], signal?: AbortSignal, onText?: OnText) =>
+export const checkVihko = (mode: VihkoMode, text: string, images: string[], signal?: AbortSignal, onText?: OnText, extra: { aine?: Aine | null; ans?: string } = {}) =>
   ask({
     signal,
     onText,
@@ -176,6 +177,8 @@ export const checkVihko = (mode: VihkoMode, text: string, images: string[], sign
 Saat opiskelijan laskuvihkon riveittäin. Vihkossa voi olla monta tehtävää. Käsittele VAIN sitä tehtävää, johon >>> -merkitty rivi kuuluu; jos merkkiä ei ole, viimeistä tehtävää. Älä mainitse merkkiä äläkä rivinumeroita, vaan viittaa kohtaan sen sisällöllä.
 Vihko laskee tulokset itse, joten rivin lopussa oleva tulos on yleensä laskettu oikein. Etsi virheet ennen kaikkea lausekkeista, lähtöarvoista, kaavan valinnasta, yksiköistä, pyöristyksestä ja vastauksesta.
 Ratkaise tehtävä ensin itse huolellisesti. Oikea ratkaisu voi edetä eri tavalla kuin omasi. Jos tehtävänanto puuttuu tai on pelkkä numero, sano ensin, että se pitää kirjoittaa vihkoon, ja arvioi vain laskujen johdonmukaisuus. Älä arvaa.
+Opiskelija saa kirjoittaa kaavat yksinkertaisesti, esim. H2O, Cu^2+ tai ->. Tyhjä Vastaus-rivi ei ole virhe, jos lopputulos yksikköineen näkyy laskussa.
+${extra.aine ? TARKISTUS_OHJE[extra.aine] : ''}
 ${
   mode === 'vihje'
     ? `Anna VAIN vihje seuraavaan vaiheeseen, enintään kaksi virkettä. Älä kerro vastausta, valmista lauseketta äläkä lukuja, joita opiskelija ei ole itse kirjoittanut. Jos laskua ei ole vielä aloitettu, auta alkuun kysymyksellä. Jos kaikki on valmista ja oikein, sano se.`
@@ -186,5 +189,5 @@ ${
 - Jos kaikki on oikein: yksi virke siitä, puuttuuko merkinnöistä jotain, mikä veisi kokeessa pisteitä.`
       : `Näytä koko oikea ratkaisu lyhyinä numeroituina vaiheina ja lopuksi "**Vastaus:** …" yksikköineen. Jos opiskelijalla oli virhe, lisää "### Muista" ja yksi virke, jolla saman virheen välttää.`
 }`,
-    user: `Laskuvihko:\n${text}`,
+    user: `Laskuvihko:\n${text}${equationFacts(text) && `\n\nSovelluksen laskema atomien ja varausten tasapaino (varma tieto):\n${equationFacts(text)}`}${extra.ans ? `\n\nTehtävän tarkistettu vastaus${mode === 'ratkaisu' ? '' : ' (vain sinulle, älä paljasta)'}: ${extra.ans}` : ''}`,
   });

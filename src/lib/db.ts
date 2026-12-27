@@ -54,6 +54,16 @@ export interface SuunnitelmaTyo {
   pageId?: string;
   /** laskuvihko, johon tehtävä on tehty */
   vihkoId?: string;
+  /** tehtävän ensimmäinen rivi vihkossa ja kahdesti laskettu vastaus */
+  blockId?: string;
+  ans?: string;
+  /** vihje tai koko ratkaisu katsottu ennen ensimmäistä oikeaa tarkistusta */
+  apu?: boolean;
+  tulos?: 'osattu' | 'palaa';
+  /** monesko paluu: tyyppi meni väärin ja tulee takaisin uusilla luvuilla */
+  askel?: number;
+  /** työ, jonka tuloksesta paluu syntyi */
+  mista?: string;
   done?: number;
 }
 

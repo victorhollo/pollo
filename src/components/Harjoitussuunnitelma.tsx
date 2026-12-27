@@ -1,10 +1,10 @@
 // Harjoitussuunnitelma moduulin sivulla: mitä lasketaan minäkin päivänä kokeeseen asti. Tehtävän teko avaa laskuvihkon.
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { toast } from '../App';
-import { getData, updateModule, type Module, type SuunnitelmaTyo } from '../lib/db';
+import { examDateOf, getData, updateModule, type Data, type Module, type SuunnitelmaTyo } from '../lib/db';
 import { go, href } from '../lib/router';
 import { plural } from '../lib/stats';
-import { isoDay, makePlan, needsSpread, setDone, spread, startTask, TASOT } from '../lib/suunnitelma';
+import { avattu, dueTyot, isoDay, makePlan, needsSpread, nextTyo, pickTyo, setDone, spread, startTask, TASOT } from '../lib/suunnitelma';
 import { AiButton } from './AiKey';
 import { longDay } from './DatePick';
 import { Ikoni } from './Ikoni';
@@ -22,6 +22,7 @@ const useBusy = () => useSyncExternalStore((f) => (subs.add(f), () => subs.delet
 export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) {
   const what = useBusy()[m.id];
   const [all, setAll] = useState(false);
+  const [own, setOwn] = useState<{ text: string; taso: 0 | 1 | 2 }>({ text: '', taso: 2 });
   const plan = m.suunnitelma;
   const today = isoDay();
 
@@ -36,7 +37,9 @@ export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) 
     setBusy(m.id, 'plan');
     try {
       const next = await makePlan(m, exam);
-      updateModule(m.id, { suunnitelma: next });
+      // väärin menneet tyypit palaavat, vaikka suunnitelma tehdään uudelleen
+      const back = getData().modules.find((x) => x.id === m.id)?.suunnitelma?.tyot.filter((t) => t.askel && !t.done) ?? [];
+      updateModule(m.id, { suunnitelma: { ...next, tyot: [...back, ...next.tyot] } });
       toast(`Harjoitussuunnitelma ${m.code} on valmis.`, old && { label: 'Kumoa', run: () => updateModule(m.id, { suunnitelma: old }) });
     } catch (e) {
       toast((e as Error).message);
@@ -44,8 +47,8 @@ export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) 
       setBusy(m.id);
     }
   };
-  const start = async (t: SuunnitelmaTyo) => {
-    if (busy[m.id]) return;
+  const start = async (t: SuunnitelmaTyo | null) => {
+    if (!t || busy[m.id]) return;
     const at = location.hash;
     setBusy(m.id, t.id);
     try {
@@ -83,7 +86,11 @@ export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) 
 
   const done = plan.tyot.filter((t) => t.done).length;
   const n = plan.tyot.length;
-  const now = plan.tyot.filter((t) => t.day === today);
+  const now = plan.tyot.filter((t) => t.day === today).sort((a, b) => (b.askel ? 1 : 0) - (a.askel ? 1 : 0));
+  const types = [...new Set(plan.tyot.filter((t) => t.kind === 'laske').map((t) => t.text))];
+  const ownText = types.includes(own.text) ? own.text : (types[0] ?? '');
+  const tulokset = plan.tyot.filter((t) => t.tulos && t.done && isoDay(new Date(t.done)) === today);
+  const palaa = [...new Set(tulokset.filter((t) => t.tulos === 'palaa').map((t) => t.text))];
   const days = [...new Set(plan.tyot.map((t) => t.day))].sort().filter((day) => day !== today);
   const row = (t: SuunnitelmaTyo) => {
     const pages = getData().pages;
@@ -97,6 +104,8 @@ export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) 
             <span className="hsu-t">{t.text}</span>
             <span className="small muted">
               {t.kind === 'kertaa' ? 'Kertaa' : TASOT[t.taso ?? 0]} · {t.aihe}
+              {t.askel && !t.done && ' · uudelleen uusilla luvuilla'}
+              {t.tulos && (t.tulos === 'osattu' ? ' · osattu' : ' · palaa harjoitteluun')}
               {!t.pageId && ' · ei materiaalissasi'}
             </span>
           </span>
@@ -104,7 +113,7 @@ export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) 
         {t.kind === 'kertaa' ? (
           src && <a className="btn ghost" href={href(`sivu/${src.id}`)}>Avaa sivu</a>
         ) : vihko ? (
-          <a className="btn ghost" href={href(`sivu/${vihko.id}`)}>Avaa vihko</a>
+          <a className="btn ghost" href={href(`sivu/${vihko.id}`)} onClick={() => (avattu.row = t.blockId ?? null)}>Avaa vihko</a>
         ) : (
           !t.done && (
             <AiButton className="btn" disabled={!!what} run={() => void start(t)}>
@@ -128,6 +137,25 @@ export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) 
       <div className="ka-bar" aria-hidden="true"><i style={{ width: `${(done / n) * 100}%` }} /></div>
       <h3>Tänään</h3>
       {now.length ? <ul className="ka-list">{now.map(row)}</ul> : <p className="small muted">Tälle päivälle ei ole harjoituksia.</p>}
+      {tulokset.length > 0 && (
+        <p className="hsu-tulos" aria-live="polite">
+          Tänään laskettu {plural(tulokset.length, 'tehtävä', 'tehtävää')}, osattu {tulokset.length - tulokset.filter((t) => t.tulos === 'palaa').length}.
+          {palaa.length > 0 && ` Palaa harjoitteluun: ${palaa.join(', ')}.`}
+        </p>
+      )}
+      <div className="hsu-oma">
+        <AiButton className="btn main" disabled={!!what} run={() => void start(nextTyo(plan, exam))}>
+          {what && what !== 'plan' ? <><span className="spin" /> Tehdään…</> : 'Seuraava tehtävä'}
+        </AiButton>
+        <span className="small muted">tai valitse itse</span>
+        <select aria-label="Tehtävätyyppi" value={ownText} onChange={(e) => setOwn({ ...own, text: e.target.value })}>
+          {types.map((t) => <option key={t}>{t}</option>)}
+        </select>
+        <select aria-label="Taso" value={own.taso} onChange={(e) => setOwn({ ...own, taso: Number(e.target.value) as 0 | 1 | 2 })}>
+          {TASOT.map((t, i) => <option key={t} value={i}>{t}</option>)}
+        </select>
+        <AiButton className="btn" disabled={!!what} run={() => void start(pickTyo(plan, ownText, own.taso))}>Tee tehtävä</AiButton>
+      </div>
       {days.length > 0 && (
         <button className="btn ghost hsu-all" aria-expanded={all} onClick={() => setAll(!all)}>
           {all ? 'Näytä vain tämä päivä' : `Näytä muut päivät (${plural(days.length, 'päivä', 'päivää')})`}
@@ -141,4 +169,12 @@ export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) 
       ))}
     </section>
   );
+}
+
+/** Päivän laskut etusivulle ja kertauksen loppuun: linkki jokaisen moduulin suunnitelmaan. */
+export function LaskeTanaan({ d, className }: { d: Data; className: string }) {
+  return d.modules.map((m) => {
+    const n = dueTyot(m.suunnitelma, examDateOf(d, m)).length;
+    return n ? <a key={m.id} className={className} href={href(`moduuli/${m.id}`)}>Laske {plural(n, 'tehtävä', 'tehtävää')} · {m.code}</a> : null;
+  });
 }
