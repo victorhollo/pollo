@@ -4,7 +4,7 @@ import { Color, Group, Matrix4, Mesh, PerspectiveCamera, PlaneGeometry, SRGBColo
 import { Boxes, frozen, getEngine, type Play } from './engine';
 import { C, clamp, easeOut } from './stage';
 
-export type Kind = 'tiles' | 'cols' | 'rows' | 'stack' | 'decks' | 'piles' | 'blocks';
+export type Kind = 'tiles' | 'cols' | 'rows' | 'stack' | 'decks' | 'piles' | 'blocks' | 'parts';
 /** Katselukulma alussa: kallistus, kierto ja pyöräytys (rad). Lopussa kaikki ovat nollia. */
 type Pose = { rx: number; ry: number; rz: number };
 type Chart = { n: number; from: Pose; to: Pose; turn: number; time: number; floor?: number; /** Lisätila korkeudessa ja leveydessä (px) sekä valon suunta. */ air?: number; side?: number; light?: [number, number, number]; draw: (b: Boxes, t: number, k: number) => void };
@@ -104,6 +104,48 @@ function cols(host: HTMLElement): Chart {
         const d = mix(0.5, x.b.x1 - x.b.x0, k) * (0.5 + 0.5 * q);
         b.set(i, x.b.x0, x.b.x1, base, base + (x.b.y1 - x.b.y0) * u, -d - 2 * k, -2 * k, x.r, true);
         b.tint(i, x.c);
+      });
+    },
+  };
+}
+
+/** Pinotut pystypylväät (annuiteetti, päivät kokeeseen): pylvään kaikki `.bar`-osat nousevat yhdessä samalta laatalta. */
+function parts(host: HTMLElement): Chart {
+  const at = reader(host);
+  let n = 0;
+  const list = [...host.querySelectorAll('li')].map((li) => {
+    const bars = [...li.querySelectorAll('.bar')]
+      .map((el) => ({ b: at(el), c: colorOf(el), r: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0 }))
+      .filter((x) => x.b.y1 - x.b.y0 >= 0.5);
+    const x = { p: at(li.querySelector('.plot')!), bars, o: n };
+    n += bars.length;
+    return x;
+  });
+  const N = list.length, lineC = new Color(getComputedStyle(host.querySelector('.plot')!).borderBottomColor), pale = new Color(C.platinum), tmp = new Color();
+  const wide = Math.max(12, ...list.flatMap((x) => x.bars.map((y) => y.b.x1 - y.b.x0))), base = list[0].p.y0 + 1, T = 1.45;
+  const step = Math.min(0.075, 0.9 / N); // monta pylvästä: kaikki ehtivät nousta ennen kääntöä
+  return {
+    n: n + N,
+    from: { rx: 0.5, ry: 0.82, rz: 0 },
+    to: { rx: 0.4, ry: 0.48, rz: 0 },
+    air: 34,
+    turn: T,
+    time: 2.65,
+    floor: base - 5,
+    draw(b, t, k) {
+      list.forEach((x, i) => {
+        const o = i * step, q = easeOut((t - o) / 0.45), j = n + i;
+        if (q <= 0) return b.hide(j), x.bars.forEach((_, a) => b.hide(x.o + a));
+        const deep = mix(0.5, wide + 10, k) * q, m = (x.p.x0 + x.p.x1) / 2, w = ((x.p.x1 - x.p.x0) / 2) * (0.4 + 0.6 * q);
+        b.set(j, m - w, m + w, base - mix(1, 5, k), base, -deep, 7 * k, mix(0, 2.5, k));
+        b.tint(j, tmp.copy(lineC).lerp(pale, k));
+        const u = back((t - o - 0.16) / 0.8, 1.25);
+        x.bars.forEach((y, a) => {
+          if (u <= 0) return b.hide(x.o + a);
+          const d = mix(0.5, y.b.x1 - y.b.x0, k) * (0.5 + 0.5 * q);
+          b.set(x.o + a, y.b.x0, y.b.x1, base + (y.b.y0 - base) * u, base + (y.b.y1 - base) * u, -d - 2 * k, -2 * k, y.r, true);
+          b.tint(x.o + a, y.c);
+        });
       });
     },
   };
@@ -292,7 +334,7 @@ function blocks(host: HTMLElement): Chart {
   };
 }
 const SHADE = new Color(C.cyan);
-const CHART = { tiles, cols, rows, stack, decks, piles, blocks };
+const CHART = { tiles, cols, rows, stack, decks, piles, blocks, parts };
 
 /** Kääntää three-matriisin CSS:ksi (y-akseli osoittaa sivulla alas). */
 const css = (m: Matrix4) => `perspective(${D}px) matrix3d(${m.elements.map((v, i) => (i === 1 || i === 4 || i === 6 || i === 9 || i === 13 ? -v : v).toFixed(6)).join()})`;
@@ -343,7 +385,7 @@ export function play(host: HTMLElement, kind: Kind, delay: number, done: () => v
   chart.draw(boxes, chart.turn - 0.01, 1);
   const room = { w: h.width + Math.min(chart.side ?? 40, 2 * Math.min(h.left - c.left, c.right - h.right)), h: h.height + (chart.air ?? 28) };
   // pylväskaavion yläosa on tyhjää, joten sovitukseen riittää sen alareuna
-  const feet = kind === 'cols' || kind === 'decks' ? [[-1, -1], [1, -1]] : [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+  const feet = kind === 'cols' || kind === 'decks' || kind === 'parts' ? [[-1, -1], [1, -1]] : [[-1, -1], [1, -1], [-1, 1], [1, 1]];
   const v = new Vector3(), M = new Matrix4();
   for (let round = 0; round < 3; round++) {
     g.rotation.set(chart.to.rx, chart.to.ry, chart.to.rz);

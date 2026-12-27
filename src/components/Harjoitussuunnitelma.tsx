@@ -8,6 +8,7 @@ import { avattu, carryOver, dueTyot, isoDay, kertausSivu, kesken, makePlan, need
 import { AiButton } from './AiKey';
 import { longDay } from './DatePick';
 import { Ikoni } from './Ikoni';
+import { SuunnitelmaPaja } from './SuunnitelmaPaja';
 
 // käynnissä olevat työt säilyvät, vaikka sivulta poistuttaisiin
 let busy: Record<string, string> = {};
@@ -77,6 +78,7 @@ export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) 
                 : 'Pöllö lukee moduulin materiaalin ja opetussuunnitelman ja jakaa laskuharjoittelun päiville kokeeseen asti.'}
           </p>
         </div>
+        {exam && what === 'plan' && <SuunnitelmaPaja exam={exam} title={m.code} />}
         {exam && (
           <AiButton className="btn main" disabled={!!what} run={() => void make()}>
             {what ? <><span className="spin" /> Tehdään…</> : <><Ikoni n="tekoaly" /> Tee suunnitelma</>}

@@ -21,6 +21,7 @@ import { readiness, upcoming } from '../lib/exam';
 import { noteText } from '../lib/note';
 import { Koealue } from '../components/Koealue';
 import { Harjoitussuunnitelma } from '../components/Harjoitussuunnitelma';
+import { Annuiteetti } from '../components/Annuiteetti';
 import { Arvosana } from '../components/Arvosana';
 import { LaksyDialog, ModuleLaksyt, type LaksyOpen } from '../components/Laksyt';
 import { GRADES, GRADE_NAME } from '../lib/grades';
@@ -292,6 +293,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
       })()}
       {(m.koealue?.length || (daysTo(exam) ?? -1) >= 0) && <Koealue m={m} pages={pages} />}
       {isMath && ((daysTo(exam) ?? 0) >= 0 || m.suunnitelma) && <Harjoitussuunnitelma key={'hs' + id} m={m} exam={exam} />}
+      <Annuiteetti code={m.code} />
       {(m.grade != null || (daysTo(exam) ?? 0) < 0) && <Arvosana m={m} subject={s} mods={d.modules.filter((x) => x.subjectId === m.subjectId)} exam={exam} />}
       <ModuleLaksyt moduleId={id} open={setLk} />
       <Kysymykset key={id} moduleId={id} ask={ask} />

@@ -2532,3 +2532,59 @@ button.mi-c { cursor: pointer; }
 .board-r > .sheet-t.sheet-0 { margin-top: 0; padding: 0; background: none; box-shadow: none; }
 .sheet-t.sheet-0 .tab { position: static; background: none; padding: 8px 0 0; margin: 0; box-shadow: none; height: auto; }
 .sheet-t.sheet-0 .tab::before, .sheet-t.sheet-0 .tab::after, .sheet-t.sheet-0 .mlist { display: none; }
+
+/* ---------- vaihe 2C: 3D, jolla on merkitys ---------- */
+/* annuiteettilaina (components/Annuiteetti.tsx): pylväs = erä, alaosa lyhennys, yläosa korko */
+.an-p { margin: 8px 0 16px; max-width: 60ch; }
+.an-f { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+.an-w { position: relative; margin-top: 24px; }
+.an-c { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.an-c li { display: flex; flex-direction: column; align-items: center; min-width: 0; cursor: pointer; }
+.an-c .plot { height: 180px; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border-bottom: 1px solid var(--line); border-radius: 6px 6px 0 0; }
+.an-c li.on .plot { background: var(--card2); }
+.an-c .bar, .kpv-c .bar { display: block; flex: none; width: min(24px, 75%); border-radius: 0; overflow: visible; }
+.an-c .bar:first-of-type, .kpv-c .bar:first-of-type { border-radius: 4px 4px 0 0; }
+.an-l { background: var(--cyan); }
+.an-k { background: var(--text); }
+.an-c .lab { margin-top: 8px; min-height: 1.3em; font-size: var(--s); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.an-c li.on .lab { color: var(--text); font-weight: 700; }
+.an-x { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 12px 0 0; }
+.an-x span { display: inline-flex; align-items: center; gap: 6px; }
+.an-sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.an-sel { margin-top: 20px; }
+.an-sel input { width: 100%; min-height: 44px; margin: 0; accent-color: var(--text); }
+.an-d { margin-top: 16px; padding: 16px 20px; border-radius: var(--r2); background: var(--card2); }
+.an-d h3 { margin: 0 0 8px; }
+.an-d p { margin: 8px 0 0; overflow-wrap: anywhere; }
+.an-d dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0; font-variant-numeric: tabular-nums; }
+.an-d dt { color: var(--muted); }
+.an-d dd { margin: 0; overflow-wrap: anywhere; }
+.an-virhe { margin: 16px 0 0; color: var(--bad); }
+@media (max-width: 640px) { .an-c .plot { height: 150px; } .an-d { padding: 14px 16px; } .an-d dl { grid-template-columns: minmax(0, 1fr); gap: 2px; } .an-d dd { margin-bottom: 8px; } }
+
+/* päivät kokeeseen pylväinä (components/KoePaivat.tsx): korkeus = päivän harjoitukset */
+.prow > .kpv { grid-column: 1 / -1; }
+.kpv-h { margin: 0 0 8px; }
+.kpv-c { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.kpv-c li { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.kpv-c .plot { height: 84px; width: 100%; padding-top: 18px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border-bottom: 1px solid var(--line); }
+.kpv-c .bar { width: min(22px, 75%); }
+.kpv-l { background: var(--text); }
+.kpv-c li.now .kpv-l { background: var(--accent); }
+.kpv-d { background: var(--cyan); }
+.kpv-c .kpv-k { height: 6px; background: var(--bad); }
+.kpv-v { font-size: var(--s); font-weight: 700; margin-bottom: 2px; font-variant-numeric: tabular-nums; }
+.kpv-c .lab { margin-top: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.kpv-c li.now .lab { color: var(--text); font-weight: 700; }
+.kpv-c li.koe .lab { color: var(--bad); font-weight: 700; }
+.an-c[data-m3='on'] .bar, .kpv-c[data-m3='on'] :is(.bar, .kpv-v) { opacity: 0; }
+.an-c[data-m3='on'] .plot, .kpv-c[data-m3='on'] .plot { border-color: transparent; }
+
+/* suunnitelman teko näkyy (components/SuunnitelmaPaja.tsx, three/paja.ts 'plan'): rivit putoavat päiväsarakkeisiin */
+.hsu-start:has(.hsp-b) { flex-wrap: wrap; }
+.hsp:has(.hsp-b) { order: 3; flex-basis: 100%; }
+.hsp:not(:has(.hsp-b)) { position: absolute; }
+.hsp-b { width: min(100%, 460px); height: 240px; border-radius: var(--r2); overflow: hidden; background: #0C4560; opacity: 0; transition: opacity .3s var(--out); }
+.hsp.on .hsp-b, .hsp.on .paja-c { opacity: 1; }
+.hsu-start:has(.hsp.on) .spin { display: none; }
+@media (max-width: 640px) { .hsp-b { width: 100%; height: 220px; } }

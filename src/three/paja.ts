@@ -4,13 +4,16 @@ import { Color, Euler, Group, Mesh, PerspectiveCamera, Quaternion, Vector3 } fro
 import { frozen, type Play } from './engine';
 import { inOut, mix, out, seg, slab, stageOn, text, V } from './palat';
 
-export type Laji = 'cards' | 'quiz' | 'map' | 'notes';
+export type Laji = 'cards' | 'quiz' | 'map' | 'notes' | 'plan';
 const N = 8, START = 0.45, GAP = 0.5, FLY = 1.05, FULL = START + (N - 1) * GAP + FLY, ROUND = FULL + 1.5;
 const W = [2, 1.8, 2.05, 1.6, 1.95, 1.7, 2, 1.3];
 const LINE = new Color('#B4C7D0'), READ = new Color(V.cyan), BLUE = ['#C6DBE3', V.vaalea];
 
-/** Mihin rivi `i` päätyy: paikka, asento, koko ja väri. */
-const END: Record<Laji, (i: number) => { p: [number, number, number]; r: [number, number, number]; w: number; h: number; d: number; c: string }> = {
+/** Suunnitelma: `D` saraketta, viimeinen on koepäivä. Sarakkeen keskikohta ja leveys. */
+const col = (j: number, D: number) => ({ x: 0.3 + (2.5 / D) * (j + 0.5), w: 2.5 / D });
+
+/** Mihin rivi `i` päätyy: paikka, asento, koko ja väri. `D` = suunnitelman sarakkeet koepäivä mukaan lukien. */
+const END: Record<Laji, (i: number, D: number) => { p: [number, number, number]; r: [number, number, number]; w: number; h: number; d: number; c: string }> = {
   cards: (i) => ({ p: [1.5 + ((i * 7) % 3) * 0.03, -1.6 + i * 0.12, 0.3 + ((i * 5) % 3) * 0.03], r: [-1.16, 0, -0.16 + (((i * 5) % 4) - 1.5) * 0.045], w: 1.85, h: 1.22, d: 0.11, c: BLUE[i % 2] }),
   quiz: (i) => ({ p: [1.02 + (i % 2) * 1.08, 1.32 - (i >> 1) * 0.74, 0.2], r: [0, -0.3, 0], w: 0.96, h: 0.6, d: 0.24, c: [1, 2, 5, 6].includes(i) ? V.cyan : BLUE[0] }),
   map: (i) => {
@@ -18,9 +21,16 @@ const END: Record<Laji, (i: number) => { p: [number, number, number]; r: [number
     return { p: [1.62 + Math.cos(a) * R * 0.98, 0.18 + Math.sin(a) * R * 1.25, i ? 0.1 : 0.3], r: [0, -0.22, 0], w: i ? 0.74 : 1.06, h: i ? 0.4 : 0.56, d: 0.16, c: i ? BLUE[i % 2] : V.cyan };
   },
   notes: (i) => ({ p: [0.62 + (W[i] * 0.86) / 2, 1.0 - i * 0.31, 0.12], r: [0, -0.34, 0], w: W[i] * 0.86, h: 0.12, d: 0.06, c: i % 4 ? V.cyan : V.ink3 }),
+  // rivit putoavat päiväsarakkeisiin vuorotellen; koepäivän sarakkeeseen ei tule töitä
+  plan: (i, D) => {
+    const c = col(i % (D - 1), D);
+    return { p: [c.x, -1.58 + Math.floor(i / (D - 1)) * 0.2, 0.1], r: [0, -0.3, 0], w: c.w * 0.78, h: 0.17, d: 0.4, c: i % 2 ? V.cyan : BLUE[0] };
+  },
 };
 
-export function paja(host: HTMLElement, laji: Laji, title: string, gone: () => void) {
+/** `days` = suunnitelman päivät kokeeseen, koepäivä mukaan lukien (vain 'plan'). */
+export function paja(host: HTMLElement, laji: Laji, title: string, gone: () => void, days = 6) {
+  const D = Math.max(2, Math.min(8, Math.round(days)));
   const w = host.clientWidth, h = host.clientHeight, k = 60, s = stageOn(host, 'paja-c', w, h, k, 6e5), { root, e } = s;
   const cam = new PerspectiveCamera(30, w / h, 60, 2400);
   const far = Math.max(4.75, 6 / (w / h)) / (2 * Math.tan(Math.PI / 12)); // koko kohtaus mahtuu aina
@@ -52,7 +62,19 @@ export function paja(host: HTMLElement, laji: Laji, title: string, gone: () => v
     p.position.set(1.5, 0, 0);
     p.rotation.y = -0.34;
   }
-  const ends = W.map((_, i) => END[laji](i));
+  if (laji === 'plan')
+    for (let j = 0; j < D; j++) {
+      // päivän laatta; koepäivä punainen, ja sen päällä punainen merkki
+      const c = col(j, D), koe = j === D - 1;
+      const plate = add(new Mesh(slab(c.w * 0.86, 0.1, 0.5, 0.045), s.mat(koe ? V.huomio : V.viiva)), goal);
+      plate.position.set(c.x, -1.72, 0.1);
+      plate.rotation.y = -0.3;
+      if (!koe) continue;
+      const flag = add(new Mesh(slab(c.w * 0.5, 0.5, 0.3, 0.1), s.mat(V.huomio)), goal);
+      flag.position.set(c.x, -1.42, 0.1);
+      flag.rotation.y = -0.3;
+    }
+  const ends = W.map((_, i) => END[laji](i, D));
   if (laji === 'notes') ends.forEach((x) => (x.p[2] = 0.05 + (x.p[0] - 1.5) * Math.tan(0.34) + 0.03));
   const parts = ends.map((x) => add(new Mesh(slab(x.w, x.h, x.d, Math.min(x.h * 0.45, 0.17)), s.mat(x.c)), goal));
   if (laji === 'cards')
