@@ -6,13 +6,15 @@ import { CardExport } from '../components/CardExport';
 import { CardImg } from '../components/CardImg';
 import { OccImg } from '../components/Occlusion';
 import { MathText } from '../components/MathText';
-import { useData, type Card, type Data } from '../lib/db';
+import { deleteCards, restoreCard, useData, type Card, type Data } from '../lib/db';
 import { go, href } from '../lib/router';
 import { endOfDay, type Srs } from '../lib/srs';
 import { cardStatus, plural } from '../lib/stats';
 import { pageTitle } from '../lib/title';
 import { LEECH } from './Review';
 import { Ikoni } from '../components/Ikoni';
+import { Drop } from '../components/Drop';
+import { toast } from '../App';
 
 type Filter = 'all' | 'new' | 'due' | 'learn' | 'know' | 'leech' | 'paused';
 type Sort = 'uusin' | 'vanhin' | 'seuraava' | 'unohtuu' | 'aakkos';
@@ -102,6 +104,11 @@ export function CardsPage({ query }: { query: URLSearchParams }) {
     })
     .sort(BY[sort]);
 
+  const removeAll = () => {
+    const old = cards;
+    deleteCards(old.map((c) => c.id));
+    toast(`${plural(old.length, 'kortti', 'korttia')} poistettu.`, { label: 'Kumoa', run: () => old.forEach(restoreCard) });
+  };
   const pick = (f: Filter) => (setFilter(f), setShown(STEP));
   const what = mod ? `${mod.code} ${mod.name}`.trim() : sub ? sub.name : 'Kaikki aineet';
   const many = !mod; // usean moduulin listassa näytetään moduulin tunnus
@@ -123,6 +130,15 @@ export function CardsPage({ query }: { query: URLSearchParams }) {
         <div className="acts">
           <a className="btn ghost" href={href(mod ? `sanasto?moduuli=${mod.id}` : 'sanasto')}><Ikoni n="plus" s={16} /> Sanasto</a>
           <CardExport cards={list} name={`Kortit ${mod?.code ?? sub?.name ?? 'kaikki'}`} tags={[(msub ?? sub)?.code, mod?.code].filter((x): x is string => !!x)} label={list.length < cards.length ? `Vie nämä ${list.length} tekstinä…` : 'Vie tekstinä…'} />
+          {mod && cards.length > 0 && (
+            <Drop btnClass="btn ghost" label="Poista kaikki" title="Poista kurssin kortit">
+              {(close) => (
+                <button className="mi" onClick={() => (removeAll(), close())}>
+                  <b>Poista {plural(cards.length, 'kortti', 'korttia')}</b> <span className="muted">Kaikki kurssin {mod.code || mod.name} kortit ja niiden kertaustiedot. Muistiinpanot säilyvät.</span>
+                </button>
+              )}
+            </Drop>
+          )}
         </div>
       </div>
       <h1 className="h1">
