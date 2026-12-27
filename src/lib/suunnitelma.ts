@@ -27,17 +27,93 @@ export function daysUntil(from: string, exam: string): string[] {
   return out.length ? out : [from];
 }
 
-/** Tekemättömät työt tasaisesti jäljellä oleville päiville, järjestys säilyy. Tehdyt pysyvät paikallaan. */
-export function spread(list: SuunnitelmaTyo[], from: string, exam: string): SuunnitelmaTyo[] {
-  const days = daysUntil(from, exam);
-  const n = list.filter((t) => !t.done && !t.askel).length;
-  let i = 0;
-  // palaavilla on oma päivänsä: vain myöhässä oleva siirtyy. Kokeen jälkeen muita töitä ei enää siirretä.
-  return list.map((t) => (t.done || (!t.askel && exam < from) ? t : t.askel ? (t.day < from ? { ...t, day: from } : t) : { ...t, day: days[Math.floor((i++ * days.length) / n)] }));
+/** Pudotusjärjestys, kun kaikki ei mahdu: 0 = aloitettu (ei koskaan pois), 1 = kokeilematon tai heikko tyyppi, 2 = jo osattu tyyppi. */
+function arvo(list: SuunnitelmaTyo[]) {
+  const last = new Map<string, SuunnitelmaTyo>();
+  for (const t of list) if (t.kind === 'laske' && t.tulos && t.done && (last.get(t.text)?.done ?? -1) < t.done) last.set(t.text, t);
+  const palaa = new Set(list.filter((t) => t.askel && !t.done).map((t) => t.text));
+  const osattu = (text: string) => last.get(text)?.tulos === 'osattu' && !palaa.has(text);
+  const aihe = (a: string) => {
+    const ts = list.filter((t) => t.kind === 'laske' && t.aihe === a);
+    return ts.length > 0 && ts.every((t) => osattu(t.text));
+  };
+  return (t: SuunnitelmaTyo) => (t.blockId || t.vihkoId ? 0 : (t.kind === 'laske' ? osattu(t.text) : aihe(t.aihe)) ? 2 : 1);
 }
 
-/** Onko töitä jäänyt väliin tai koepäivä vaihtunut? */
-export const needsSpread = (s: Suunnitelma, today: string, exam: string) => s.exam !== exam || s.tyot.some((t) => !t.done && t.day < today && (!!t.askel || exam >= today));
+/**
+ * Tekemättömät työt tasaisesti jäljellä oleville päiville, järjestys säilyy. Tehdyt pysyvät paikallaan.
+ * `cap` (ks. perDay): enintään näin monta työtä päivässä, tehdyt ja palaavat mukaan luettuina. Mitä ei mahdu,
+ * merkitään lisätyöksi (lisa): se ei ole päivän töissä, mutta Seuraava tehtävä tarjoaa sitä.
+ * Pois jäävät ensin osatut tyypit, sitten listan loppupää (vaikeammat ja kevyemmät, ks. buildTyot).
+ * Palaava väärin mennyt ja aloitettu tehtävä eivät jää pois koskaan.
+ */
+export function spread(list: SuunnitelmaTyo[], from: string, exam: string, cap = Infinity): SuunnitelmaTyo[] {
+  const max = Math.max(1, cap);
+  const load = new Map<string, number>();
+  const add = (d: string) => load.set(d, (load.get(d) ?? 0) + 1);
+  const room = (d: string) => max - (load.get(d) ?? 0);
+  for (const t of list) {
+    if (t.done) add(isoDay(new Date(t.done)));
+    else if (t.askel && t.day >= from) add(t.day);
+  }
+  const out = list.slice();
+  // palaavilla on oma päivänsä: vain myöhässä oleva siirtyy, ensimmäiseen päivään, jolla on tilaa (myös kokeen jälkeen)
+  list.forEach((t, i) => {
+    if (t.done || !t.askel || t.day >= from) return;
+    let d = from;
+    while (room(d) <= 0) d = plusDays(d, 1);
+    out[i] = { ...t, day: d };
+    add(d);
+  });
+  // kokeen jälkeen muita töitä ei enää siirretä
+  if (exam < from) return out;
+  const days = daysUntil(from, exam);
+  const free = list.flatMap((t, i) => (t.done || t.askel ? [] : [i]));
+  const total = days.reduce((n, d) => n + Math.max(0, room(d)), 0);
+  let keep = new Set(free);
+  if (free.length > total) {
+    const rank = arvo(list);
+    keep = new Set([...free].sort((x, y) => rank(list[x]) - rank(list[y]) || x - y).slice(0, total));
+  }
+  // montako kullekin päivälle: aina sille, jolla on vähiten töitä, tasapelissä aiemmalle
+  const q = days.map(() => 0);
+  const size = (j: number) => (load.get(days[j]) ?? 0) + q[j];
+  for (let k = 0; k < keep.size; k++) {
+    let best = -1;
+    for (let j = 0; j < days.length; j++) if (room(days[j]) - q[j] > 0 && (best < 0 || size(j) < size(best))) best = j;
+    q[best]++;
+  }
+  let j = 0;
+  for (const i of free) {
+    const { lisa: _l, ...t } = list[i];
+    if (!keep.has(i)) {
+      out[i] = list[i].lisa && list[i].day === days.at(-1) ? list[i] : { ...t, day: days.at(-1)!, lisa: true };
+      continue;
+    }
+    while (!q[j]) j++;
+    q[j]--;
+    out[i] = list[i].day === days[j] && !list[i].lisa ? list[i] : { ...t, day: days[j] };
+  }
+  return out;
+}
+
+/**
+ * Päivän katto väliin jääneiden päivien jälkeen. Suunnitelman tavallinen tahti on sen omat työt jaettuna
+ * päiville teosta kokeeseen (vanhasta suunnitelmasta siirretyt tehdyt eivät kuulu tahtiin).
+ * Kiriä saa kaksi työtä päivässä, mutta ei yli PER_DAY:n, jota buildTyot ei muutenkaan ylitä:
+ * enemmän ei yhdessä illassa ehdi kunnolla. Jos tahti on jo tiheämpi (koe lähellä), katto on tahti itse.
+ */
+export function perDay(s: Suunnitelma, exam = s.exam): number {
+  const planned = s.tyot.filter((t) => !t.askel && (!t.done || t.done >= s.at)).length;
+  const normal = Math.max(1, Math.ceil(planned / daysUntil(isoDay(new Date(s.at)), exam).length));
+  return Math.max(normal, Math.min(PER_DAY, normal + 2));
+}
+
+/** Onko töitä jäänyt väliin tai koepäivä vaihtunut? Lisätyöt eivät ole myöhässä. */
+export const needsSpread = (s: Suunnitelma, today: string, exam: string) => s.exam !== exam || s.tyot.some((t) => !t.done && !t.lisa && t.day < today && (!!t.askel || exam >= today));
+
+/** Väliin jääneet työt jäljellä oleville päiville, enintään perDay päivää kohden. */
+export const respread = (s: Suunnitelma, today: string, exam: string): Suunnitelma => ({ ...s, exam, tyot: spread(s.tyot, today, exam, perDay(s, exam)) });
 
 export interface Aihe {
   nimi: string;
@@ -217,31 +293,112 @@ export function applyResult(s: Suunnitelma, id: string, oikein: boolean, today: 
   const t = s.tyot.find((x) => x.id === id);
   if (!t || t.tulos) return s;
   const osattu = oikein && !t.apu;
-  const tyot = s.tyot.map((x) => (x.id === id ? { ...x, done: Date.now(), tulos: osattu ? ('osattu' as const) : ('palaa' as const) } : x));
+  const now = Date.now();
+  const tyot = s.tyot.map((x) => (x.id === id ? { ...x, done: now, muutettu: now, tulos: osattu ? ('osattu' as const) : ('palaa' as const) } : x));
   const askel = osattu ? (t.askel ? t.askel + 1 : 0) : 1;
   if (!askel || askel > VALIT.length) return { ...s, tyot };
   let day = plusDays(today, VALIT[askel - 1]);
   // viimeinen kertaus ehtii vielä ennen koetta
   const last = plusDays(s.exam, -1);
   if (day >= s.exam && last > today) day = last;
-  const p = { askel, taso: taso((t.taso ?? 0) + (osattu ? 1 : oikein ? 0 : -1)), mista: id };
+  const p = { askel, taso: taso((t.taso ?? 0) + (osattu ? 1 : oikein ? 0 : -1)), mista: id, muutettu: now };
   const same = tyot.find((x) => x.askel && !x.done && !x.blockId && x.text === t.text);
-  return { ...s, tyot: same ? tyot.map((x) => (x === same ? { ...x, day: x.day < day ? x.day : day, askel: Math.min(x.askel!, askel), taso: taso(Math.min(x.taso ?? 0, p.taso)) } : x)) : [...tyot, uusi(t, day, p)] };
+  return { ...s, tyot: same ? tyot.map((x) => (x === same ? { ...x, day: x.day < day ? x.day : day, askel: Math.min(x.askel!, askel), taso: taso(Math.min(x.taso ?? 0, p.taso)), muutettu: now } : x)) : [...tyot, uusi(t, day, p)] };
 }
 
-/** Tehtävässä oli virhe: tulos ja siitä syntynyt paluu pois, työ on taas tekemättä. */
-export const undoResult = (s: Suunnitelma, id: string): Suunnitelma => ({
-  ...s,
-  tyot: s.tyot
-    .filter((t) => t.mista !== id || t.done || t.blockId)
-    .map((t) => (t.id === id ? { ...t, done: undefined, tulos: undefined, apu: undefined, blockId: undefined, vihkoId: undefined, ans: undefined } : t)),
-});
+/** Tehtävässä oli virhe: tulos ja siitä syntynyt paluu pois, työ on taas tekemättä. Poistettu paluu kirjataan, ettei synkka tuo sitä takaisin. */
+export const undoResult = (s: Suunnitelma, id: string): Suunnitelma => {
+  const now = Date.now();
+  const pois = s.tyot.filter((t) => t.mista === id && !t.done && !t.blockId);
+  return {
+    ...s,
+    ...(pois.length ? { poistetut: unionPois(s.poistetut, Object.fromEntries(pois.map((t) => [t.id, now]))) } : {}),
+    tyot: s.tyot
+      .filter((t) => !pois.includes(t))
+      .map((t) => (t.id === id ? { ...t, done: undefined, tulos: undefined, apu: undefined, blockId: undefined, vihkoId: undefined, ans: undefined, muutettu: now } : t)),
+  };
+};
+
+/* ---------- uusi suunnitelma ja toisen laitteen suunnitelma ---------- */
+
+/** Poistomerkinnät yhteen, uusin aika voittaa. Avaimet aakkosjärjestyksessä, jotta tulos on joka laitteella sama. */
+export function unionPois(a: Record<string, number> | undefined, b: Record<string, number> | undefined): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const id of [...new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])].sort()) out[id] = Math.max(a?.[id] ?? -Infinity, b?.[id] ?? -Infinity);
+  return out;
+}
+
+/** Viimeisin muutos. Vanhassa datassa ei ole muutosaikaa: silloin tehty-aika. */
+export const tyoAika = (t: SuunnitelmaTyo) => Math.max(t.muutettu ?? 0, t.done ?? 0);
+const tieto = (t: SuunnitelmaTyo) => (t.tulos ? 4 : 0) + (t.done ? 2 : 0) + (t.blockId || t.vihkoId ? 1 : 0);
+
+/** Saman työn kaksi versiota: uudempi, tasapelissä se, jossa on enemmän tietoa. Sama tulos kummassakin järjestyksessä. */
+export function mergeTyo(a: SuunnitelmaTyo, b: SuunnitelmaTyo): SuunnitelmaTyo {
+  const d = tyoAika(a) - tyoAika(b) || tieto(a) - tieto(b);
+  if (d) return d > 0 ? a : b;
+  return JSON.stringify(a) >= JSON.stringify(b) ? a : b;
+}
+
+/** Työ on poistettu tarkoituksella, eikä sitä ole muutettu poiston jälkeen. */
+export const poistettu = (pois: Record<string, number> | undefined, t: SuunnitelmaTyo) => pois?.[t.id] !== undefined && pois[t.id] >= tyoAika(t);
+
+/** Suunnitelma poistomerkintöineen: poistetut työt pois, tyhjä merkintälista jätetään pois. */
+export function withPois(s: Suunnitelma, pois: Record<string, number>, tyot: SuunnitelmaTyo[]): Suunnitelma {
+  const { poistetut: _p, ...rest } = s;
+  return Object.keys(pois).length ? { ...rest, tyot: tyot.filter((t) => !poistettu(pois, t)), poistetut: pois } : { ...rest, tyot };
+}
+
+const norm = (x: string) => x.toLocaleLowerCase('fi').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+/** Sama tyyppi uudessa suunnitelmassa: aihe ja tyyppi ilman kirjainkokoa ja välimerkkejä. Kertaus kuuluu aiheelle. */
+const tyyppi = (t: SuunnitelmaTyo) => `${t.kind}|${norm(t.aihe)}|${t.kind === 'laske' ? norm(t.text) : ''}`;
+const koskematon = (t: SuunnitelmaTyo) => !t.done && !t.tulos && !t.blockId && !t.vihkoId && !t.askel;
+
+/**
+ * Uusi suunnitelma ("Tee uudelleen" tai toisella laitteella tehty), johon vanhasta siirtyy kaikki tehty:
+ * tulokset, aloitetut tehtävät, kertaussivut ja palaavat päivineen ja tasoineen. Tehty tai aloitettu työ
+ * vie uudesta saman tyypin ja tason koskemattoman työn paikan (se kirjataan poistetuksi). Jos tyyppi on
+ * poistunut, sen tehty työ jää historiaksi. Koskemattomat vanhat työt jäävät pois.
+ */
+export function carryOver(old: Suunnitelma | undefined, next: Suunnitelma): Suunnitelma {
+  if (!old) return next;
+  const pois = unionPois(old.poistetut, next.poistetut);
+  const oldById = new Map(old.tyot.map((t) => [t.id, t]));
+  const tyot = next.tyot.map((t) => {
+    const o = oldById.get(t.id);
+    return o ? mergeTyo(o, t) : t;
+  });
+  const ids = new Set(tyot.map((t) => t.id));
+  const extra: SuunnitelmaTyo[] = [];
+  for (const o of old.tyot) {
+    if (ids.has(o.id) || koskematon(o) || poistettu(pois, o)) continue;
+    const i = o.askel ? -1 : tyot.findIndex((t) => koskematon(t) && !oldById.has(t.id) && tyyppi(t) === tyyppi(o) && (t.taso ?? 0) === (o.taso ?? 0));
+    if (i < 0) {
+      extra.push(o);
+      continue;
+    }
+    pois[tyot[i].id] = Math.max(pois[tyot[i].id] ?? -Infinity, tyoAika(tyot[i]));
+    tyot[i] = o;
+  }
+  return withPois(next, unionPois(pois, undefined), [...extra, ...tyot]);
+}
 
 /** Tälle päivälle kuuluvat laskut. Kokeen jälkeen vain palaavat tyypit. */
 export function dueTyot(s: Suunnitelma | undefined, exam: string | undefined, today = isoDay()): SuunnitelmaTyo[] {
   if (!s) return [];
   const e = exam ?? s.exam;
-  return (needsSpread(s, today, e) ? spread(s.tyot, today, e) : s.tyot).filter((t) => t.kind === 'laske' && !t.done && t.day <= today && (!!t.askel || e >= today));
+  return (needsSpread(s, today, e) ? spread(s.tyot, today, e, perDay(s, e)) : s.tyot).filter((t) => t.kind === 'laske' && !t.done && !t.lisa && t.day <= today && (!!t.askel || e >= today));
+}
+
+/** Onko aloitetun tehtävän rivi vielä vihkossa, joka ei ole roskakorissa? */
+export function vihkossa(t: SuunnitelmaTyo, pages: Page[]): boolean {
+  const p = t.blockId ? pages.find((x) => x.id === t.vihkoId && !x.deleted) : undefined;
+  return p ? !!readDoc(p.body)?.blocks.some((b) => b.id === t.blockId) : false;
+}
+
+/** Aloitettu mutta tarkistamaton tehtävä, joka avataan ennen uuden tekemistä: palaava ensin, sitten aiemman päivän. */
+export function kesken(s: Suunnitelma | undefined, pages: Page[] = getData().pages): SuunnitelmaTyo | null {
+  const open = (s?.tyot ?? []).filter((t) => t.kind === 'laske' && !t.done && !t.tulos && vihkossa(t, pages));
+  return open.sort((a, b) => (b.askel ? 1 : 0) - (a.askel ? 1 : 0) || (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))[0] ?? null;
 }
 
 /** Pöllön valitsema seuraava: palaavat, päivän työt, kokeilemattomat ja viimeksi se, jota on laskettu vähiten. */
@@ -288,7 +445,7 @@ const change = (moduleId: string, f: (s: Suunnitelma) => Suunnitelma) => {
   const s = planOf(moduleId);
   if (s) updateModule(moduleId, { suunnitelma: f(s) });
 };
-const patchTyo = (moduleId: string, id: string, p: Partial<SuunnitelmaTyo>) => change(moduleId, (s) => ({ ...s, tyot: s.tyot.map((t) => (t.id === id ? { ...t, ...p } : t)) }));
+const patchTyo = (moduleId: string, id: string, p: Partial<SuunnitelmaTyo>) => change(moduleId, (s) => ({ ...s, tyot: s.tyot.map((t) => (t.id === id ? { ...t, ...p, muutettu: Date.now() } : t)) }));
 export const setDone = (moduleId: string, id: string, done: boolean) => patchTyo(moduleId, id, { done: done ? Date.now() : undefined });
 export const setApu = (moduleId: string, id: string) => {
   if (!planOf(moduleId)?.tyot.find((t) => t.id === id)?.tulos) patchTyo(moduleId, id, { apu: true });
@@ -312,8 +469,10 @@ export async function startTask(m: Module, t: SuunnitelmaTyo, signal?: AbortSign
   const page = own() ?? addPage({ moduleId: m.id, type: 'laskuvihko', title: VIHKON_NIMI });
   const { body, id } = prependTask(isVihko(page.body) ? page.body : '', `${t.text} (${TASOT[t.taso ?? 0].toLowerCase()}): ${task.q}`);
   updatePage(page.id, { body }, 'tekoäly');
-  const made: SuunnitelmaTyo = { ...t, vihkoId: page.id, blockId: id, ans: task.ans, apu: undefined };
-  change(m.id, (s) => ({ ...s, tyot: s.tyot.some((x) => x.id === t.id) ? s.tyot.map((x) => (x.id === t.id ? { ...made, day: x.day } : x)) : [...s.tyot, made] }));
+  const { lisa: _l, ...rest } = t;
+  const made: SuunnitelmaTyo = { ...rest, vihkoId: page.id, blockId: id, ans: task.ans, apu: undefined, muutettu: Date.now() };
+  // lisätyö, joka aloitetaan, kuuluu tälle päivälle
+  change(m.id, (s) => ({ ...s, tyot: s.tyot.some((x) => x.id === t.id) ? s.tyot.map((x) => (x.id === t.id ? { ...made, day: x.lisa ? isoDay() : x.day } : x)) : [...s.tyot, made] }));
   avattu.row = id;
   return page.id;
 }
@@ -348,6 +507,6 @@ export async function startKertaus(m: Module, t: SuunnitelmaTyo, signal?: AbortS
   });
   if (!md.trim()) throw new AiError('Kertausta ei saatu tehtyä. Yritä uudelleen.');
   const page = addPage({ moduleId: m.id, type: 'muistiinpano', title: kertausNimi(t), body: mdToHtml(md.trim()) });
-  change(m.id, (s) => ({ ...s, tyot: s.tyot.map((x) => (x.id === t.id ? { ...x, vihkoId: page.id } : x)) }));
+  change(m.id, (s) => ({ ...s, tyot: s.tyot.map((x) => (x.id === t.id ? { ...x, vihkoId: page.id, muutettu: Date.now() } : x)) }));
   return page.id;
 }

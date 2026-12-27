@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Suunnitelma, SuunnitelmaTyo } from './db';
+import type { Page, Suunnitelma, SuunnitelmaTyo } from './db';
 import { sameAnswer } from './laskuaine';
-import { applyResult, buildTyot, daysUntil, dueTyot, needsSpread, nextTyo, pickTyo, readAiheet, spread, undoResult } from './suunnitelma';
+import { applyResult, buildTyot, carryOver, daysUntil, dueTyot, kesken, needsSpread, nextTyo, perDay, pickTyo, readAiheet, respread, spread, undoResult } from './suunnitelma';
 
 const aihe = (nimi: string, n: number) => ({ nimi, kertaa: 'k', tyypit: Array.from({ length: n }, (_, i) => ({ nimi: `${nimi}${i}`, paino: 1 + (i % 3) })) });
 
@@ -100,6 +100,106 @@ describe('tulokset ja paluu', () => {
     expect(nextTyo(all, E, D)).toMatchObject({ text: 'c', taso: 2 });
     expect(pickTyo(s, 'a', 1, D)?.id).toBe('a');
     expect(pickTyo(s, 'a', 2, D)).toMatchObject({ text: 'a', taso: 2 });
+  });
+});
+
+describe('kesken, uudelleen tehty suunnitelma ja päivän katto', () => {
+  const D = '2026-12-27', E = '2027-01-08';
+  const w = (id: string, p: Partial<SuunnitelmaTyo> = {}): SuunnitelmaTyo => ({ id, day: D, kind: 'laske', aihe: 'A', text: id, taso: 1, ...p });
+  const plan = (...tyot: SuunnitelmaTyo[]): Suunnitelma => ({ at: 0, exam: E, tyot });
+  const vihko = (id: string, blocks: string[], deleted?: number) =>
+    ({ id, moduleId: 'm', type: 'laskuvihko', title: 'Laskuharjoitus', body: JSON.stringify({ app: 'laskuvihko', v: 1, blocks: blocks.map((b) => ({ id: b, type: 'text', html: '' })) }), order: 0, created: 0, updated: 0, deleted }) as Page;
+
+  it('aloitettu ja tarkistamaton avataan ennen uutta, palaava ensin', () => {
+    const s = plan(w('a', { vihkoId: 'v', blockId: 'b1', day: '2026-12-20' }), w('b', { vihkoId: 'v', blockId: 'b2', askel: 1 }), w('c'));
+    expect(kesken(s, [vihko('v', ['b1', 'b2'])])?.id).toBe('b');
+    expect(kesken(s, [vihko('v', ['b1'])])?.id).toBe('a');
+  });
+  it('poistettu rivi, roskakorissa oleva vihko tai tarkistettu: jatketaan normaalisti', () => {
+    const s = plan(w('a', { vihkoId: 'v', blockId: 'b1' }));
+    expect(kesken(s, [vihko('v', ['x'])])).toBeNull();
+    expect(kesken(s, [vihko('v', ['b1'], 5)])).toBeNull();
+    expect(kesken(s, [])).toBeNull();
+    expect(kesken(plan(w('a', { vihkoId: 'v', blockId: 'b1', done: 1, tulos: 'osattu' })), [vihko('v', ['b1'])])).toBeNull();
+    expect(kesken(undefined, [])).toBeNull();
+  });
+
+  it('Tee uudelleen säilyttää tulokset, tasot, paluupäivät ja kesken olevat; poistuneen tyypin historia jää', () => {
+    const old = plan(
+      w('k', { kind: 'kertaa', aihe: 'Lainat', text: 'Kertaa', vihkoId: 'kp' }),
+      w('a0', { aihe: 'Lainat', text: 'Lainan erä', taso: 0, done: 5, tulos: 'osattu' }),
+      w('a1', { aihe: 'Lainat', text: 'Lainan erä', taso: 1, vihkoId: 'v', blockId: 'b' }),
+      w('r', { aihe: 'Lainat', text: 'Lainan erä', taso: 0, askel: 1, day: '2026-12-30', mista: 'a0' }),
+      w('g', { aihe: 'Vanha', text: 'Poistunut', taso: 0, done: 6, tulos: 'palaa' }),
+      w('f', { aihe: 'Vanha', text: 'Poistunut', taso: 1 }),
+    );
+    const next: Suunnitelma = {
+      at: 9,
+      exam: E,
+      tyot: [
+        w('K', { kind: 'kertaa', aihe: 'lainat', text: 'Kertaa uusi' }),
+        w('N0', { aihe: 'lainat', text: 'Lainan  erä.', taso: 0 }),
+        w('N1', { aihe: 'lainat', text: 'Lainan erä', taso: 1 }),
+        w('N2', { aihe: 'lainat', text: 'Lainan erä', taso: 2 }),
+        w('U', { aihe: 'Uusi', text: 'Uusi tyyppi', taso: 0 }),
+      ],
+    };
+    const s = carryOver(old, next);
+    expect(s.tyot.map((t) => t.id)).toEqual(['r', 'g', 'k', 'a0', 'a1', 'N2', 'U']);
+    expect(s.tyot.find((t) => t.id === 'r')).toMatchObject({ day: '2026-12-30', taso: 0, askel: 1 });
+    expect([s.at, Object.keys(s.poistetut ?? {})]).toEqual([9, ['K', 'N0', 'N1']]);
+    expect(JSON.stringify(carryOver(old, s))).toBe(JSON.stringify(s));
+    expect(carryOver(undefined, next)).toBe(next);
+  });
+  it('kumottu paluu ei siirry uuteen suunnitelmaan', () => {
+    const old = { ...plan(w('r', { askel: 1, muutettu: 5 })), poistetut: { r: 7 } };
+    expect(carryOver(old, { at: 9, exam: E, tyot: [] }).tyot).toEqual([]);
+  });
+
+  it('katto päivää kohden: osatut tyypit ja loppupää pois ensin, palaava ja aloitettu jäävät', () => {
+    const from = '2027-01-06';
+    const list = [
+      w('m0', { text: 'M', taso: 0, done: 1, tulos: 'osattu', day: '2027-01-01' }),
+      w('m1', { text: 'M', taso: 1, day: '2027-01-02' }),
+      w('x0', { text: 'X', taso: 0, day: '2027-01-02' }),
+      w('y0', { text: 'Y', taso: 0, day: '2027-01-03' }),
+      w('x1', { text: 'X', taso: 1, day: '2027-01-03' }),
+      w('y1', { text: 'Y', taso: 1, day: '2027-01-04' }),
+      w('s', { text: 'Z', taso: 2, day: '2027-01-04', blockId: 'b' }),
+      w('x2', { text: 'X', taso: 2, day: '2027-01-05' }),
+      w('r1', { text: 'Y', askel: 1, day: '2027-01-03' }),
+    ];
+    const out = spread(list, from, E, 3);
+    expect(out.filter((t) => t.lisa).map((t) => t.id)).toEqual(['m1', 'x2']);
+    for (const d of ['2027-01-06', '2027-01-07']) expect(out.filter((t) => t.day === d && !t.lisa)).toHaveLength(3);
+    expect(out.find((t) => t.id === 'r1')?.day).toBe(from);
+    expect(out[0]).toBe(list[0]);
+    const s = { ...plan(...out), exam: E };
+    expect(needsSpread(s, from, E)).toBe(false);
+    expect(dueTyot(s, E, from).map((t) => t.id)).toEqual(['x0', 'y0', 'r1']);
+    // lisätyö palaa, kun tilaa tulee (koe siirtyy)
+    expect(spread(out, from, '2027-01-10', 3).some((t) => t.lisa)).toBe(false);
+  });
+  it('koe tänään, huomenna tai mennyt', () => {
+    const list = [w('r1', { askel: 1, day: '2027-01-01' }), w('r2', { askel: 2, day: '2027-01-02' }), w('r3', { askel: 1, day: '2027-01-03' }), w('a', { day: '2027-01-02' })];
+    const today = spread(list, E, E, 2);
+    expect(today.map((t) => [t.day, !!t.lisa])).toEqual([[E, false], [E, false], ['2027-01-09', false], [E, true]]);
+    const tomorrow = spread(list, '2027-01-07', E, 2);
+    expect(tomorrow.map((t) => t.day)).toEqual(['2027-01-07', '2027-01-07', E, '2027-01-07']);
+    expect(tomorrow[3].lisa).toBe(true);
+    const past = spread(list, '2027-01-12', E, 2);
+    expect(past.map((t) => t.day)).toEqual(['2027-01-12', '2027-01-12', '2027-01-13', '2027-01-02']);
+    expect(past[3]).toBe(list[3]);
+  });
+  it('katto tulee suunnitelman tahdista', () => {
+    const at = new Date(2026, 11, 27, 12).getTime();
+    const n = (k: number, p: Partial<SuunnitelmaTyo> = {}) => Array.from({ length: k }, (_, i) => w('t' + i, p));
+    expect(perDay({ at, exam: E, tyot: n(30) })).toBe(5);
+    expect(perDay({ at, exam: E, tyot: n(72) })).toBe(6);
+    expect(perDay({ at, exam: E, tyot: n(100) })).toBe(9);
+    // vanhasta suunnitelmasta siirretyt tehdyt ja palaavat eivät kuulu tahtiin
+    expect(perDay({ at, exam: E, tyot: [...n(30), ...n(50, { done: at - 1 }), ...n(9, { askel: 1 })] })).toBe(5);
+    expect(respread({ at, exam: '2027-01-09', tyot: n(30) }, D, E).exam).toBe(E);
   });
 });
 

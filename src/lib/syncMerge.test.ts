@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { stampSettings, type SyncData } from './db';
-import { changedFor, mergeSettings, mergeSnaps } from './syncMerge';
+import { describe, expect, it, vi } from 'vitest';
+import { stampSettings, type Module, type Suunnitelma, type SuunnitelmaTyo, type SyncData } from './db';
+import { applyResult, undoResult } from './suunnitelma';
+import { changedFor, mergePlans, mergeSettings, mergeSnaps } from './syncMerge';
 
 type S = Record<string, unknown>;
 const lists = () => ({ subjects: [], modules: [], pages: [], cards: [], log: [], quizzes: [], folders: [], jaksot: [], versions: [], laksyt: [], opiskelu: [], kysymykset: [] });
@@ -111,5 +112,90 @@ describe('asetusten synkka', () => {
       expect(JSON.stringify(r.stamps)).toBe(JSON.stringify(l.get().stamps));
       expect(changedFor(l.get(), r)).toBe(false);
     }
+  });
+});
+
+describe('harjoitussuunnitelman synkka', () => {
+  const D = '2026-12-27', E = '2027-01-08';
+  const w = (id: string, p: Partial<SuunnitelmaTyo> = {}): SuunnitelmaTyo => ({ id, day: D, kind: 'laske', aihe: 'A', text: id, taso: 0, ...p });
+  const plan = (at: number, tyot: SuunnitelmaTyo[]): Suunnitelma => ({ at, exam: E, tyot });
+  /** A+B = B+A, ja toinen yhdistäminen kummankin kanssa (tai itsensä) ei muuta mitään. */
+  const both = (a: Suunnitelma, b: Suunnitelma) => {
+    const x = mergePlans(a, b)!;
+    const j = JSON.stringify(x);
+    expect(JSON.stringify(mergePlans(b, a))).toBe(j);
+    for (const y of [a, b, x]) {
+      expect(JSON.stringify(mergePlans(x, y))).toBe(j);
+      expect(JSON.stringify(mergePlans(y, x))).toBe(j);
+    }
+    return x;
+  };
+  const ajassa = <T,>(at: number, f: () => T): T => {
+    vi.useFakeTimers();
+    vi.setSystemTime(at);
+    try {
+      return f();
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it('vanha data ilman uusia kenttiä: tulos voittaa tekemättömän, toisen paluu säilyy', () => {
+    const a = plan(1, [w('x', { done: 100, tulos: 'osattu' }), w('y')]);
+    const b = plan(1, [w('x'), w('y', { day: '2026-12-30' }), w('r', { askel: 1 })]);
+    const m = both(a, b);
+    expect(m.tyot.map((t) => t.id)).toEqual(['x', 'y', 'r']);
+    expect(m.tyot[0].tulos).toBe('osattu');
+    expect(m.poistetut).toBeUndefined();
+  });
+  it('eri tehtävien tulokset kahdelta laitteelta säilyvät molemmat', () => {
+    const a = plan(1, [w('x', { done: 100, muutettu: 100, tulos: 'palaa' }), w('y'), w('rx', { askel: 1, muutettu: 100, mista: 'x' })]);
+    const b = plan(1, [w('x'), w('y', { done: 200, muutettu: 200, tulos: 'palaa' }), w('ry', { askel: 1, muutettu: 200, mista: 'y' })]);
+    const m = both(a, b);
+    expect(m.tyot.map((t) => [t.id, t.tulos])).toEqual([['x', 'palaa'], ['y', 'palaa'], ['rx', undefined], ['ry', undefined]]);
+  });
+
+  const tulos = ajassa(100, () => applyResult(plan(1, [w('x')]), 'x', false, D));
+  const kumottu = ajassa(200, () => undoResult(tulos, 'x'));
+  const paluu = tulos.tyot[1];
+  const tehty = ajassa(300, () => applyResult(tulos, paluu.id, true, '2026-12-28'));
+
+  it('kumous voittaa vanhemman tuloksen, eikä kumottu paluu palaa', () => {
+    expect(paluu).toMatchObject({ askel: 1, mista: 'x' });
+    const m = both(tulos, kumottu);
+    expect(m.tyot).toHaveLength(1);
+    expect(m.tyot[0]).toMatchObject({ id: 'x', muutettu: 200 });
+    expect(m.tyot[0].tulos).toBeUndefined();
+    expect(m.poistetut).toEqual({ [paluu.id]: 200 });
+  });
+  it('toisella laitteella kumouksen jälkeen tehty paluu säilyy', () => {
+    const m = both(kumottu, tehty);
+    expect(m.tyot.map((t) => t.id)).toEqual(['x', paluu.id, tehty.tyot[2].id]);
+    expect(m.tyot[0].tulos).toBeUndefined();
+    expect(m.tyot[1].tulos).toBe('osattu');
+  });
+  it('uudelleen tehty suunnitelma: uudemman rakenne, toisen laitteen tulokset mukaan, koskematon ei palaa', () => {
+    const vanha = plan(1, [w('k', { kind: 'kertaa', aihe: 'T', text: 'Kertaa' }), w('x0', { aihe: 'T', text: 'T', done: 100, muutettu: 100, tulos: 'osattu' }), w('x1', { aihe: 'T', text: 'T', taso: 1 })]);
+    const uusi = plan(2, [w('K', { kind: 'kertaa', aihe: 'T', text: 'Kertaa' }), w('n0', { aihe: 'T', text: 'T' }), w('n1', { aihe: 'T', text: 'T', taso: 1 }), w('u', { aihe: 'U', text: 'U' })]);
+    const m = both(vanha, uusi);
+    expect([m.at, m.tyot.map((t) => t.id), m.poistetut]).toEqual([2, ['K', 'x0', 'n1', 'u'], { n0: 0 }]);
+  });
+  it('suunnitelma vain toisella laitteella säilyy', () => {
+    const p = plan(1, [w('x')]);
+    expect(mergePlans(undefined, p)).toBe(p);
+    expect(mergePlans(p, undefined)).toBe(p);
+    expect(mergePlans(undefined, undefined)).toBeUndefined();
+  });
+  it('moduulin muut kentät uudemmasta, suunnitelma tehtävä kerrallaan; toinen kierros ei muuta mitään', () => {
+    const mod = (name: string, suunnitelma: Suunnitelma): Module => ({ id: 'm', subjectId: 's', code: 'MAA9', name, created: 0, suunnitelma });
+    const dev = (m: Module, t: number) => ({ data: { ...lists(), modules: [m], settings: {} }, stamps: { modules: { m: t } }, gone: {} }) as unknown as SyncData;
+    const a = dev(mod('vanha', plan(1, [w('x', { done: 100, muutettu: 100, tulos: 'osattu' }), w('y')])), 100);
+    const b = dev(mod('uusi', plan(1, [w('x'), w('y')])), 200);
+    const r = synk(a, b);
+    const m = r.data.modules[0];
+    expect([m.name, m.suunnitelma?.tyot[0].tulos]).toEqual(['uusi', 'osattu']);
+    expect(JSON.stringify(synk(b, a).data.modules)).toBe(JSON.stringify(r.data.modules));
+    expect(changedFor(r, synk(r, b))).toBe(false);
+    expect(changedFor(r, synk(r, a))).toBe(false);
   });
 });

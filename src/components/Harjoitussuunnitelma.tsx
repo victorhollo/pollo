@@ -4,7 +4,7 @@ import { toast } from '../App';
 import { examDateOf, getData, updateModule, type Data, type Module, type SuunnitelmaTyo } from '../lib/db';
 import { go, href } from '../lib/router';
 import { plural } from '../lib/stats';
-import { avattu, dueTyot, isoDay, kertausSivu, makePlan, needsSpread, nextTyo, pickTyo, setDone, spread, startKertaus, startTask, TASOT } from '../lib/suunnitelma';
+import { avattu, carryOver, dueTyot, isoDay, kertausSivu, kesken, makePlan, needsSpread, nextTyo, pickTyo, respread, setDone, startKertaus, startTask, TASOT, vihkossa } from '../lib/suunnitelma';
 import { AiButton } from './AiKey';
 import { longDay } from './DatePick';
 import { Ikoni } from './Ikoni';
@@ -26,21 +26,22 @@ export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) 
   const plan = m.suunnitelma;
   const today = isoDay();
 
-  // väliin jääneet työt siirtyvät jäljellä oleville päiville
+  // väliin jääneet työt siirtyvät jäljellä oleville päiville, päivää kohden enintään katon verran
   useEffect(() => {
-    if (plan && exam && needsSpread(plan, today, exam)) updateModule(m.id, { suunnitelma: { ...plan, exam, tyot: spread(plan.tyot, today, exam) } });
+    if (plan && exam && needsSpread(plan, today, exam)) updateModule(m.id, { suunnitelma: respread(plan, today, exam) });
   }, [plan, exam, today, m.id]);
 
+  const current = () => getData().modules.find((x) => x.id === m.id)?.suunnitelma;
   const make = async () => {
     if (!exam || busy[m.id]) return;
-    const old = getData().modules.find((x) => x.id === m.id)?.suunnitelma;
+    const old = current();
     setBusy(m.id, 'plan');
     try {
       const next = await makePlan(m, exam);
-      // väärin menneet tyypit palaavat, vaikka suunnitelma tehdään uudelleen
-      const back = getData().modules.find((x) => x.id === m.id)?.suunnitelma?.tyot.filter((t) => t.askel && !t.done) ?? [];
-      updateModule(m.id, { suunnitelma: { ...next, tyot: [...back, ...next.tyot] } });
-      toast(`Harjoitussuunnitelma ${m.code} on valmis.`, old && { label: 'Kumoa', run: () => updateModule(m.id, { suunnitelma: old }) });
+      // tulokset, aloitetut tehtävät ja palaavat siirtyvät uuteen suunnitelmaan (haetaan vasta nyt, ettei odottaessa tehty katoa)
+      updateModule(m.id, { suunnitelma: carryOver(current(), next) });
+      // kumottu suunnitelma saa uuden ajan, jotta synkka pitää sen, ja välissä tehdyt tulokset siirtyvät siihen
+      toast(`Harjoitussuunnitelma ${m.code} on valmis.`, old && { label: 'Kumoa', run: () => updateModule(m.id, { suunnitelma: carryOver(current(), { ...old, at: Date.now() }) }) });
     } catch (e) {
       toast((e as Error).message);
     } finally {
@@ -84,14 +85,24 @@ export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) 
       </section>
     );
 
-  const done = plan.tyot.filter((t) => t.done).length;
-  const n = plan.tyot.length;
-  const now = plan.tyot.filter((t) => t.day === today).sort((a, b) => (b.askel ? 1 : 0) - (a.askel ? 1 : 0));
+  // kesken jäänyt tehtävä avataan vihkosta ennen kuin uusi tehdään
+  const seuraava = () => {
+    const k = kesken(current());
+    if (!k) return void start(nextTyo(plan, exam));
+    avattu.row = k.blockId ?? null;
+    go(`sivu/${k.vihkoId}`);
+  };
+  // päiviin mahtumattomat lisätyöt eivät näy päivien listoissa
+  const tyot = plan.tyot.filter((t) => t.done || !t.lisa);
+  const lisa = plan.tyot.length - tyot.length;
+  const done = tyot.filter((t) => t.done).length;
+  const n = tyot.length;
+  const now = tyot.filter((t) => t.day === today).sort((a, b) => (b.askel ? 1 : 0) - (a.askel ? 1 : 0));
   const types = [...new Set(plan.tyot.filter((t) => t.kind === 'laske').map((t) => t.text))];
   const ownText = types.includes(own.text) ? own.text : (types[0] ?? '');
   const tulokset = plan.tyot.filter((t) => t.tulos && t.done && isoDay(new Date(t.done)) === today);
   const palaa = [...new Set(tulokset.filter((t) => t.tulos === 'palaa').map((t) => t.text))];
-  const days = [...new Set(plan.tyot.map((t) => t.day))].sort().filter((day) => day !== today);
+  const days = [...new Set(tyot.map((t) => t.day))].sort().filter((day) => day !== today);
   const row = (t: SuunnitelmaTyo) => {
     const pages = getData().pages;
     const vihko = pages.find((p) => p.id === t.vihkoId && !p.deleted);
@@ -112,7 +123,7 @@ export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) 
         </label>
         {kertaus ? (
           <a className="btn ghost" href={href(`sivu/${kertaus.page.id}`)}>{kertaus.tehty ? 'Avaa kertaus' : 'Avaa sivu'}</a>
-        ) : t.kind === 'laske' && vihko ? (
+        ) : t.kind === 'laske' && vihko && (t.done || vihkossa(t, pages)) ? (
           <a className="btn ghost" href={href(`sivu/${vihko.id}`)} onClick={() => (avattu.row = t.blockId ?? null)}>Avaa vihko</a>
         ) : (
           !t.done && (
@@ -134,9 +145,10 @@ export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) 
           {what === 'plan' ? 'Tehdään…' : 'Tee uudelleen'}
         </AiButton>
       </div>
-      <div className="ka-bar" aria-hidden="true"><i style={{ width: `${(done / n) * 100}%` }} /></div>
+      <div className="ka-bar" aria-hidden="true"><i style={{ width: `${n ? (done / n) * 100 : 0}%` }} /></div>
       <h3>Tänään</h3>
       {now.length ? <ul className="ka-list">{now.map(row)}</ul> : <p className="small muted">Tälle päivälle ei ole harjoituksia.</p>}
+      {lisa > 0 && <p className="small muted">{plural(lisa, 'harjoitus', 'harjoitusta')} jäi pois, ettei päivään tule liikaa. Saat niitä Seuraava tehtävä -napista, kun päivän työt on tehty.</p>}
       {tulokset.length > 0 && (
         <p className="hsu-tulos" aria-live="polite">
           Tänään laskettu {plural(tulokset.length, 'tehtävä', 'tehtävää')}, osattu {tulokset.length - tulokset.filter((t) => t.tulos === 'palaa').length}.
@@ -144,7 +156,7 @@ export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) 
         </p>
       )}
       <div className="hsu-oma">
-        <AiButton className="btn main" disabled={!!what} run={() => void start(nextTyo(plan, exam))}>
+        <AiButton className="btn main" disabled={!!what} run={seuraava}>
           {what && what !== 'plan' ? <><span className="spin" /> Tehdään…</> : 'Seuraava tehtävä'}
         </AiButton>
         <span className="small muted">tai valitse itse</span>
@@ -164,7 +176,7 @@ export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) 
       {all && days.map((day) => (
         <div key={day}>
           <h3>{longDay(day)}</h3>
-          <ul className="ka-list">{plan.tyot.filter((t) => t.day === day).map(row)}</ul>
+          <ul className="ka-list">{tyot.filter((t) => t.day === day).map(row)}</ul>
         </div>
       ))}
     </section>

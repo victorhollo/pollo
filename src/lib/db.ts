@@ -65,12 +65,18 @@ export interface SuunnitelmaTyo {
   /** työ, jonka tuloksesta paluu syntyi */
   mista?: string;
   done?: number;
+  /** viimeisin opiskelijan muutos (tulos, rasti, aloitus, kumous); synkka valitsee version tämän mukaan */
+  muutettu?: number;
+  /** ei mahtunut päiviin (väliin jääneet päivät): ei päivän töissä, Seuraava tehtävä tarjoaa sitä vasta muiden jälkeen */
+  lisa?: boolean;
 }
 
 export interface Suunnitelma {
   at: number;
   exam: string; // koepäivä, jonka mukaan päivät on jaettu
   tyot: SuunnitelmaTyo[];
+  /** tarkoituksella poistetut työt (id → milloin), ettei toisen laitteen synkka tuo niitä takaisin */
+  poistetut?: Record<string, number>;
 }
 
 export interface KoeKohta {
