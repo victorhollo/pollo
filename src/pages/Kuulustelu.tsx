@@ -126,7 +126,7 @@ export function KuulusteluPage({ query }: { query: URLSearchParams }) {
                   <ScopePick d={d} id="kuu-scope" scope={scope} onPick={setScope} />
                 </div>
                 <div className="row">
-                  <span className="small muted" id="kuu-n">Kysymyksiä</span>
+                  <span className="small" id="kuu-n">Kysymyksiä</span>
                   <div className="seg" role="group" aria-labelledby="kuu-n">
                     {[3, 5, 8].map((x) => (
                       <button key={x} aria-pressed={x === n} aria-label={`${x} kysymystä`} onClick={() => setN(x)}>{x}</button>

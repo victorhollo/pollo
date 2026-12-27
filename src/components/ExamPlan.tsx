@@ -8,6 +8,7 @@ import { href } from '../lib/router';
 import { minutesFor, plural, todayQueue } from '../lib/stats';
 import { type Data, type Subject, updateSettings } from '../lib/db';
 import { pageTitle } from '../lib/title';
+import { KoePaivat } from './KoePaivat';
 
 const when = (n: number) => (n === 0 ? 'tänään' : n === 1 ? 'huomenna' : `${n} pv päästä`);
 
@@ -132,6 +133,7 @@ export function ExamPlan({ d, head }: { d: Data; head?: React.ReactNode }) {
             ))}
           {test && <a className="btn ghost" href={href(`harjoituskoe?moduuli=${u.m.id}`)}>Harjoituskoe</a>}
         </div>
+        <KoePaivat m={u.m} exam={u.date} />
       </li>
     );
   };

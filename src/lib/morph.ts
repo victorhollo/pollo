@@ -47,7 +47,8 @@ export function usePrewarm(soon: boolean) {
   }, [soon]);
 }
 
-export function useMorph<T extends HTMLElement>(kind: Kind, delay = 0) {
+/** `id` erottaa saman sivun samanlaiset kaaviot toisistaan (muuten ne muistaisivat toistensa tiedot). */
+export function useMorph<T extends HTMLElement>(kind: Kind, delay = 0, id = '') {
   const ref = useRef<T>(null);
   const [round, setRound] = useState(0);
   const [can] = useState(() => !calm() && hasGL());
@@ -55,7 +56,7 @@ export function useMorph<T extends HTMLElement>(kind: Kind, delay = 0) {
     const el = ref.current;
     if (!el || !can) return;
     // Sama tieto kuin viimeksi: tavallinen kaavio heti, ilman liikettä ("Uudelleen"-nappi toistaa aina).
-    const key = `pollo.kaavio.${location.hash}.${kind}`, sig = el.textContent ?? '';
+    const key = `pollo.kaavio.${location.hash}.${kind}${id && '.' + id}`, sig = el.textContent ?? '';
     try {
       if (!round && localStorage.getItem(key) === sig) return;
     } catch { /* ei muistia: animoidaan */ }
