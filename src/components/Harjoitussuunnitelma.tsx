@@ -4,7 +4,7 @@ import { toast } from '../App';
 import { examDateOf, getData, updateModule, type Data, type Module, type SuunnitelmaTyo } from '../lib/db';
 import { go, href } from '../lib/router';
 import { plural } from '../lib/stats';
-import { avattu, dueTyot, isoDay, makePlan, needsSpread, nextTyo, pickTyo, setDone, spread, startTask, TASOT } from '../lib/suunnitelma';
+import { avattu, dueTyot, isoDay, kertausSivu, makePlan, needsSpread, nextTyo, pickTyo, setDone, spread, startKertaus, startTask, TASOT } from '../lib/suunnitelma';
 import { AiButton } from './AiKey';
 import { longDay } from './DatePick';
 import { Ikoni } from './Ikoni';
@@ -52,10 +52,10 @@ export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) 
     const at = location.hash;
     setBusy(m.id, t.id);
     try {
-      const page = await startTask(m, t);
+      const page = await (t.kind === 'kertaa' ? startKertaus : startTask)(m, t);
       // jos opiskelija on jo siirtynyt muualle, häntä ei viedä pois
       if (location.hash === at) go(`sivu/${page}`);
-      else toast('Laskutehtävä on valmis.', { label: 'Avaa', run: () => go(`sivu/${page}`) });
+      else toast(t.kind === 'kertaa' ? 'Kertaus on valmis.' : 'Laskutehtävä on valmis.', { label: 'Avaa', run: () => go(`sivu/${page}`) });
     } catch (e) {
       toast((e as Error).message);
     } finally {
@@ -95,7 +95,7 @@ export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) 
   const row = (t: SuunnitelmaTyo) => {
     const pages = getData().pages;
     const vihko = pages.find((p) => p.id === t.vihkoId && !p.deleted);
-    const src = pages.find((p) => p.id === t.pageId && !p.deleted);
+    const kertaus = t.kind === 'kertaa' ? kertausSivu(m, t) : undefined;
     return (
       <li key={t.id} className={'hsu-row' + (t.done ? ' done' : '')}>
         <label>
@@ -110,14 +110,14 @@ export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) 
             </span>
           </span>
         </label>
-        {t.kind === 'kertaa' ? (
-          src && <a className="btn ghost" href={href(`sivu/${src.id}`)}>Avaa sivu</a>
-        ) : vihko ? (
+        {kertaus ? (
+          <a className="btn ghost" href={href(`sivu/${kertaus.page.id}`)}>{kertaus.tehty ? 'Avaa kertaus' : 'Avaa sivu'}</a>
+        ) : t.kind === 'laske' && vihko ? (
           <a className="btn ghost" href={href(`sivu/${vihko.id}`)} onClick={() => (avattu.row = t.blockId ?? null)}>Avaa vihko</a>
         ) : (
           !t.done && (
             <AiButton className="btn" disabled={!!what} run={() => void start(t)}>
-              {what === t.id ? <><span className="spin" /> Tehdään…</> : 'Harjoittele'}
+              {what === t.id ? <><span className="spin" /> Tehdään…</> : t.kind === 'kertaa' ? 'Tee kertaus' : 'Harjoittele'}
             </AiButton>
           )
         )}

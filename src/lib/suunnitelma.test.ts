@@ -102,3 +102,8 @@ describe('tulokset ja paluu', () => {
     expect(pickTyo(s, 'a', 2, D)).toMatchObject({ text: 'a', taso: 2 });
   });
 });
+
+it('pelkät luvut ovat tehtävässä tekstiä, kaavat säilyvät', async () => {
+  const { luvutTekstiksi } = await import('./suunnitelma');
+  expect(luvutTekstiksi('termi on $12$ ja $1{,}5$ ja $40\\,000$ €, $a_2 = 6$, $3$ ja $x$, $$5$$')).toBe('termi on 12 ja 1,5 ja 40 000 €, $a_2 = 6$, 3 ja $x$, $$5$$');
+});

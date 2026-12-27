@@ -52,7 +52,7 @@ export interface SuunnitelmaTyo {
   taso?: 0 | 1 | 2; // perus, soveltava, koetaso
   /** sivu, jolla aihe opetetaan; puuttuu, jos aihe on vain opetussuunnitelmassa */
   pageId?: string;
-  /** laskuvihko, johon tehtävä on tehty */
+  /** laskuvihko, johon tehtävä on tehty; kertaa-työssä tehty kertaussivu */
   vihkoId?: string;
   /** tehtävän ensimmäinen rivi vihkossa ja kahdesti laskettu vastaus */
   blockId?: string;

@@ -49,6 +49,7 @@ Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi l
 - `ai.ts`: Gemini aina virtana; 25 s ilman vastausta → seuraava malli. Ilmaisraja 20 pyyntöä/pv kummallakin paremmalla mallilla (tehtävä = 2 pyyntöä), sitten flash-lite. Oikean tekoälyn testi `~/pollo-tests/oikea.cjs` (avain `~/.gemini-testi`, poistettu).
 
 ## Harjoitussuunnitelma (27.12., julkaistu)
+- Kertaa-rivi: oma muistiinpano → Avaa sivu, muuten **Tee kertaus** (tekoäly tekee muistiinpanon "Kertaus: aihe") → Avaa kertaus. Laskuvihkoon ei linkitetä. Testi `~/pollo-tests/kertaus.cjs`.
 - Laskuaineen moduulin sivulla: tekoäly lukee koko materiaalin (pitkä osissa), koealueen ja opetussuunnitelman (`lopsSisallot.ts`, ePerusteet, MAA/MAB/MAY/FY/KE) ja antaa aiheet ja tehtävätyypit. Päivät jakaa sovellus (`spread`, `buildTyot` tiedostossa `suunnitelma.ts`), väliin jääneet siirtyvät itse. Data: `Module.suunnitelma`.
 - "Harjoittele" tekee tehtävän vihkoon "Laskuharjoitus"; tekoäly laskee sen kahdesti ja erilaiset vastaukset hylätään (`sameAnswer`, vain pyöristysero sallittu).
 - Laskuvihkon korteilla oma ohje (menetelmät, ei tuloksia); vihkot eivät ole mukana moduulin "Kortit tekoälyllä" -napissa. Sivun kortit saa poistettua kerralla (Muut tavat).

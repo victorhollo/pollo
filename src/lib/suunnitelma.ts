@@ -4,7 +4,7 @@ import { AiError, ask, chunks, LANG, loadAi, parseJson, PROVIDERS, type TaskVari
 import { addPage, getData, livePages, uid, updateModule, updatePage, type Module, type Page, type Suunnitelma, type SuunnitelmaTyo } from './db';
 import { laskuaine, sameAnswer, TARKISTUS_OHJE, TEHTAVA_OHJE } from './laskuaine';
 import { LASKU_OHJE, vastaus } from './lasku';
-import { noteMd } from './note';
+import { mdToHtml, noteMd } from './note';
 import { pageTitle } from './title';
 import { blockText, isVihko, prependTask, readDoc, vihkoText, type MbBlock } from './vihko';
 
@@ -123,10 +123,10 @@ Saat opetussuunnitelman sisällöt, opettajan koealueen ja opiskelijan koko mate
 - Jokaisen opetussuunnitelman keskeisen sisällön pitää olla mukana, vaikka sitä ei olisi materiaalissa. Jos koealue on annettu, ota mukaan vain siihen kuuluvat asiat.
 - Tehtävätyyppi kertoo, mitä lasketaan, ei yksittäistä tehtävää eikä sen lukuja. Hyvä: "Lainan kuukausierä tasaerälainassa". Huono: "Laske 5 · 2".
 - Yhdistä samanlaiset. 3–8 aihetta, jokaisessa 1–5 tehtävätyyppiä. Kokeeseen on ${days} ${days === 1 ? 'päivä' : 'päivää'}.
-- "sivu" on sen sivun numero, jolla aihe opetetaan, tai null, jos aihe ei ole materiaalissa.
+- "sivu" on sen sivun numero, joka käsittelee juuri tätä aihetta, tai null, jos sellaista ei ole. Valitse ensisijaisesti sivu, jolla aihe opetetaan (muistiinpano tai materiaali), ei laskuvihkoa. Älä merkitse sivua, joka vain sivuaa aihetta.
 - "kertaa" on yksi lyhyt kehotus: mitkä kaavat ja käsitteet kerrataan ennen laskemista.
 - "paino" on 1–3: 3 = lähes varmasti kokeessa.
-- Kirjoita nimet tavallisena tekstinä ilman kaavoja.
+- Kirjoita nimet tavallisena tekstinä ilman kaavoja, oikealla suomella ä- ja ö-kirjaimineen. Lukujonossa on jäseniä, ei termejä.
 Vastaa vain JSONina: {"aiheet":[{"nimi":"…","sivu":1,"kertaa":"…","tyypit":[{"nimi":"…","paino":3}]}]}`,
       user: `Moduuli: ${m.code} ${m.name}
 
@@ -162,6 +162,9 @@ const luettu = <T extends object>(t: string): Partial<T> => {
   }
 };
 
+/** Pelkkä luku kaavana ($12$, $1{,}5$) tavalliseksi tekstiksi: kaava jättäisi vihkossa sen ympärille turhat välit. */
+export const luvutTekstiksi = (q: string) => q.replace(/(?<![$\\])\$(-?\d+(?:(?:\{,\}|,|\\,| )\d+)*)\$(?!\$)/g, (_, n: string) => n.replace(/\{,\}/g, ',').replace(/\\,/g, ' ').replace(/^-/, '−'));
+
 /** Uusi tehtävä, jonka tekoäly on laskenut kahdesti. Jos vastaukset eroavat, tehtävä hylätään. */
 export async function makeTask(m: Module, t: SuunnitelmaTyo, source: string, earlier: string, signal?: AbortSignal): Promise<TaskVariant> {
   const aine = aineOf(m) ?? 'MA';
@@ -193,7 +196,7 @@ Vastaa vain JSONina: {"vaiheet":["…"],"ans":"pelkkä lopullinen vastaus yksikk
         user: q,
       }),
     );
-    if (sameAnswer(ans, vastaus(again) ?? '', aine)) return { q, steps: [], ans };
+    if (sameAnswer(ans, vastaus(again) ?? '', aine)) return { q: luvutTekstiksi(q), steps: [], ans };
   }
   throw new AiError('Tekoäly ei saanut tehtävästä kahdesti samaa vastausta, joten sitä ei näytetä. Yritä uudelleen.');
 }
@@ -312,5 +315,39 @@ export async function startTask(m: Module, t: SuunnitelmaTyo, signal?: AbortSign
   const made: SuunnitelmaTyo = { ...t, vihkoId: page.id, blockId: id, ans: task.ans, apu: undefined };
   change(m.id, (s) => ({ ...s, tyot: s.tyot.some((x) => x.id === t.id) ? s.tyot.map((x) => (x.id === t.id ? { ...made, day: x.day } : x)) : [...s.tyot, made] }));
   avattu.row = id;
+  return page.id;
+}
+
+/* ---------- kertaus ennen laskemista ---------- */
+
+const kertausNimi = (t: SuunnitelmaTyo) => `Kertaus: ${t.aihe}`;
+
+/** Sivu, jolta aihe kerrataan: tehty kertaus tai oma muistiinpano. Laskuvihko ei käy, koska siinä on vain laskuja. */
+export function kertausSivu(m: Module, t: SuunnitelmaTyo, pages = livePages(getData())): { page: Page; tehty: boolean } | undefined {
+  const own = pages.find((p) => p.id === t.vihkoId) ?? pages.find((p) => p.moduleId === m.id && p.type === 'muistiinpano' && p.title === kertausNimi(t));
+  if (own) return { page: own, tehty: true };
+  const src = pages.find((p) => p.id === t.pageId && (p.type === 'muistiinpano' || p.type === 'materiaali'));
+  return src && { page: src, tehty: false };
+}
+
+/** Tekee aiheesta lyhyen kertaussivun moduuliin ja palauttaa sen. */
+export async function startKertaus(m: Module, t: SuunnitelmaTyo, signal?: AbortSignal): Promise<string> {
+  const src = livePages(getData()).find((p) => p.id === t.pageId);
+  const tyypit = [...new Set(m.suunnitelma?.tyot.filter((x) => x.kind === 'laske' && x.aihe === t.aihe).map((x) => x.text))];
+  const ops = await curriculum(m.code);
+  const md = await ask({
+    signal,
+    maxTokens: 4000,
+    system: `Teet lukiolaiselle lyhyen kertaussivun yhdestä aiheesta ennen kuin hän alkaa laskea. ${LANG}
+- Pysy vain annetussa aiheessa. Käytä lukion oppikirjojen vakiintuneita kaavoja ja merkintöjä. Jos opiskelijan vihkossa on samasta aiheesta merkintöjä, käytä niitä, mutta jätä muut aiheet pois.
+- Rakenne: "## Käsitteet" (lyhyet selitykset luettelona), "## Kaavat" (jokainen kaava omalla rivillään, sen alla mitä kirjaimet tarkoittavat ja milloin kaavaa käytetään) ja "## Näin tunnistat tehtävän" (jokaisesta tehtävätyypistä: mistä sen tunnistaa, mikä kaava ja miten luvut sijoitetaan) ja "## Tavalliset virheet" (2–4 kohtaa).
+- Älä laske lukuarvoja valmiiksi: näytä esimerkeissä vain sijoitus kaavaan.
+- Kaavat LaTeXina: $…$ tekstin seassa, $$…$$ omalla rivillään.
+- Enintään noin 350 sanaa. Vastaa vain sivun sisällöllä Markdownina, ilman pääotsikkoa ja johdantoa.`,
+    user: `Kurssi: ${m.code} ${m.name}\nAihe: ${t.aihe}\nKerrattava: ${t.text}\nTehtävätyypit:\n${tyypit.map((x) => '- ' + x).join('\n')}${ops && `\n\nKurssin opetussuunnitelma:\n${ops}`}${src ? `\n\nOpiskelijan vihko:\n${noteMd(src.body).slice(0, 6000)}` : ''}`,
+  });
+  if (!md.trim()) throw new AiError('Kertausta ei saatu tehtyä. Yritä uudelleen.');
+  const page = addPage({ moduleId: m.id, type: 'muistiinpano', title: kertausNimi(t), body: mdToHtml(md.trim()) });
+  change(m.id, (s) => ({ ...s, tyot: s.tyot.map((x) => (x.id === t.id ? { ...x, vihkoId: page.id } : x)) }));
   return page.id;
 }
