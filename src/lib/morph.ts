@@ -54,7 +54,18 @@ export function useMorph<T extends HTMLElement>(kind: Kind, delay = 0) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || !can) return;
+    // Sama tieto kuin viimeksi: tavallinen kaavio heti, ilman liikettä ("Uudelleen"-nappi toistaa aina).
+    const key = `pollo.kaavio.${location.hash}.${kind}`, sig = el.textContent ?? '';
+    try {
+      if (!round && localStorage.getItem(key) === sig) return;
+    } catch { /* ei muistia: animoidaan */ }
     let stop = () => {}, off = false, late = 0;
+    const seen = () => {
+      try {
+        localStorage.setItem(key, sig);
+      } catch { /* ei haittaa */ }
+      show();
+    };
     const show = () => {
       if (off) return;
       off = true;
@@ -67,7 +78,7 @@ export function useMorph<T extends HTMLElement>(kind: Kind, delay = 0) {
       import('../three/morph').then((m) => {
         if (off) return;
         clearTimeout(late);
-        stop = m.play(el, kind, delay, show); // lukee ensin värit ja mitat tavallisesta kaaviosta
+        stop = m.play(el, kind, delay, seen); // lukee ensin värit ja mitat tavallisesta kaaviosta
         if (!off) el.dataset.m3 = 'on';
       }).catch(show);
     });

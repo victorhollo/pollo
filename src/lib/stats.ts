@@ -256,12 +256,7 @@ export function examLabel(date?: string): string | null {
   return n === 0 ? 'Koe tänään' : n === 1 ? 'Koe huomenna' : `Koe ${n} pv päästä`;
 }
 
-/** Kaavion animaatio vain, kun sen tieto on muuttunut edellisestä näytöstä: `isNew` renderissä, `remember` efektissä. */
-const seenSig = new Map<string, string>();
-export const isNew = (key: string, sig: string) => seenSig.get(key) !== sig;
-export const remember = (key: string, sig: string) => void seenSig.set(key, sig);
-
-export const plural =(n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Keskimääräinen arvioitu muistaminen (0–1) korteista, joita on kerrattu; null jos ei yhtään. */
 export function memory(cards: Card[], at = Date.now()): number | null {

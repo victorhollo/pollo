@@ -1,12 +1,11 @@
 // Viikkokooste: viimeiset 7 päivää lukuina ja seuraavat 7 päivää päivä kerrallaan.
-import { useEffect } from 'react';
 import { useData } from '../lib/db';
 import { hmin } from '../lib/focus';
 import { shortDay } from '../lib/laksyt';
 import { href } from '../lib/router';
 import { SubTabs } from '../components/ui';
 import { useMorph } from '../lib/morph';
-import { isNew, minutesFor, plural, remember } from '../lib/stats';
+import { minutesFor, plural } from '../lib/stats';
 import { Luku } from './Tilastot';
 import { pageTitle } from '../lib/title';
 import { groupEmpty, viikko } from '../lib/viikko';
@@ -21,12 +20,9 @@ const wds = (t: number) => new Date(t).toLocaleDateString('fi-FI', { weekday: 's
 function Paivat({ week }: { week: { t: number; n: number }[] }) {
   const m3 = useMorph<HTMLOListElement>('decks');
   const max = Math.max(...week.map((x) => x.n));
-  const sig = week.map((x) => x.n).join(',');
-  const fresh = isNew('viikko-paivat', sig); // sama tieto kuin viimeksi: ei liikettä
-  useEffect(() => remember('viikko-paivat', sig), [sig]);
   if (max <= 0) return null; // ei koskaan tyhjää kaaviota
   return (
-    <ol className="ti-fc vk-fc" ref={fresh ? m3.ref : undefined}>
+    <ol className="ti-fc vk-fc" ref={m3.ref}>
       {week.map((x, i) => (
         <li key={x.t} className={i === 6 ? 'now' : ''}>
           <span className="sr">{`${i === 6 ? 'Tänään' : wd(x.t)}: ${plural(x.n, 'vastaus', 'vastausta')}`}</span>
