@@ -6,16 +6,18 @@ export type Aine = 'MA' | 'FY' | 'KE';
 export const laskuaine = (code = ''): Aine | null => (/^MA[ABY]?$/i.test(code) ? 'MA' : /^FY$/i.test(code) ? 'FY' : /^KE$/i.test(code) ? 'KE' : null);
 
 const KE_MERKIT = 'Kirjoita kemialliset kaavat $\\mathrm{H_2O}$ ja reaktioyhtälöt $\\mathrm{2H_2 + O_2} \\rightarrow \\mathrm{2H_2O}$. Älä käytä \\ce-komentoa.';
+const KULMA_TEHTAVA = 'Jos tehtävässä on kulma, kerro, annetaanko se asteina vai radiaaneina, ja kirjoita kulmat aina yksikön kanssa (30° tai 0,52 rad).';
+const KULMA_TARKISTUS = 'Kulman saa antaa asteina tai radiaaneina, jos tehtävä ei vaadi tiettyä: 30° = π/6 rad. Radiaanit saa jättää ilman yksikköä, asteita ei. Tarkista, että laskin on oikeassa kulmatilassa.';
 
 export const TEHTAVA_OHJE: Record<Aine, string> = {
-  MA: 'Pyydä vastaus tarkkana arvona tai kerro pyöristystarkkuus. Lainoissa ja talletuksissa kerro yksiselitteisesti, onko korko vuotuinen nimelliskorko (kuukausikorko = korko / 12) vai todellinen vuosikorko, ja kuinka usein korko lisätään tai lyhennys maksetaan.',
-  FY: 'Anna lähtöarvot yksiköineen ja kaikki tarvittavat vakiot. Kerro, missä yksikössä vastaus annetaan. Osassa tehtävistä pitää muuntaa yksikköjä. Vastauksen merkitsevät numerot lähtöarvojen mukaan.',
-  KE: `Anna tarvittavat moolimassat ja vakiot sekä lähtöarvot yksiköineen. Kerro, missä yksikössä vastaus annetaan. Reaktioyhtälö kertoimineen pienimmillä kokonaisluvuilla ja oikeilla varauksilla. Jos laskussa tarvitaan reaktioyhtälö, opiskelija tasapainottaa sen itse. ${KE_MERKIT}`,
+  MA: `Pyydä vastaus tarkkana arvona tai kerro pyöristystarkkuus. Lainoissa ja talletuksissa kerro yksiselitteisesti, onko korko vuotuinen nimelliskorko (kuukausikorko = korko / 12) vai todellinen vuosikorko, ja kuinka usein korko lisätään tai lyhennys maksetaan. ${KULMA_TEHTAVA}`,
+  FY: `Anna lähtöarvot yksiköineen ja kaikki tarvittavat vakiot. Kerro, missä yksikössä vastaus annetaan. Osassa tehtävistä pitää muuntaa yksikköjä. Vastauksen merkitsevät numerot lähtöarvojen mukaan. ${KULMA_TEHTAVA}`,
+  KE: `Anna tarvittavat moolimassat ja vakiot sekä lähtöarvot yksiköineen. Kerro, missä yksikössä vastaus annetaan. Reaktioyhtälö kertoimineen pienimmillä kokonaisluvuilla ja oikeilla varauksilla. Jos laskussa tarvitaan reaktioyhtälö, opiskelija tasapainottaa sen itse. ${KULMA_TEHTAVA} ${KE_MERKIT}`,
 };
 export const TARKISTUS_OHJE: Record<Aine, string> = {
-  MA: '',
-  FY: 'Fysiikan tehtävä: tarkista suureyhtälö, yksikönmuunnokset ja etumerkit. Vastauksesta puuttuva tai väärä yksikkö on virhe. Merkitsevistä numeroista huomauta, mutta ne eivät yksin tee vastausta vääräksi, jos ero on enintään yksi numero.',
-  KE: `Kemian tehtävä: tarkista reaktioyhtälön kertoimet ja varaukset, ainemääräsuhteet, rajoittava tekijä ja yksiköt. Vastauksesta puuttuva yksikkö on virhe. Merkitsevistä numeroista vain huomauta. ${KE_MERKIT}`,
+  MA: KULMA_TARKISTUS,
+  FY: `Fysiikan tehtävä: tarkista suureyhtälö, yksikönmuunnokset ja etumerkit. Vastauksesta puuttuva tai väärä yksikkö on virhe. Merkitsevistä numeroista huomauta, mutta ne eivät yksin tee vastausta vääräksi, jos ero on enintään yksi numero. ${KULMA_TARKISTUS}`,
+  KE: `Kemian tehtävä: tarkista reaktioyhtälön kertoimet ja varaukset, ainemääräsuhteet, rajoittava tekijä ja yksiköt. Vastauksesta puuttuva yksikkö on virhe. Merkitsevistä numeroista vain huomauta. ${KULMA_TARKISTUS} ${KE_MERKIT}`,
 };
 
 /* ---------- vastausten vertailu ---------- */
@@ -43,8 +45,9 @@ export function numbers(s: string): Luku[] {
 export type Vertailu = 'sama' | 'eri' | 'epäselvä';
 
 /** Yksikkö SI-perusyksiköissä: kerroin ja laadut, esim. km/h = 1/3,6 · m/s. */
-interface Yksikko { f: number; d: Record<string, number> }
+interface Yksikko { f: number; d: Record<string, number>; /** pelkkä kulmayksikkö (° tai rad) */ kulma?: true }
 const U = (f: number, d: Record<string, number> = {}): Yksikko => ({ f, d });
+const KULMA = (f: number): Yksikko => ({ f, d: {}, kulma: true });
 const PAINE = { kg: 1, m: -1, s: -2 }, ENERGIA = { kg: 1, m: 2, s: -2 }, EURO = { '€': 1 };
 const YKSIKOT: Record<string, Yksikko> = {
   m: U(1, { m: 1 }), g: U(1e-3, { kg: 1 }), t: U(1e3, { kg: 1 }), u: U(1.66054e-27, { kg: 1 }),
@@ -53,7 +56,7 @@ const YKSIKOT: Record<string, Yksikko> = {
   N: U(1, { kg: 1, m: 1, s: -2 }), Pa: U(1, PAINE), bar: U(1e5, PAINE), atm: U(101325, PAINE),
   J: U(1, ENERGIA), Nm: U(1, ENERGIA), eV: U(1.602176634e-19, ENERGIA), cal: U(4.184, ENERGIA), Wh: U(3600, ENERGIA),
   W: U(1, { kg: 1, m: 2, s: -3 }), C: U(1, { A: 1, s: 1 }), V: U(1, { kg: 1, m: 2, s: -3, A: -1 }), Ω: U(1, { kg: 1, m: 2, s: -3, A: -2 }), T: U(1, { kg: 1, s: -2, A: -1 }),
-  '%': U(0.01), '‰': U(0.001), '°': U(Math.PI / 180), rad: U(1),
+  '%': U(0.01), '‰': U(0.001), '°': KULMA(Math.PI / 180), aste: KULMA(Math.PI / 180), astetta: KULMA(Math.PI / 180), rad: KULMA(1),
   '€': U(1, EURO), e: U(1, EURO), eur: U(1, EURO), euro: U(1, EURO), euroa: U(1, EURO), snt: U(0.01, EURO), senttiä: U(0.01, EURO),
 };
 const ETULIITE: Record<string, number> = { G: 1e9, M: 1e6, k: 1e3, h: 1e2, d: 1e-1, c: 1e-2, m: 1e-3, µ: 1e-6, μ: 1e-6, u: 1e-6, n: 1e-9 };
@@ -198,6 +201,8 @@ interface Arvo {
   /** tarkka lauseke, kuten 2/3 tai e^3 - 1 */
   exact: boolean;
   unit: Yksikko | string | null;
+  /** lausekkeessa on π: ilman yksikköä kulma on silloin radiaaneina */
+  pi: boolean;
 }
 
 const MATH = /^(?:e|pi|sqrt|ln|log|lg|exp|sin|cos|tan|asin|acos|atan|abs)$/;
@@ -205,7 +210,7 @@ const MATH = /^(?:e|pi|sqrt|ln|log|lg|exp|sin|cos|tan|asin|acos|atan|abs)$/;
 /** Yksi vastaus, esim. "x = 2", "noin 1234,6 euroa" tai "72 km/h = 20 m/s" (viimeinen yhtäsuuruus ratkaisee). */
 function arvo(item: string): Arvo {
   const raw = item.replace(/\s+/g, '').replace(/\.$/, '').toLowerCase();
-  const none: Arvo = { v: null, raw, res: 0, nollat: 0, sig: 0, exact: false, unit: null };
+  const none: Arvo = { v: null, raw, res: 0, nollat: 0, sig: 0, exact: false, unit: null, pi: false };
   if (/[<>≤≥≠±∓]/.test(item) || /\d[eE][+-]?\d/.test(raw)) return none; // "2e-3" voi olla kymmenpotenssi tai Neperin luku
   let s = item.split(/=|≈/).at(-1)!.replace(/^[\s*]+|[\s.:]+$/g, '');
   // johdantosanat pois: "noin", "n."
@@ -234,10 +239,10 @@ function arvo(item: string): Arvo {
   );
   if (v === null) return none;
   const lit = expr.replace(/\s/g, '').match(/^[+-]?(\d+)(?:\.(\d+))?(?:\*10\^\(?([+-]?\d+)\)?)?$/);
-  if (!lit) return { v, raw, res: 0, nollat: 0, sig: Infinity, exact: true, unit: yksikko(s.slice(cut)) };
+  if (!lit) return { v, raw, res: 0, nollat: 0, sig: Infinity, exact: true, unit: yksikko(s.slice(cut)), pi: /\bpi\b/.test(expr) };
   const [, whole, frac = '', exp = '0'] = lit;
   const digits = (whole + frac).replace(/^0+/, '');
-  return { v, raw, res: 10 ** (Number(exp) - frac.length), nollat: !frac && /0$/.test(digits) ? 10 ** (Number(exp) + digits.match(/0+$/)![0].length) : 0, sig: frac ? digits.length : digits.replace(/0+$/, '').length, exact: false, unit: yksikko(s.slice(cut)) };
+  return { v, raw, res: 10 ** (Number(exp) - frac.length), nollat: !frac && /0$/.test(digits) ? 10 ** (Number(exp) + digits.match(/0+$/)![0].length) : 0, sig: frac ? digits.length : digits.replace(/0+$/, '').length, exact: false, unit: yksikko(s.slice(cut)), pi: false };
 }
 
 /** Kahden luvun vertailu. Karkeampi luku saa olla toisen oikein pyöristetty arvo, kun siinä on vähintään kaksi merkitsevää numeroa. */
@@ -265,6 +270,17 @@ function arvot(o: Arvo, k: Arvo, aine: Aine): Vertailu {
     return r === 'eri' ? 'epäselvä' : r;
   }
   if (uo && uk) return samaLaatu(uo, uk) ? luvut(o, k, uo.f, uk.f, aine) : 'eri';
+  const u = uo ?? uk;
+  if (u?.kulma) {
+    // π-lauseke ilman yksikköä on radiaaneina: π/6 = 30°. Pelkkä luku voi olla asteina, joten 30 ja 30 rad eivät ole varmasti sama.
+    if ((uo ? k : o).pi) return luvut(o, k, uo?.f ?? 1, uk?.f ?? 1, aine);
+    if (u.f === 1) return 'epäselvä';
+  }
+  if (!u && o.pi !== k.pi) {
+    // 30 ja π/6: ehkä asteet ilman merkkiä
+    const r = luvut(o, k, 1, 1, aine);
+    return r === 'eri' && luvut(o, k, o.pi ? 1 : Math.PI / 180, k.pi ? 1 : Math.PI / 180, aine) === 'sama' ? 'epäselvä' : r;
+  }
   // yksikkö puuttuu toiselta: verrataan kirjoitettuja lukuja, ja kerrannaisyksikön (kPa, %) kanssa ero jää epäselväksi
   const r = luvut(o, k, 1, 1, aine);
   return r === 'eri' && (uo ?? uk ?? U(1)).f !== 1 ? 'epäselvä' : r;
@@ -439,9 +455,31 @@ export function answerFacts(text: string, ans: string, aine: Aine): string {
   return '- Opiskelijan vastaus on OIKEIN, myös yksikkö. Ensimmäinen rivi on "**Oikein**".';
 }
 
+/**
+ * Tarkista ratkaisu -sivu: opiskelijan vastaus (Vastaus-rivi, muuten viimeinen rivi) kirjan vastaukseen.
+ * Tieto tekoälylle. Tyhjä, jos vastausta ei löydy tai vertailu on epäselvä. Kirjankin vastaus voi olla väärin.
+ */
+export function bookFacts(own: string, book: string, aine: Aine): { r: Vertailu | null; text: string } {
+  const a = ownAnswerText(own) || (own.trim().split('\n').at(-1) ?? '').trim();
+  if (!a || !book.trim()) return { r: null, text: '' };
+  const r = compareAnswers(a, book, aine);
+  if (r === 'eri') return { r, text: '- Opiskelijan vastaus EROAA kirjan vastauksesta. Etsi ensimmäinen kohta, joka on väärin. Jos huolellisesta ratkaisusta ei löydy virhettä, kirjan vastaus voi olla väärin: sano silloin se suoraan.' };
+  if (r !== 'sama') return { r, text: '' };
+  const u = yksikoita(a, book);
+  if (aine !== 'MA' && u.own < u.key) return { r, text: '- Vastauksen lukuarvo on sama kuin kirjassa, mutta siitä PUUTTUU YKSIKKÖ.' };
+  return { r, text: '- Opiskelijan vastaus on sama kuin kirjan vastaus. Tarkista silti välivaiheet.' };
+}
+
+/** Montako yksiköllistä lukua. Jos avaimessa on kulma, π-lauseke ilman yksikköä käy radiaaneina. */
+const yksikoita = (own: string, ans: string) => {
+  const key = osat(ans).flatMap((p) => p.items.map(arvo));
+  const kulma = key.some((x) => typeof x.unit === 'object' && !!x.unit?.kulma);
+  const n = (xs: Arvo[]) => xs.filter((x) => x.v !== null && (x.unit !== null || (kulma && x.pi))).length;
+  return { own: n(osat(own).flatMap((p) => p.items.map(arvo))), key: n(key) };
+};
 const unitMissing = (text: string, ans: string, aine: Aine) => {
-  const units = (s: string) => osat(s).flatMap((p) => p.items.map(arvo)).filter((x) => x.v !== null && x.unit !== null).length;
-  return aine !== 'MA' && units(ownAnswerText(text)) < units(ans);
+  const u = yksikoita(ownAnswerText(text), ans);
+  return aine !== 'MA' && u.own < u.key;
 };
 
 /** Vastaus-rivi on varmasti sama kuin tehtävän vastaus, yksikköä myöten: tulos kirjataan ilman tekoälyä. */

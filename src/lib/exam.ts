@@ -109,7 +109,7 @@ export function readiness(d: Data, m: Module, date: string) {
   const recall = w ? sum / w : 0;
   const cardValue = cards.length ? 0.75 * recall + 0.25 * coverage : 0;
   // harjoitussuunnitelman laskut: osattu = 1, palaa = 0,5, tekemättä = 0
-  const calcs = (m.suunnitelma?.tyot ?? []).filter((t) => t.kind === 'laske');
+  const calcs = (m.suunnitelma?.tyot ?? []).filter((t) => t.kind === 'laske' && !t.yllapito);
   const calcValue = calcs.length ? calcs.reduce((a, t) => a + (t.done || t.blockId ? (t.tulos === 'palaa' ? 0.5 : t.tulos === 'osattu' ? 1 : 0.5) : 0), 0) / calcs.length : 0;
   const value = calcs.length ? (cards.length ? (cardValue * cards.length + calcValue * calcs.length) / (cards.length + calcs.length) : calcValue) : cardValue;
   const calcDue = dueTyot(m.suunnitelma, date).length;

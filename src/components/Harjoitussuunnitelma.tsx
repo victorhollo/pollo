@@ -5,7 +5,7 @@ import { hasKey } from '../lib/ai';
 import { examDateOf, getData, updateModule, type Data, type Module, type SuunnitelmaTyo } from '../lib/db';
 import { go, href } from '../lib/router';
 import { plural } from '../lib/stats';
-import { avattu, carryOver, dueTyot, isoDay, kertausSivu, kesken, makePlan, needsSpread, nextTyo, pickTyo, respread, setDone, startKertaus, startTask, TASOT, vihkossa } from '../lib/suunnitelma';
+import { avattu, carryOver, dueTyot, isoDay, kertausSivu, kesken, makePlan, needsSpread, nextTyo, pickTyo, respread, setDone, startKertaus, startTask, TASOT, vihkossa, yllapitoTyot } from '../lib/suunnitelma';
 import { AiButton } from './AiKey';
 import { AiLaskuri } from './Vihko';
 import { longDay } from './DatePick';
@@ -97,9 +97,10 @@ export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) 
     avattu.row = k.blockId ?? null;
     go(`sivu/${k.vihkoId}`);
   };
-  // päiviin mahtumattomat lisätyöt eivät näy päivien listoissa
-  const tyot = plan.tyot.filter((t) => t.done || !t.lisa);
-  const lisa = plan.tyot.length - tyot.length;
+  // päiviin mahtumattomat lisätyöt eivät näy päivien listoissa; osattujen ylläpito on omana listanaan eikä kuulu kokeen töihin
+  const tyot = plan.tyot.filter((t) => !t.yllapito && (t.done || !t.lisa));
+  const lisa = plan.tyot.filter((t) => !t.yllapito && !t.done && t.lisa).length;
+  const yllapito = yllapitoTyot(plan, today);
   const done = tyot.filter((t) => t.done).length;
   const n = tyot.length;
   const now = tyot.filter((t) => t.day === today).sort((a, b) => (b.askel ? 1 : 0) - (a.askel ? 1 : 0));
@@ -123,6 +124,7 @@ export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) 
             <span className="small muted">
               {t.kind === 'kertaa' ? 'Kertaa' : TASOT[t.taso ?? 0]}{piilo ? ' · aloitettu, tyyppi näkyy tarkistuksen jälkeen' : ` · ${t.aihe}`}
               {t.askel && !t.done && ' · uudelleen uusilla luvuilla'}
+              {t.yllapito && !t.done && ' · osattu tyyppi, kertaus'}
               {t.tulos && (t.tulos === 'osattu' ? ' · osattu' : ' · palaa harjoitteluun')}
               {!t.pageId && ' · ei materiaalissasi'}
             </span>
@@ -176,6 +178,13 @@ export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) 
         <AiButton className="btn" disabled={!!what} run={() => void start(pickTyo(plan, ownText, own.taso), true)}>Tee tehtävä</AiButton>
         {hasKey() && <AiLaskuri />}
       </div>
+      {yllapito.length > 0 && (
+        <>
+          <h3>Osattujen kertaus</h3>
+          <p className="small muted">Osatut tyypit palaavat koetasolla 30 ja 90 päivän päästä, jotta ne pysyvät muistissa ylioppilaskokeeseen asti. Ne eivät kuulu päivän töihin.</p>
+          <ul className="ka-list">{yllapito.map(row)}</ul>
+        </>
+      )}
       {days.length > 0 && (
         <button className="btn ghost hsu-all" aria-expanded={all} onClick={() => setAll(!all)}>
           {all ? 'Näytä vain tämä päivä' : `Näytä muut päivät (${plural(days.length, 'päivä', 'päivää')})`}
@@ -194,7 +203,9 @@ export function Harjoitussuunnitelma({ m, exam }: { m: Module; exam?: string }) 
 /** Päivän laskut etusivulle ja kertauksen loppuun: linkki jokaisen moduulin suunnitelmaan. */
 export function LaskeTanaan({ d, className }: { d: Data; className: string }) {
   return d.modules.map((m) => {
-    const n = dueTyot(m.suunnitelma, examDateOf(d, m)).length;
+    const s = m.suunnitelma, e = examDateOf(d, m) ?? s?.exam;
+    // kokeen jälkeen myös osattujen kertaus, ennen koetta se ei ole päivän töitä
+    const n = dueTyot(s, e).length + (e && e < isoDay() ? yllapitoTyot(s).length : 0);
     return n ? <a key={m.id} className={className} href={href(`moduuli/${m.id}`)}>Laske {plural(n, 'tehtävä', 'tehtävää')} · {m.code}</a> : null;
   });
 }

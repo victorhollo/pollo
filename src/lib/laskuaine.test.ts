@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answerFacts, balance, compareAnswers, equationFacts, equations, laskuaine, numbers, ownAnswer, sameAnswer, surelyRight, type Aine } from './laskuaine';
+import { answerFacts, balance, bookFacts, compareAnswers, equationFacts, equations, laskuaine, numbers, ownAnswer, sameAnswer, surelyRight, type Aine } from './laskuaine';
 
 const bal = (s: string) => equations(s).map(balance);
 
@@ -214,5 +214,39 @@ describe('tarkistajan löytämät tapaukset', () => {
   ] as const)('%s / %s', (a, b, aine, tulos) => expect(compareAnswers(a, b, aine)).toBe(tulos));
   it('tyhjän Vastaus-rivin alla oleva lasku ei ole vastaus', () => {
     expect(ownAnswer('Vastaus:\n1,05^10 = 1,6289\n1000 * 1,6289 = 1628,89', '1628,89 €', 'MA')).toBe(null);
+  });
+});
+
+describe('kulmat asteina ja radiaaneina', () => {
+  it.each([
+    ['30°', 'π/6 rad', 'FY'],
+    ['π/6 rad', '30°', 'FY'],
+    ['$\\frac{\\pi}{6}$', '30°', 'FY'],
+    ['π/6', 'π/6 rad', 'MA'],
+    ['0,5236 rad', '30°', 'FY'],
+    ['30^\\circ', '30 astetta', 'MA'],
+  ] as const)('sama: %s ja %s', (a, b, aine) => expect(compareAnswers(a, b, aine)).toBe('sama'));
+  it('pelkkä luku ja radiaanit eivät ole koskaan varmasti sama', () => {
+    expect(compareAnswers('30', '30 rad', 'FY')).toBe('epäselvä');
+    expect(compareAnswers('30 rad', '30', 'FY')).toBe('epäselvä');
+    expect(sameAnswer('30', '30 rad', 'FY')).toBe(false);
+    expect(compareAnswers('30 rad', '30°', 'FY')).toBe('eri');
+    expect(compareAnswers('45°', 'π/6', 'MA')).toBe('eri');
+    // ehkä asteet ilman merkkiä: tekoäly arvioi
+    expect(compareAnswers('30', 'π/6', 'MA')).toBe('epäselvä');
+  });
+  it('radiaanit saa jättää ilman yksikköä, asteita ei', () => {
+    expect(surelyRight('Vastaus: π/6', '30°', 'FY')).toBe(true);
+    expect(surelyRight('Vastaus: 30', '30°', 'FY')).toBe(false);
+  });
+});
+
+describe('kirjan vastaus', () => {
+  it('Vastaus-rivi tai viimeinen rivi verrataan kirjan vastaukseen', () => {
+    expect(bookFacts('v = s/t\nVastaus: 12 m/s', '12 m/s', 'FY').r).toBe('sama');
+    expect(bookFacts('2x = 4\nx = 2', 'x = 3', 'MA')).toMatchObject({ r: 'eri', text: expect.stringMatching(/kirjan vastaus voi olla väärin/) });
+    expect(bookFacts('Vastaus: 12', '12 m/s', 'FY').text).toMatch(/PUUTTUU YKSIKKÖ/);
+    expect(bookFacts('', '5', 'MA')).toEqual({ r: null, text: '' });
+    expect(bookFacts('Vastaus: 5', '', 'MA')).toEqual({ r: null, text: '' });
   });
 });

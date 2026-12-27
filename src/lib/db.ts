@@ -98,6 +98,10 @@ export interface SuunnitelmaTyo {
   muutettu?: number;
   /** ei mahtunut päiviin (väliin jääneet päivät): ei päivän töissä, Seuraava tehtävä tarjoaa sitä vasta muiden jälkeen */
   lisa?: boolean;
+  /** osatun tyypin ylläpito YO:ta varten: 1 = 30 päivän, 2 = 90 päivän kertaus. Ei kuulu päivän töihin eikä kokeen tahtiin. */
+  yllapito?: 1 | 2;
+  /** opiskelijan oma arvio ennen tarkistusta */
+  varmuus?: 'varma' | 'epavarma';
 }
 
 export interface Suunnitelma {

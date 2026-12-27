@@ -2,7 +2,7 @@
 // Tekoäly löytää aiheet ja tehtävätyypit, mutta päivät jakaa sovellus, joten väliin jääneet työt voi siirtää ilman tekoälyä.
 import { AiError, ask, chunks, LANG, loadAi, parseJson, PROVIDERS, type TaskVariant } from './ai';
 import { addPage, getData, livePages, uid, updateModule, updatePage, type Module, type Page, type Suunnitelma, type SuunnitelmaTyo } from './db';
-import { laskuaine, sameAnswer, TARKISTUS_OHJE, TEHTAVA_OHJE } from './laskuaine';
+import { laskuaine, sameAnswer, TARKISTUS_OHJE, TEHTAVA_OHJE, type Aine } from './laskuaine';
 import { LASKU_OHJE, vastaus } from './lasku';
 import { mdToHtml, noteMd } from './note';
 import { pageTitle } from './title';
@@ -53,6 +53,8 @@ export function spread(list: SuunnitelmaTyo[], from: string, exam: string, cap =
   const add = (d: string) => load.set(d, (load.get(d) ?? 0) + 1);
   const room = (d: string) => max - (load.get(d) ?? 0);
   for (const t of list) {
+    // osattujen ylläpito (yllapito) ei kuulu kokeen tahtiin: se ei vie tilaa eikä sitä siirretä
+    if (t.yllapito) continue;
     if (t.done) add(isoDay(new Date(t.done)));
     else if (t.askel && t.day >= from) add(t.day);
   }
@@ -68,7 +70,7 @@ export function spread(list: SuunnitelmaTyo[], from: string, exam: string, cap =
   // kokeen jälkeen muita töitä ei enää siirretä
   if (exam < from) return out;
   const days = daysUntil(from, exam);
-  const free = list.flatMap((t, i) => (t.done || t.askel ? [] : [i]));
+  const free = list.flatMap((t, i) => (t.done || t.askel || t.yllapito ? [] : [i]));
   const total = days.reduce((n, d) => n + Math.max(0, room(d)), 0);
   let keep = new Set(free);
   if (free.length > total) {
@@ -104,13 +106,13 @@ export function spread(list: SuunnitelmaTyo[], from: string, exam: string, cap =
  * enemmän ei yhdessä illassa ehdi kunnolla. Jos tahti on jo tiheämpi (koe lähellä), katto on tahti itse.
  */
 export function perDay(s: Suunnitelma, exam = s.exam): number {
-  const planned = s.tyot.filter((t) => !t.askel && (!t.done || t.done >= s.at)).length;
+  const planned = s.tyot.filter((t) => !t.askel && !t.yllapito && (!t.done || t.done >= s.at)).length;
   const normal = Math.max(1, Math.ceil(planned / daysUntil(isoDay(new Date(s.at)), exam).length));
   return Math.max(normal, Math.min(PER_DAY, normal + 2));
 }
 
-/** Onko töitä jäänyt väliin tai koepäivä vaihtunut? Lisätyöt eivät ole myöhässä. */
-export const needsSpread = (s: Suunnitelma, today: string, exam: string) => s.exam !== exam || s.tyot.some((t) => !t.done && !t.lisa && t.day < today && (!!t.askel || exam >= today));
+/** Onko töitä jäänyt väliin tai koepäivä vaihtunut? Lisätyöt ja osattujen ylläpito eivät ole myöhässä. */
+export const needsSpread = (s: Suunnitelma, today: string, exam: string) => s.exam !== exam || s.tyot.some((t) => !t.done && !t.lisa && !t.yllapito && t.day < today && (!!t.askel || exam >= today));
 
 /** Väliin jääneet työt jäljellä oleville päiville, enintään perDay päivää kohden. */
 export const respread = (s: Suunnitelma, today: string, exam: string): Suunnitelma => ({ ...s, exam, tyot: spread(s.tyot, today, exam, perDay(s, exam)) });
@@ -261,20 +263,54 @@ Vastaa vain JSONina: {"q":"tehtävänanto, kaavat $…$-merkkien välissä, pelk
     );
     const q = typeof r.q === 'string' ? r.q.trim() : '', ans = vastaus(r);
     if (!q || !ans) continue;
-    const again = luettu<{ ans?: unknown; laskut?: unknown }>(
+    if (await samaToisesti(q, ans, aine, signal)) return { q: luvutTekstiksi(q), steps: [], ans };
+  }
+  throw new AiError(KAKSI_ERI);
+}
+
+const KAKSI_ERI = 'Tekoäly ei saanut tehtävästä kahdesti samaa vastausta, joten sitä ei näytetä. Yritä uudelleen.';
+
+/** Toinen, erillinen ratkaisu: saako se saman vastauksen? Luvut laskee sovellus. */
+async function samaToisesti(q: string, ans: string, aine: Aine, signal?: AbortSignal): Promise<boolean> {
+  const again = luettu<{ ans?: unknown; laskut?: unknown }>(
+    await ask({
+      signal,
+      json: true,
+      maxTokens: 4000,
+      system: `Ratkaise laskutehtävä huolellisesti vaihe vaiheelta. Lue tehtävänanto sanatarkasti: mitä kysytään, millä hetkellä (ennen vai jälkeen), jakson alussa vai lopussa ja kuinka monta kertaa. ${LANG}
+${LASKU_OHJE}
+Vastaa vain JSONina: {"vaiheet":["…"],"ans":"pelkkä lopullinen vastaus yksikköineen, luvut merkintöinä {1}, {2}","laskut":[{"lasku":"…","des":2}]}. Jos tehtävästä puuttuu tietoja tai se on ristiriitainen, ans on "ei ratkea".${aine === 'KE' ? '\n' + TARKISTUS_OHJE.KE : ''}`,
+      user: q,
+    }),
+  );
+  return sameAnswer(ans, vastaus(again) ?? '', aine);
+}
+
+/**
+ * Sama tehtävä uusilla luvuilla (kertaus ja vihko) samalla tuplatarkistuksella kuin makeTask: sovellus laskee
+ * luvut lausekkeista ja toisen ratkaisun pitää päätyä samaan. Yksi uusi yritys, sitten rehellinen virhe.
+ * Ratkaisuvaiheita ei palauteta, koska niiden luvut olisivat tekoälyn omia: vain tehtävä ja vastaus.
+ */
+export async function sameTaskChecked(t: TaskVariant, aine: Aine, signal?: AbortSignal): Promise<TaskVariant> {
+  for (let i = 0; i < 2; i++) {
+    const r = luettu<{ q?: unknown; ans?: unknown; laskut?: unknown }>(
       await ask({
         signal,
         json: true,
         maxTokens: 4000,
-        system: `Ratkaise laskutehtävä huolellisesti vaihe vaiheelta. Lue tehtävänanto sanatarkasti: mitä kysytään, millä hetkellä (ennen vai jälkeen), jakson alussa vai lopussa ja kuinka monta kertaa. ${LANG}
+        system: `Teet lukiolaiselle harjoitustehtävän. ${LANG}
+Saat laskutehtävän ja sen ratkaisun. Tee SAMA tehtävä uusilla luvuilla: sama tehtävätyyppi, samat ratkaisuvaiheet ja sama vaikeustaso, mutta eri luvut (tarvittaessa myös eri tilanne). Tehtävässä pitää olla kaikki tarvittavat tiedot, eikä siinä saa viitata kuvaan tai kirjaan.
+${TEHTAVA_OHJE[aine]}
 ${LASKU_OHJE}
-Vastaa vain JSONina: {"vaiheet":["…"],"ans":"pelkkä lopullinen vastaus yksikköineen, luvut merkintöinä {1}, {2}","laskut":[{"lasku":"…","des":2}]}. Jos tehtävästä puuttuu tietoja tai se on ristiriitainen, ans on "ei ratkea".${aine === 'KE' ? '\n' + TARKISTUS_OHJE.KE : ''}`,
-        user: q,
+Vastaa vain JSONina: {"q":"tehtävänanto, kaavat $…$-merkkien välissä, pelkät luvut ja yksiköt tavallisena tekstinä","ans":"pelkkä lopullinen vastaus yksikköineen, luvut merkintöinä {1}, {2}","laskut":[{"lasku":"…","des":2}]}`,
+        user: `Tehtävä: ${t.q}\n\nRatkaisu:\n${t.steps.filter((s) => s.trim()).join('\n') || '(ei ratkaisua)'}\n\nVastaus: ${t.ans || '(ei vastausta)'}`,
       }),
     );
-    if (sameAnswer(ans, vastaus(again) ?? '', aine)) return { q: luvutTekstiksi(q), steps: [], ans };
+    const q = typeof r.q === 'string' ? r.q.trim() : '', ans = vastaus(r);
+    if (!q || !ans) continue;
+    if (await samaToisesti(q, ans, aine, signal)) return { q: luvutTekstiksi(q), steps: [], ans };
   }
-  throw new AiError('Tekoäly ei saanut tehtävästä kahdesti samaa vastausta, joten sitä ei näytetä. Yritä uudelleen.');
+  throw new AiError(KAKSI_ERI);
 }
 
 /* ---------- tulokset ja paluu ---------- */
@@ -296,7 +332,8 @@ export function applyResult(s: Suunnitelma, id: string, oikein: boolean, today: 
   const now = Date.now();
   const tyot = s.tyot.map((x) => (x.id === id ? { ...x, done: now, muutettu: now, tulos: osattu ? ('osattu' as const) : ('palaa' as const) } : x));
   const askel = osattu ? (t.askel ? t.askel + 1 : 0) : 1;
-  if (!askel || askel > VALIT.length) return { ...s, tyot };
+  // tyyppi on osattu eikä palaa enää harjoitteluun: ylläpito YO:ta varten
+  if (!askel || askel > VALIT.length) return { ...s, tyot: yllapitoon(tyot, t, today, now) };
   let day = plusDays(today, VALIT[askel - 1]);
   // viimeinen kertaus ehtii vielä ennen koetta
   const last = plusDays(s.exam, -1);
@@ -304,6 +341,34 @@ export function applyResult(s: Suunnitelma, id: string, oikein: boolean, today: 
   const p = { askel, taso: taso((t.taso ?? 0) + (osattu ? 1 : oikein ? 0 : -1)), mista: id, muutettu: now };
   const same = tyot.find((x) => x.askel && !x.done && !x.blockId && x.text === t.text);
   return { ...s, tyot: same ? tyot.map((x) => (x === same ? { ...x, day: x.day < day ? x.day : day, askel: Math.min(x.askel!, askel), taso: taso(Math.min(x.taso ?? 0, p.taso)), muutettu: now } : x)) : [...tyot, uusi(t, day, p)] };
+}
+
+/** Osattu tyyppi palaa koetasolla 30 päivän ja sitten 90 päivän välein, myös kokeen jälkeen (YO). */
+const YLLAPITO = [30, 90] as const;
+/** Enintään näin monta ylläpitotehtävää samalle päivälle, ettei kertaus kasaannu. */
+const YLLAPITO_PAIVA = 2;
+
+function yllapitoon(tyot: SuunnitelmaTyo[], t: SuunnitelmaTyo, today: string, now: number): SuunnitelmaTyo[] {
+  if (t.kind !== 'laske' || tyot.some((x) => x.yllapito && !x.done && x.text === t.text)) return tyot;
+  const vaihe: 1 | 2 = t.yllapito ? 2 : 1;
+  const varattu = (d: string) => tyot.filter((x) => x.yllapito && !x.done && x.day === d).length >= YLLAPITO_PAIVA;
+  let day = plusDays(today, YLLAPITO[vaihe - 1]);
+  while (varattu(day)) day = plusDays(day, 1);
+  return [...tyot, uusi(t, day, { taso: 2, yllapito: vaihe, mista: t.id, muutettu: now })];
+}
+
+/** Tänään kerrattavat osatut tyypit: aloitetut ja enintään YLLAPITO_PAIVA erääntynyttä, vanhin ensin. Eivät ole päivän töitä. */
+export function yllapitoTyot(s: Suunnitelma | undefined, today = isoDay()): SuunnitelmaTyo[] {
+  const open = (s?.tyot ?? []).filter((t) => t.kind === 'laske' && t.yllapito && !t.done && t.day <= today);
+  const started = open.filter((t) => t.blockId);
+  const rest = open.filter((t) => !t.blockId).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+  return [...started, ...rest].slice(0, Math.max(started.length, YLLAPITO_PAIVA));
+}
+
+/** Oliko tyypin viimeisin tulos väärin, vaikka opiskelija oli varma? Silloin se palaa ennen muita. */
+export function varmaVaarin(s: Suunnitelma, text: string): boolean {
+  const last = s.tyot.filter((t) => t.text === text && t.tulos && t.done).reduce<SuunnitelmaTyo | undefined>((a, t) => (!a || t.done! > a.done! ? t : a), undefined);
+  return last?.tulos === 'palaa' && last.varmuus === 'varma';
 }
 
 /** Tehtävässä oli virhe: tulos ja siitä syntynyt paluu pois, työ on taas tekemättä. Poistettu paluu kirjataan, ettei synkka tuo sitä takaisin. */
@@ -315,7 +380,7 @@ export const undoResult = (s: Suunnitelma, id: string): Suunnitelma => {
     ...(pois.length ? { poistetut: unionPois(s.poistetut, Object.fromEntries(pois.map((t) => [t.id, now]))) } : {}),
     tyot: s.tyot
       .filter((t) => !pois.includes(t))
-      .map((t) => (t.id === id ? { ...t, done: undefined, tulos: undefined, apu: undefined, blockId: undefined, vihkoId: undefined, ans: undefined, muutettu: now } : t)),
+      .map((t) => (t.id === id ? { ...t, done: undefined, tulos: undefined, apu: undefined, blockId: undefined, vihkoId: undefined, ans: undefined, varmuus: undefined, muutettu: now } : t)),
   };
 };
 
@@ -351,7 +416,7 @@ export function withPois(s: Suunnitelma, pois: Record<string, number>, tyot: Suu
 const norm = (x: string) => x.toLocaleLowerCase('fi').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** Sama tyyppi uudessa suunnitelmassa: aihe ja tyyppi ilman kirjainkokoa ja välimerkkejä. Kertaus kuuluu aiheelle. */
 const tyyppi = (t: SuunnitelmaTyo) => `${t.kind}|${norm(t.aihe)}|${t.kind === 'laske' ? norm(t.text) : ''}`;
-const koskematon = (t: SuunnitelmaTyo) => !t.done && !t.tulos && !t.blockId && !t.vihkoId && !t.askel;
+const koskematon = (t: SuunnitelmaTyo) => !t.done && !t.tulos && !t.blockId && !t.vihkoId && !t.askel && !t.yllapito;
 
 /**
  * Uusi suunnitelma ("Tee uudelleen" tai toisella laitteella tehty), johon vanhasta siirtyy kaikki tehty:
@@ -371,7 +436,7 @@ export function carryOver(old: Suunnitelma | undefined, next: Suunnitelma): Suun
   const extra: SuunnitelmaTyo[] = [];
   for (const o of old.tyot) {
     if (ids.has(o.id) || koskematon(o) || poistettu(pois, o)) continue;
-    const i = o.askel ? -1 : tyot.findIndex((t) => koskematon(t) && !oldById.has(t.id) && tyyppi(t) === tyyppi(o) && (t.taso ?? 0) === (o.taso ?? 0));
+    const i = o.askel || o.yllapito ? -1 : tyot.findIndex((t) => koskematon(t) && !oldById.has(t.id) && tyyppi(t) === tyyppi(o) && (t.taso ?? 0) === (o.taso ?? 0));
     if (i < 0) {
       extra.push(o);
       continue;
@@ -382,11 +447,11 @@ export function carryOver(old: Suunnitelma | undefined, next: Suunnitelma): Suun
   return withPois(next, unionPois(pois, undefined), [...extra, ...tyot]);
 }
 
-/** Tälle päivälle kuuluvat laskut. Kokeen jälkeen vain palaavat tyypit. */
+/** Tälle päivälle kuuluvat laskut. Kokeen jälkeen vain palaavat tyypit. Osattujen ylläpito ei ole päivän töitä (ks. yllapitoTyot). */
 export function dueTyot(s: Suunnitelma | undefined, exam: string | undefined, today = isoDay()): SuunnitelmaTyo[] {
   if (!s) return [];
   const e = exam ?? s.exam;
-  return (needsSpread(s, today, e) ? spread(s.tyot, today, e, perDay(s, e)) : s.tyot).filter((t) => t.kind === 'laske' && !t.done && !t.lisa && t.day <= today && (!!t.askel || e >= today));
+  return (needsSpread(s, today, e) ? spread(s.tyot, today, e, perDay(s, e)) : s.tyot).filter((t) => t.kind === 'laske' && !t.done && !t.lisa && !t.yllapito && t.day <= today && (!!t.askel || e >= today));
 }
 
 /** Onko aloitetun tehtävän rivi vielä vihkossa, joka ei ole roskakorissa? */
@@ -416,13 +481,20 @@ function sekaisin(list: SuunnitelmaTyo[], prev: SuunnitelmaTyo | undefined): Suu
 const edellinen = (s: Suunnitelma) =>
   s.tyot.filter((t) => t.kind === 'laske' && (t.blockId || t.done)).reduce<SuunnitelmaTyo | undefined>((a, t) => (!a || tyoAika(t) > tyoAika(a) ? t : a), undefined);
 
-/** Pöllön valitsema seuraava: palaavat, päivän työt, kokeilemattomat ja viimeksi se, jota on laskettu vähiten. Samassa joukossa aiheet vuorottelevat. */
+/**
+ * Pöllön valitsema seuraava: palaavat (varmana väärin menneet ensin), päivän työt, kokeilemattomat ja viimeksi se, jota on
+ * laskettu vähiten. Osattujen ylläpito tulee ennen koetta vasta kokeen töiden jälkeen, kokeen jälkeen heti palaavien jälkeen.
+ * Samassa joukossa aiheet vuorottelevat.
+ */
 export function nextTyo(s: Suunnitelma, exam: string | undefined, today = isoDay()): SuunnitelmaTyo | null {
   const due = dueTyot(s, exam, today).filter((t) => !t.blockId);
-  const free = s.tyot.filter((t) => t.kind === 'laske' && !t.done && !t.blockId && !t.askel);
+  const free = s.tyot.filter((t) => t.kind === 'laske' && !t.done && !t.blockId && !t.askel && !t.yllapito);
+  const yp = yllapitoTyot(s, today).filter((t) => !t.blockId);
+  const ohi = (exam ?? s.exam) < today;
   const prev = edellinen(s);
   const back = due.filter((t) => t.askel);
-  const next = sekaisin(back.length ? back : due.length ? due : free, prev);
+  const kova = back.filter((t) => varmaVaarin(s, t.text));
+  const next = sekaisin(kova.length ? kova : back.length ? back : ohi && yp.length ? yp : due.length ? due : free.length ? free : yp, prev);
   if (next) return next;
   const types = new Map<string, { t: SuunnitelmaTyo; n: number }>();
   for (const t of s.tyot) if (t.kind === 'laske') types.set(t.text, { t, n: (types.get(t.text)?.n ?? 0) + 1 });
@@ -470,6 +542,14 @@ export const setDone = (moduleId: string, id: string, done: boolean) => patchTyo
 export const setApu = (moduleId: string, id: string) => {
   if (!planOf(moduleId)?.tyot.find((t) => t.id === id)?.tulos) patchTyo(moduleId, id, { apu: true });
 };
+/** Varma tai Epävarma ennen tarkistusta. Sama napautus uudelleen poistaa valinnan. Tuloksen jälkeen ei muuteta. */
+export const setVarmuus = (moduleId: string, id: string, v: 'varma' | 'epavarma') => {
+  const t = planOf(moduleId)?.tyot.find((x) => x.id === id);
+  if (t && !t.tulos) patchTyo(moduleId, id, { varmuus: t.varmuus === v ? undefined : v });
+};
+/** Tyypin palaava tehtävä jo tänään (varmana tehty virhe kannattaa korjata heti). */
+export const palaaTanaan = (moduleId: string, text: string) =>
+  change(moduleId, (s) => ({ ...s, tyot: s.tyot.map((t) => (t.askel && !t.done && !t.blockId && t.text === text && t.day > isoDay() ? { ...t, day: isoDay(), muutettu: Date.now() } : t)) }));
 export const record = (moduleId: string, id: string, oikein: boolean) => change(moduleId, (s) => applyResult(s, id, oikein, isoDay()));
 export const undoRecord = (moduleId: string, id: string) => change(moduleId, (s) => undoResult(s, id));
 

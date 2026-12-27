@@ -2,13 +2,13 @@
 // sivulle, joten versiohistoria ja synkka toimivat. Mathbookin "Tehtäväkortti"-napista valitut rivit tulevat tänne kortiksi.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '../App';
-import { canSee, hasKey, kayttoNyt, LASKURI_MUUTTUI, sameTaskNewNumbers } from '../lib/ai';
+import { canSee, hasKey, kayttoNyt, LASKURI_MUUTTUI } from '../lib/ai';
 import { checkVihko, type VihkoMode } from '../lib/apuri';
 import { examDateOf, getData, putTaskCard, updateModule, updatePage, type Page } from '../lib/db';
 import { ownAnswer, surelyRight } from '../lib/laskuaine';
 import { hasMath, useMath } from '../lib/math';
 import { href } from '../lib/router';
-import { aineOf, avattu, isoDay, kesken, nextTyo, plusDays, record, setApu, startTask, TASOT, tyoAt, undoRecord } from '../lib/suunnitelma';
+import { aineOf, avattu, isoDay, kesken, nextTyo, palaaTanaan, plusDays, record, sameTaskChecked, setApu, setVarmuus, startTask, TASOT, tyoAt, undoRecord } from '../lib/suunnitelma';
 import { blocksToTask, editedRow, readDoc, taskBack, taskToBlocks, vihkoTasks, vihkoText, type MbBlock } from '../lib/vihko';
 import { Ikoni } from './Ikoni';
 import { LiveMd, useStream } from './Live';
@@ -18,7 +18,8 @@ import { Paluurata } from './Paluurata';
 const SRC = new URL(import.meta.env.VITE_MATHBOOK || (import.meta.env.DEV ? 'http://localhost:8813/' : '/mathbook/app/'), location.href);
 SRC.searchParams.set('upotus', '1');
 
-type Draft = { taskId: string; blocks: MbBlock[]; front: string; back: string; busy?: boolean; err?: string; added?: boolean };
+/** ans = uusilla luvuilla tehdyn tehtävän tarkistettu vastaus: vihkoon tulee vain tehtävä ja tyhjä Vastaus-rivi. */
+type Draft = { taskId: string; blocks: MbBlock[]; front: string; back: string; busy?: boolean; err?: string; added?: boolean; ans?: string; showAns?: boolean };
 
 /** epavarma = tehtävän oma vastaus voi olla väärin, eikä tulosta kirjattu. virhe = tarkistus löysi virheen ja kirjasi tuloksen tälle työlle. */
 /** varma = Vastaus-rivi on sama kuin tehtävän vastaus: tulos kirjattiin ilman tekoälyä. vaiheet = sen jälkeen pyydetty välivaiheiden tarkistus, joka ei muuta tulosta. */
@@ -128,9 +129,11 @@ export function Vihko({ page }: { page: Page }) {
     ctrl.current = c;
     setDraft({ ...draft, busy: true, err: undefined });
     try {
-      const v = await sameTaskNewNumbers(blocksToTask(draft.blocks), c.signal);
-      send({ cmd: 'insert', blocks: taskToBlocks(v) });
-      setDraft((d) => d && { ...d, busy: false, added: true });
+      // sovellus laskee luvut ja kaksi erillistä ratkaisua tarkistaa vastauksen, kuten harjoitussuunnitelman tehtävissä
+      const v = await sameTaskChecked(blocksToTask(draft.blocks), (mod && aineOf(mod)) ?? 'MA', c.signal);
+      const rows: MbBlock[] = [...taskToBlocks({ q: v.q, steps: [''], ans: '' }), { id: 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type: 'text', html: '<b>Vastaus:</b> ' }];
+      send({ cmd: 'insert', blocks: rows });
+      setDraft((d) => d && { ...d, busy: false, added: true, ans: v.ans });
     } catch (e) {
       if (!c.signal.aborted) setDraft((d) => d && { ...d, busy: false, err: (e as Error).message });
     }
@@ -220,8 +223,16 @@ export function Vihko({ page }: { page: Page }) {
     undoRecord(mod.id, t.id);
     // undoResult irrottaa työn vihkon tehtävästä, joten se liitetään takaisin
     const s = plan();
-    if (s) updateModule(mod.id, { suunnitelma: { ...s, tyot: s.tyot.map((x) => (x.id === t.id ? { ...x, vihkoId: t.vihkoId, blockId: t.blockId, ans: t.ans, apu: t.apu } : x)) } });
+    if (s) updateModule(mod.id, { suunnitelma: { ...s, tyot: s.tyot.map((x) => (x.id === t.id ? { ...x, vihkoId: t.vihkoId, blockId: t.blockId, ans: t.ans, apu: t.apu, varmuus: t.varmuus } : x)) } });
     setHelp((h) => h && { ...h, virhe: undefined, peruttu: true });
+  };
+  // varmana tehty virhe: tehtävästä kortti (sama ikkuna kuin Mathbookin Tehtäväkortti-napista)
+  const cardOf = () => {
+    flush();
+    const mine = own(readDoc(body())?.blocks ?? []);
+    if (!mine?.blocks.length) return;
+    const t = blocksToTask(mine.blocks);
+    setDraft({ taskId: mine.blocks[0].id, blocks: mine.blocks, front: t.q, back: taskBack({ ...t, ans: mine.tyo.ans ?? '' }) });
   };
   const closeHelp = () => (helpCtrl.current?.abort(), setHelp(null));
   const close = () => (ctrl.current?.abort(), setDraft(null));
@@ -245,6 +256,13 @@ export function Vihko({ page }: { page: Page }) {
               </select>
             )}
             <button className="btn" disabled={!ready || help?.busy} onClick={() => void ask('vihje')}>Vihje</button>
+            {/* oma arvio ennen tarkistusta: vapaaehtoinen, ei estä tarkistusta */}
+            {mod && tyo && !tyo.tulos && (
+              <div className="seg" role="group" aria-label="Kuinka varma olet vastauksesta?">
+                <button aria-pressed={tyo.varmuus === 'varma'} onClick={() => setVarmuus(mod.id, tyo.id, 'varma')}>Varma</button>
+                <button aria-pressed={tyo.varmuus === 'epavarma'} onClick={() => setVarmuus(mod.id, tyo.id, 'epavarma')}>Epävarma</button>
+              </div>
+            )}
             <button className="btn main" disabled={!ready || help?.busy} onClick={() => void ask('kohta')}>Tarkista</button>
             {tyo && (
               <>
@@ -292,6 +310,18 @@ export function Vihko({ page }: { page: Page }) {
                 </p>
               )}
               {mod && tyo?.tulos === 'palaa' && help.mode !== 'vihje' && <Paluurata moduleId={mod.id} tyoId={tyo.id} />}
+              {help.mode === 'kohta' && !help.vaiheet && mod && tyo?.varmuus === 'varma' && tyo.tulos === 'palaa' && (
+                <>
+                  <p className="vihko-tulos">Olit varma, mutta tässä oli virhe. Se kannattaa korjata heti: tee tehtävästä kortti tai laske tyyppi uudelleen jo tänään.</p>
+                  <div className="row" style={{ flexWrap: 'wrap' }}>
+                    <button className="btn ghost" onClick={cardOf}>Tee kortti</button>
+                    <button className="btn ghost" disabled={making} onClick={() => (palaaTanaan(mod.id, tyo.text), void next())}>Laske uudelleen nyt</button>
+                  </div>
+                </>
+              )}
+              {help.mode === 'kohta' && !help.vaiheet && tyo?.varmuus === 'epavarma' && tyo.tulos === 'osattu' && (
+                <p className="vihko-tulos">Epäilit, mutta osasit tämän. Voit luottaa tähän.</p>
+              )}
               {help.virhe && tyo?.id === help.virhe && tyo.tulos === 'palaa' && (
                 <button className="btn ghost" onClick={wrongCheck} title="Tulos poistetaan, ja tehtävä jää vihkoon">Tarkistus oli väärin</button>
               )}
@@ -336,13 +366,17 @@ export function Vihko({ page }: { page: Page }) {
                 (draft.busy ? (
                   <div className="progress small"><div className="spin" /> Tehdään samaa tehtävää uusilla luvuilla…</div>
                 ) : draft.added ? (
-                  <span className="small muted">Uusi tehtävä lisätty vihkoon.</span>
+                  <>
+                    <span className="small muted">Uusi tehtävä lisätty vihkoon ilman vastausta.</span>
+                    {draft.ans && !draft.showAns && <button className="btn ghost" onClick={() => setDraft({ ...draft, showAns: true })}>Näytä vastaus</button>}
+                  </>
                 ) : (
                   <button className="btn ghost" onClick={() => void variant()} title="Tekoäly tekee saman tehtävän uusilla luvuilla vihkoon harjoitukseksi">
                     Sama tehtävä uusilla luvuilla
                   </button>
                 ))}
             </div>
+            {draft.showAns && draft.ans && <MathText text={`Vastaus: ${draft.ans}`} />}
           </div>
         </div>
       )}
