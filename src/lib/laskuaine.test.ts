@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { balance, equationFacts, equations, laskuaine, numbers, sameAnswer } from './laskuaine';
+import { answerFacts, balance, equationFacts, equations, laskuaine, numbers, sameAnswer } from './laskuaine';
 
 const bal = (s: string) => equations(s).map(balance);
 
@@ -52,4 +52,24 @@ describe('vastausten vertailu', () => {
     expect(sameAnswer('H2 + O2 → H2O', 'H2 + O2 → H2O', 'KE')).toBe(false);
   });
   it('aineet', () => expect(['MAA', 'mab', 'FY', 'KE', 'BI', 'MA'].map(laskuaine)).toEqual(['MA', 'MA', 'FY', 'KE', null, 'MA']));
+});
+
+describe('answerFacts', () => {
+  const f = (own: string, ans: string, aine: 'MA' | 'FY' | 'KE') => answerFacts('Tehtävä\n$x = 1$\nVastaus: ' + own, ans, aine).match(/OIKEIN|EROAA|YKSIKKÖ/)?.[0] ?? '';
+  it('vertaa vastausta ja yksikköä', () => {
+    expect(f('281,70 €', '281,70 €', 'MA')).toBe('OIKEIN');
+    expect(f('281,7', '281,70 €', 'MA')).toBe('OIKEIN');
+    expect(f('765,95 €', '281,70 €', 'MA')).toBe('EROAA');
+    expect(f('a) 739,88 € b) 57 572 €', 'a) 739,88 €, b) 57572,37 €', 'MA')).toBe('OIKEIN');
+    expect(f('a) 739,88 €', 'a) 739,88 €, b) 57572,37 €', 'MA')).toBe('');
+    expect(f('3,2 m/s²', '3,2 m/s^2', 'FY')).toBe('OIKEIN');
+    expect(f('$3,2\\text{ m/s}^2$', '3,2 m/s^2', 'FY')).toBe('OIKEIN');
+    expect(f('3,2', '3,2 m/s^2', 'FY')).toBe('YKSIKKÖ');
+    expect(f('a) 921 b) 1,27', 'a) 921 N\nb) 1,27 m/s^2', 'FY')).toBe('YKSIKKÖ');
+    expect(f('$1{,}2 \\cdot 10^5$', '1,2 · 10^5 Pa', 'FY')).toBe('YKSIKKÖ');
+    expect(f('120000 Pa', '1,2 · 10^5 Pa', 'FY')).toBe('OIKEIN');
+    expect(f('21,4 g Fe2O3', '21,4 g', 'KE')).toBe('OIKEIN');
+    expect(f('42,9 g', '21,4 g', 'KE')).toBe('EROAA');
+    expect(f('', '21,4 g', 'KE')).toBe('');
+  });
 });

@@ -64,7 +64,11 @@ export const cleanKey = (k: string) => k.replace(/[^\x21-\x7e]/g, '');
 export const hasKey = (s = loadAi()) => !!cleanKey(s.keys[s.provider] ?? '');
 
 export class AiError extends Error {}
-class NextModelError extends AiError {}
+class NextModelError extends AiError {
+  constructor(msg: string, public busy = false, public ms = 0, public day = false) {
+    super(msg);
+  }
+}
 class WaitError extends AiError {
   constructor(msg: string, public ms: number) {
     super(msg);
@@ -90,16 +94,25 @@ const sleep = (ms: number, signal?: AbortSignal) =>
   });
 
 /** One request, trying the provider's other models when the chosen one is busy or out of free quota. */
+/** Ruuhkautunut malli siirtyy hetkeksi jonon viimeiseksi, ettei jokainen pyyntö odota sitä uudelleen. */
+const slow = new Map<string, number>();
+const SLOW_FOR = 5 * 60000;
+/** Näin kauan odotetaan vastauksen alkua ennen seuraavaa mallia. Viimeistä mallia odotetaan pidempään. */
+const FIRST_MS = 25000;
+const LAST_MS = 90000;
+
 export async function ask(req: Req, s = loadAi()): Promise<string> {
   const p = PROVIDERS[s.provider];
   const key = cleanKey(s.keys[s.provider] ?? '');
   if (!key) throw new AiError(`Lisää ${p.free ? 'ilmainen ' : ''}${p.name}-avain asetuksiin.`);
   const chosen = s.models[s.provider] ?? p.models[0].id;
-  const chain = [chosen, ...p.models.map((m) => m.id).filter((m) => m !== chosen)];
+  const busy = (m: string) => ((slow.get(m) ?? 0) > Date.now() ? 1 : 0);
+  const chain = [chosen, ...p.models.map((m) => m.id).filter((m) => m !== chosen)].sort((a, b) => busy(a) - busy(b));
   let first: unknown;
+  let again = true;
   for (let i = 0; i < chain.length; i++) {
     try {
-      return await call(s.provider, chain[i], key, req);
+      return await call(s.provider, chain[i], key, req, i < chain.length - 1 ? FIRST_MS : LAST_MS);
     } catch (e) {
       if (req.signal?.aborted) throw new AiError('Keskeytetty.');
       if (e instanceof WaitError && e.ms <= 30000) {
@@ -110,13 +123,49 @@ export async function ask(req: Req, s = loadAi()): Promise<string> {
         continue;
       }
       if (!(e instanceof NextModelError)) throw e;
+      if (e.busy || e.day) slow.set(chain[i], Date.now() + (e.day ? 12 * SLOW_FOR : SLOW_FOR));
       first ??= e;
+      if (i === chain.length - 1 && again && (e.busy || (e.ms > 0 && e.ms <= 60000))) {
+        // viimeinenkin malli ruuhkassa tai minuuttiraja täynnä: hetken päästä kerran uudelleen
+        again = false;
+        await sleep(e.ms ? e.ms + 1000 : 4000, req.signal);
+        i--;
+      }
     }
   }
   throw first;
 }
 
-async function call(provider: Provider, model: string, key: string, req: Req): Promise<string> {
+async function call(provider: Provider, model: string, key: string, req: Req, wait: number): Promise<string> {
+  if (provider !== 'gemini') return send(provider, model, key, req);
+  // Gemini vastaa aina virtana, jolloin jumittunut malli huomataan ensimmäisestä palasta
+  const c = new AbortController();
+  const stop = () => c.abort();
+  if (req.signal?.aborted) stop();
+  req.signal?.addEventListener('abort', stop);
+  let late = false;
+  const arm = (ms: number) => setTimeout(() => ((late = true), stop()), ms);
+  let t = arm(wait);
+  try {
+    return await send(provider, model, key, {
+      ...req,
+      signal: c.signal,
+      onText: (x) => {
+        clearTimeout(t);
+        t = arm(wait); // virta voi jumittua myös kesken
+        req.onText?.(x);
+      },
+    });
+  } catch (e) {
+    if (late && !req.signal?.aborted) throw new NextModelError(`${PROVIDERS[provider].name} on juuri nyt ruuhkautunut. Yritä hetken päästä.`, true);
+    throw e;
+  } finally {
+    clearTimeout(t);
+    req.signal?.removeEventListener('abort', stop);
+  }
+}
+
+async function send(provider: Provider, model: string, key: string, req: Req): Promise<string> {
   const name = PROVIDERS[provider].name;
   const max = req.maxTokens ?? 8000;
   let res: Response;
@@ -202,15 +251,21 @@ async function call(provider: Provider, model: string, key: string, req: Req): P
     if (res.status === 429) {
       const wait = /try again in ([\d.]+)(ms|s)/i.exec(msg);
       if (wait && !/per day|daily/i.test(msg)) throw new WaitError(`${name}: odotetaan käyttörajan takia…`, +wait[1] * (wait[2] === 's' ? 1000 : 1));
+      // Gemini: päiväraja on mallikohtainen, minuuttiraja kertoo odotusajan
+      const day = /PerDay/.test(body);
+      const min = day ? null : /retry in ([\d.]+)(ms|s)/i.exec(body);
       throw new NextModelError(
         /request too large|tokens per minute/i.test(msg)
           ? `Teksti on liian pitkä palvelun ${name} ilmaiselle rajalle. Kokeile Geminiä asetuksista, se jaksaa pitkät tekstit.`
           : `Palvelun ${name} ilmainen käyttöraja tuli vastaan. Odota hetki tai vaihda palvelua asetuksista.`,
+        false,
+        min ? +min[1] * (min[2] === 's' ? 1000 : 1) : 0,
+        day,
       );
     }
     if (res.status === 413) throw new NextModelError(`Teksti on liian pitkä palvelulle ${name}. Kokeile Geminiä asetuksista.`);
     if (res.status === 404) throw new NextModelError(`Malli ${model} ei ole käytettävissä avaimellasi.`);
-    if (res.status >= 500 || /high demand|overloaded/i.test(msg)) throw new NextModelError(`${name} on juuri nyt ruuhkautunut. Yritä hetken päästä.`);
+    if (res.status >= 500 || /high demand|overloaded/i.test(msg)) throw new NextModelError(`${name} on juuri nyt ruuhkautunut. Yritä hetken päästä.`, true);
     throw new AiError(`Virhe palvelussa ${name} (${res.status}): ${msg.slice(0, 200)}`);
   }
   let text = '';
@@ -233,7 +288,7 @@ async function call(provider: Provider, model: string, key: string, req: Req): P
 }
 
 /** Yksi suoratoiston rivi: uusi teksti, loppu tai virhe. */
-export function streamPart(provider: Provider, line: string): { text?: string; end?: boolean; error?: string } {
+export function streamPart(provider: Provider, line: string): { text?: string; end?: boolean; error?: string; cut?: boolean } {
   const m = /^data:\s*(.*)$/.exec(line.trim());
   if (!m || !m[1]) return {};
   if (m[1] === '[DONE]') return { end: true };
@@ -244,7 +299,7 @@ export function streamPart(provider: Provider, line: string): { text?: string; e
     if (provider === 'anthropic')
       return j.type === 'content_block_delta' && j.delta?.type === 'text_delta' ? { text: j.delta.text } : j.type === 'message_stop' ? { end: true } : {};
     const c = j.choices?.[0];
-    return { text: c?.delta?.content || undefined, end: !!c?.finish_reason };
+    return { text: c?.delta?.content || undefined, end: !!c?.finish_reason, ...(c?.finish_reason === 'length' && { cut: true }) };
   } catch {
     return {};
   }
@@ -256,10 +311,12 @@ async function readStream(body: ReadableStream<Uint8Array>, provider: Provider, 
   let buf = '';
   let text = '';
   let end = false;
+  let cut = false;
   const take = (line: string) => {
     const x = streamPart(provider, line);
     if (x.error) throw new NextModelError(`${name} on juuri nyt ruuhkautunut. Yritä hetken päästä.`);
     if (x.end) end = true;
+    if (x.cut) cut = true;
     if (x.text) req.onText!((text += x.text));
   };
   try {
@@ -276,11 +333,20 @@ async function readStream(body: ReadableStream<Uint8Array>, provider: Provider, 
     if (e instanceof AiError) throw e;
     throw new AiError('Yhteys katkesi kesken vastauksen. Yritä uudelleen.');
   }
-  if (!end) throw new AiError('Vastaus katkesi kesken. Yritä uudelleen.');
+  if (!end) throw new NextModelError('Vastaus katkesi kesken. Yritä uudelleen.', true);
+  if (cut && req.json) throw new NextModelError('Vastaus katkesi kesken. Kokeile lyhyempää tekstiä.');
   return text;
 }
 
-export function parseJson<T>(t: string): T {
+/** Tekoäly jättää LaTeX-kenoviivat välillä suojaamatta: \\sin rikkoo JSONin, ja \\frac tai \\text muuttuisi huomaamatta ohjausmerkiksi. */
+export const fixSlashes = (s: string) =>
+  s.replace(
+    /\\(\\|"|\/|u[\da-fA-F]{4}|(?:[bf](?![a-z])|n(?!(?:u|eq?|abla|otin|eg|ot)(?![a-z]))|r(?!ho|ight|angle|m\b)|t(?!ext|imes|an\b|heta|frac|o\b|au\b|riangle|ilde)))?/g,
+    (all, ok?: string) => (ok ? all : '\\\\'),
+  );
+
+export function parseJson<T>(raw: string): T {
+  const t = fixSlashes(raw);
   const s = t.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
   const a = s.indexOf('{');
   const b = s.lastIndexOf('}');

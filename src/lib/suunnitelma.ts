@@ -3,6 +3,7 @@
 import { AiError, ask, chunks, LANG, loadAi, parseJson, PROVIDERS, type TaskVariant } from './ai';
 import { addPage, getData, livePages, uid, updateModule, updatePage, type Module, type Page, type Suunnitelma, type SuunnitelmaTyo } from './db';
 import { laskuaine, sameAnswer, TARKISTUS_OHJE, TEHTAVA_OHJE } from './laskuaine';
+import { LASKU_OHJE, vastaus } from './lasku';
 import { noteMd } from './note';
 import { pageTitle } from './title';
 import { blockText, isVihko, prependTask, readDoc, vihkoText, type MbBlock } from './vihko';
@@ -152,36 +153,47 @@ const LEVEL = [
   'Koetaso: samanlainen kuin lukion kurssikokeessa, useita vaiheita tai a- ja b-kohta.',
 ];
 
+/** Rikkinäinen vastaus on kuin tyhjä: tehtävä hylätään ja yritetään uudelleen. */
+const luettu = <T extends object>(t: string): Partial<T> => {
+  try {
+    return parseJson<T>(t);
+  } catch {
+    return {};
+  }
+};
+
 /** Uusi tehtävä, jonka tekoäly on laskenut kahdesti. Jos vastaukset eroavat, tehtävä hylätään. */
 export async function makeTask(m: Module, t: SuunnitelmaTyo, source: string, earlier: string, signal?: AbortSignal): Promise<TaskVariant> {
   const aine = aineOf(m) ?? 'MA';
   for (let i = 0; i < 3; i++) {
-    const r = parseJson<Partial<TaskVariant>>(
+    const r = luettu<{ q?: unknown; ans?: unknown; laskut?: unknown }>(
       await ask({
         signal,
         json: true,
         maxTokens: 4000,
         system: `Teet lukiolaiselle yhden laskutehtävän. ${LANG}
 ${LEVEL[t.taso ?? 0]}
-Käytä materiaalin merkintöjä ja tehtävien tyyliä, mutta älä kopioi sen tehtäviä. Tehtävässä pitää olla kaikki tarvittavat tiedot, eikä siinä saa viitata kuvaan tai kirjaan. Laske ratkaisu huolellisesti.
+Käytä materiaalin merkintöjä ja tehtävien tyyliä, mutta älä kopioi sen tehtäviä. Tehtävässä pitää olla kaikki tarvittavat tiedot, eikä siinä saa viitata kuvaan tai kirjaan. Mieti ratkaisu huolellisesti. Kirjoita tehtävänanto yksiselitteisesti: jos maksuja tai muita tapahtumia toistuu, kerro, tapahtuvatko ne jakson alussa vai lopussa ja montako niitä on, ja kysy tilannetta viimeisen tapahtuman jälkeen.
 ${TEHTAVA_OHJE[aine]}
-Vastaa vain JSONina: {"q":"tehtävänanto, kaavat $…$-merkkien välissä, pelkät luvut ja yksiköt tavallisena tekstinä","ans":"pelkkä lopullinen vastaus yksikköineen, luvut desimaalilukuina"}`,
+${LASKU_OHJE}
+Vastaa vain JSONina: {"q":"tehtävänanto, kaavat $…$-merkkien välissä, pelkät luvut ja yksiköt tavallisena tekstinä","ans":"pelkkä lopullinen vastaus yksikköineen, luvut merkintöinä {1}, {2}","laskut":[{"lasku":"…","des":2}]}`,
         user: `Kurssi: ${m.code} ${m.name}\nAihe: ${t.aihe}\nTehtävätyyppi: ${t.text}${earlier && `\n\nNäitä on jo tehty, tee erilainen:\n${earlier}`}${source && `\n\nMateriaali:\n${source}`}`,
       }),
     );
-    const q = typeof r.q === 'string' ? r.q.trim() : '', ans = String(r.ans ?? '').trim();
+    const q = typeof r.q === 'string' ? r.q.trim() : '', ans = vastaus(r);
     if (!q || !ans) continue;
-    const again = parseJson<{ ans?: unknown }>(
+    const again = luettu<{ ans?: unknown; laskut?: unknown }>(
       await ask({
         signal,
         json: true,
         maxTokens: 4000,
-        system: `Ratkaise laskutehtävä huolellisesti vaihe vaiheelta. ${LANG}
-Vastaa vain JSONina: {"vaiheet":["…"],"ans":"pelkkä lopullinen vastaus yksikköineen, luvut desimaalilukuina"}. Jos tehtävästä puuttuu tietoja tai se on ristiriitainen, ans on "ei ratkea".${aine === 'KE' ? '\n' + TARKISTUS_OHJE.KE : ''}`,
+        system: `Ratkaise laskutehtävä huolellisesti vaihe vaiheelta. Lue tehtävänanto sanatarkasti: mitä kysytään, millä hetkellä (ennen vai jälkeen), jakson alussa vai lopussa ja kuinka monta kertaa. ${LANG}
+${LASKU_OHJE}
+Vastaa vain JSONina: {"vaiheet":["…"],"ans":"pelkkä lopullinen vastaus yksikköineen, luvut merkintöinä {1}, {2}","laskut":[{"lasku":"…","des":2}]}. Jos tehtävästä puuttuu tietoja tai se on ristiriitainen, ans on "ei ratkea".${aine === 'KE' ? '\n' + TARKISTUS_OHJE.KE : ''}`,
         user: q,
       }),
     );
-    if (sameAnswer(ans, String(again.ans ?? ''), aine)) return { q, steps: [], ans };
+    if (sameAnswer(ans, vastaus(again) ?? '', aine)) return { q, steps: [], ans };
   }
   throw new AiError('Tekoäly ei saanut tehtävästä kahdesti samaa vastausta, joten sitä ei näytetä. Yritä uudelleen.');
 }

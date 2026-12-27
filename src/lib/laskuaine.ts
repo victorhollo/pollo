@@ -7,7 +7,7 @@ export const laskuaine = (code = ''): Aine | null => (/^MA[ABY]?$/i.test(code) ?
 const KE_MERKIT = 'Kirjoita kemialliset kaavat $\\mathrm{H_2O}$ ja reaktioyhtälöt $\\mathrm{2H_2 + O_2} \\rightarrow \\mathrm{2H_2O}$. Älä käytä \\ce-komentoa.';
 
 export const TEHTAVA_OHJE: Record<Aine, string> = {
-  MA: 'Pyydä vastaus tarkkana arvona tai kerro pyöristystarkkuus.',
+  MA: 'Pyydä vastaus tarkkana arvona tai kerro pyöristystarkkuus. Lainoissa ja talletuksissa kerro yksiselitteisesti, onko korko vuotuinen nimelliskorko (kuukausikorko = korko / 12) vai todellinen vuosikorko, ja kuinka usein korko lisätään tai lyhennys maksetaan.',
   FY: 'Anna lähtöarvot yksiköineen ja kaikki tarvittavat vakiot. Kerro, missä yksikössä vastaus annetaan. Osassa tehtävistä pitää muuntaa yksikköjä. Vastauksen merkitsevät numerot lähtöarvojen mukaan.',
   KE: `Anna tarvittavat moolimassat ja vakiot sekä lähtöarvot yksiköineen. Kerro, missä yksikössä vastaus annetaan. Reaktioyhtälö kertoimineen pienimmillä kokonaisluvuilla ja oikeilla varauksilla. Jos laskussa tarvitaan reaktioyhtälö, opiskelija tasapainottaa sen itse. ${KE_MERKIT}`,
 };
@@ -38,6 +38,9 @@ export function numbers(s: string): Luku[] {
   });
 }
 
+const near = (p: Luku, q: Luku, aine: Aine) =>
+  Math.abs(p.n - q.n) <= Math.max(Math.min(0.501 * 10 ** -Math.min(p.dec, q.dec), Math.abs(p.n) * 0.05), Math.abs(p.n) * (aine === 'MA' ? 1e-4 : 1e-2));
+
 /** Ovatko kaksi vastausta samat? Matematiikassa vain pyöristys saa erottaa: koronkorko ja yksinkertainen korko voivat olla lähellä toisiaan. */
 export function sameAnswer(a: string, b: string, aine: Aine = 'MA'): boolean {
   const ea = equations(a), eb = equations(b);
@@ -47,8 +50,7 @@ export function sameAnswer(a: string, b: string, aine: Aine = 'MA'): boolean {
     const flat = (s: string) => s.toLowerCase().replace(/[\s$.]/g, '');
     return !y.length && !!flat(a) && flat(a) === flat(b);
   }
-  const rel = aine === 'MA' ? 1e-4 : 1e-2;
-  return x.every((p) => y.some((q) => Math.abs(p.n - q.n) <= Math.max(Math.min(0.501 * 10 ** -Math.min(p.dec, q.dec), Math.abs(p.n) * 0.05), Math.abs(p.n) * rel)));
+  return x.every((p) => y.some((q) => near(p, q, aine)));
 }
 
 /* ---------- reaktioyhtälöt ---------- */
@@ -129,3 +131,23 @@ export const equationFacts = (text: string) =>
   equations(text)
     .map((e) => { const b = balance(e); return `- ${e.src} → ${b ? `EI ole tasapainossa (${b})` : 'on tasapainossa'}`; })
     .join('\n');
+
+/** Vertaa vihkon Vastaus-riviä tarkistettuun vastaukseen: varma tieto tekoälylle, joka laskee itse epätarkasti. Tyhjä, jos vastausta ei ole. */
+export function answerFacts(text: string, ans: string, aine: Aine): string {
+  const own = text.match(/[\s\S]*\bvastaus\s*:([\s\S]*)$/i)?.[1].trim();
+  if (!own || equations(ans).length) return '';
+  // vain mittaluvut: yksikön potenssit, kaavojen alaindeksit ja kohtien kirjaimet pois
+  const bare = (s: string) =>
+    s
+      .replace(/\{,\}/g, ',')
+      .replace(/\\(?:text|mathrm|left|right)(?![a-z])/g, '')
+      .replace(/(^|[\s,;])[a-h]\)/g, '$1 ; ')
+      .replace(/([A-Za-zΩ}])(?:\s*\^\s*\{?\s*[-−]?\d+\s*\}?|_\s*\{?\d+\}?|[⁻⁰¹²³⁴⁵⁶⁷⁸⁹₀-₉]+|\d+)/g, '$1');
+  const [a, o] = [bare(ans), bare(own)];
+  const want = numbers(a), got = numbers(o);
+  if (!want.length || got.length < want.length) return '';
+  if (!want.every((p) => got.some((q) => near(p, q, aine)))) return '- Opiskelijan vastaus EROAA oikeasta, joten ratkaisussa on virhe. Etsi ensimmäinen kohta, joka on väärin.';
+  const unit = (s: string) => /\d[\s{}$]*(?:[A-Za-zµμΩ°%€]|\\(?:mu|Omega|circ|%))/.test(s.replace(/\\(?:cdot|times)/g, '·'));
+  if (aine !== 'MA' && unit(a) && !unit(o)) return '- Vastauksen lukuarvo on oikein, mutta siitä PUUTTUU YKSIKKÖ. Se on ratkaisun ainoa virhe. Ensimmäinen rivi on "**Tässä on virhe**" ja toinen rivi kertoo, että yksikkö puuttuu.';
+  return '- Opiskelijan vastaus on OIKEIN, myös yksikkö. Ensimmäinen rivi on "**Oikein**".';
+}

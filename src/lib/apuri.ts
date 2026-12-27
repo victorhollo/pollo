@@ -1,5 +1,5 @@
 // Opiskeluapuri: vihje, muistisääntö ja kortin uudelleenmuotoilu kertauksessa, suullinen kuulustelu ja ratkaisun tarkistus.
-import { equationFacts, TARKISTUS_OHJE, type Aine } from './laskuaine';
+import { answerFacts, equationFacts, TARKISTUS_OHJE, type Aine } from './laskuaine';
 import { AiError, ask, LANG, loadAi, parseJson, PROVIDERS } from './ai';
 import type { Passage } from './kysy';
 
@@ -167,8 +167,9 @@ ${
 export type VihkoMode = 'vihje' | 'kohta' | 'ratkaisu';
 
 /** Laskuvihkon tehtävä: vihje, virheen paikka tai koko ratkaisu. Vain viimeinen paljastaa oikean laskun. */
-export const checkVihko = (mode: VihkoMode, text: string, images: string[], signal?: AbortSignal, onText?: OnText, extra: { aine?: Aine | null; ans?: string } = {}) =>
-  ask({
+export const checkVihko = (mode: VihkoMode, text: string, images: string[], signal?: AbortSignal, onText?: OnText, extra: { aine?: Aine | null; ans?: string } = {}) => {
+  const facts = extra.aine && extra.ans && mode !== 'ratkaisu' ? answerFacts(text, extra.ans, extra.aine) : '';
+  return ask({
     signal,
     onText,
     images,
@@ -189,5 +190,6 @@ ${
 - Jos kaikki on oikein: yksi virke siitä, puuttuuko merkinnöistä jotain, mikä veisi kokeessa pisteitä.`
       : `Näytä koko oikea ratkaisu lyhyinä numeroituina vaiheina ja lopuksi "**Vastaus:** …" yksikköineen. Jos opiskelijalla oli virhe, lisää "### Muista" ja yksi virke, jolla saman virheen välttää.`
 }`,
-    user: `Laskuvihko:\n${text}${equationFacts(text) && `\n\nSovelluksen laskema atomien ja varausten tasapaino (varma tieto):\n${equationFacts(text)}`}${extra.ans ? `\n\nTehtävän tarkistettu vastaus${mode === 'ratkaisu' ? '' : ' (vain sinulle, älä paljasta)'}: ${extra.ans}` : ''}`,
+    user: `Laskuvihko:\n${text}${equationFacts(text) && `\n\nSovelluksen laskema atomien ja varausten tasapaino (varma tieto):\n${equationFacts(text)}`}${extra.ans ? `\n\nTehtävän tarkistettu vastaus${mode === 'ratkaisu' ? '' : ' (vain sinulle, älä paljasta)'}: ${extra.ans}.${facts && `\nSovelluksen vertailu (varma tieto):\n${facts}`}` : ''}`,
   });
+};
