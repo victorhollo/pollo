@@ -44,7 +44,9 @@ Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi l
 - Tarkista kirjaa tuloksen suunnitelmaan (`applyResult`): oikein 1. tarkistuksella ilman vihjettä = osattu, muuten tyyppi palaa 1, 3, 7 ja 21 päivän päästä uusilla luvuilla (`askel`), taso ±1. `nextTyo` valitsee seuraavan, `undoResult` = "Tehtävässä on virhe". Kaikki tiedostossa `suunnitelma.ts`.
 - Vihkossa vain oma tehtävä menee tarkistukseen (`tyoAt`), mukana kahdesti laskettu vastaus. Uusi tehtävä tulee vihkon ALKUUN (`prependTask`), koska Mathbook avautuu alusta.
 - `laskuaine.ts`: FY/KE-ohjeet tekoälylle, vastausten vertailu ja reaktioyhtälön tasapaino, jonka sovellus laskee itse.
-- Etusivulla ja kertauksen lopussa linkki päivän laskuihin (`LaskeTanaan`). Testi `~/pollo-tests/laskut.cjs`. Oikealla tekoälyllä kokeilematta.
+- Etusivulla ja kertauksen lopussa linkki päivän laskuihin (`LaskeTanaan`). Testi `~/pollo-tests/laskut.cjs`. Kokeiltu oikealla Geminillä 27.12.
+- `lasku.ts`: tekoäly antaa lausekkeet ({1}, {2} ja `laskut`), sovellus laskee luvut, koska mallien potenssilaskut ovat epätarkkoja. `answerFacts` vertaa Vastaus-riviä ja yksikköä oikeaan vastaukseen. `fixSlashes` korjaa JSONin LaTeX-kenoviivat.
+- `ai.ts`: Gemini aina virtana; 25 s ilman vastausta → seuraava malli. Ilmaisraja 20 pyyntöä/pv kummallakin paremmalla mallilla (tehtävä = 2 pyyntöä), sitten flash-lite. Oikean tekoälyn testi `~/pollo-tests/oikea.cjs` (avain `~/.gemini-testi`, poistettu).
 
 ## Harjoitussuunnitelma (27.12., julkaistu)
 - Laskuaineen moduulin sivulla: tekoäly lukee koko materiaalin (pitkä osissa), koealueen ja opetussuunnitelman (`lopsSisallot.ts`, ePerusteet, MAA/MAB/MAY/FY/KE) ja antaa aiheet ja tehtävätyypit. Päivät jakaa sovellus (`spread`, `buildTyot` tiedostossa `suunnitelma.ts`), väliin jääneet siirtyvät itse. Data: `Module.suunnitelma`.
