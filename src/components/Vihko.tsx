@@ -8,7 +8,7 @@ import { examDateOf, getData, putTaskCard, updateModule, updatePage, type Page }
 import { ownAnswer } from '../lib/laskuaine';
 import { hasMath, useMath } from '../lib/math';
 import { href } from '../lib/router';
-import { aineOf, avattu, isoDay, nextTyo, plusDays, record, setApu, startTask, TASOT, tyoAt, undoRecord } from '../lib/suunnitelma';
+import { aineOf, avattu, isoDay, kesken, nextTyo, plusDays, record, setApu, startTask, TASOT, tyoAt, undoRecord } from '../lib/suunnitelma';
 import { blocksToTask, editedRow, readDoc, taskBack, taskToBlocks, vihkoTasks, vihkoText, type MbBlock } from '../lib/vihko';
 import { Ikoni } from './Ikoni';
 import { LiveMd, useStream } from './Live';
@@ -34,6 +34,7 @@ export function Vihko({ page }: { page: Page }) {
   useMath(!!draft);
   const edited = useRef<string | null>(avattu.row); // viimeksi muokattu rivi: siitä tarkistus tietää, mikä tehtävä on kesken
   const helpCtrl = useRef<AbortController | null>(null);
+  const ohitetut = useRef(new Set<string>());
   const [pick, setPick] = useState(''); // valittu tehtävä, tyhjä = viimeksi muokattu
   const [help, setHelp] = useState<Help | null>(null);
   const live = useStream();
@@ -161,6 +162,14 @@ export function Vihko({ page }: { page: Page }) {
     const old = tyo;
     if (faulty && old) undoRecord(mod.id, old.id);
     const s = getData().modules.find((x) => x.id === mod.id)?.suunnitelma;
+    // toinen kesken jäänyt tehtävä tässä vihkossa avataan ennen uutta; ohitettuun ei palata samalla käynnillä
+    if (old && !old.tulos) ohitetut.current.add(old.id);
+    const k = s && !faulty ? kesken({ ...s, tyot: s.tyot.filter((x) => x.vihkoId === page.id && x.id !== old?.id && !ohitetut.current.has(x.id)) }) : null;
+    if (k?.blockId) {
+      setPick(k.blockId);
+      helpCtrl.current?.abort();
+      return setHelp(null);
+    }
     const t = s && (faulty && old ? s.tyot.find((x) => x.id === old.id) : nextTyo(s, examDateOf(getData(), mod)));
     if (!t) return;
     setMaking(true);
@@ -190,7 +199,7 @@ export function Vihko({ page }: { page: Page }) {
     undoRecord(mod.id, t.id);
     // undoResult irrottaa työn vihkon tehtävästä, joten se liitetään takaisin
     const s = plan();
-    if (s) updateModule(mod.id, { suunnitelma: { ...s, tyot: s.tyot.map((x) => (x.id === t.id ? { ...x, vihkoId: t.vihkoId, blockId: t.blockId, ans: t.ans } : x)) } });
+    if (s) updateModule(mod.id, { suunnitelma: { ...s, tyot: s.tyot.map((x) => (x.id === t.id ? { ...x, vihkoId: t.vihkoId, blockId: t.blockId, ans: t.ans, apu: t.apu } : x)) } });
     setHelp((h) => h && { ...h, virhe: undefined, peruttu: true });
   };
   const closeHelp = () => (helpCtrl.current?.abort(), setHelp(null));
