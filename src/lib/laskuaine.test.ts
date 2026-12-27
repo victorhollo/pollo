@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answerFacts, balance, equationFacts, equations, laskuaine, numbers, sameAnswer } from './laskuaine';
+import { answerFacts, balance, compareAnswers, equationFacts, equations, laskuaine, numbers, ownAnswer, sameAnswer, type Aine } from './laskuaine';
 
 const bal = (s: string) => equations(s).map(balance);
 
@@ -52,6 +52,116 @@ describe('vastausten vertailu', () => {
     expect(sameAnswer('H2 + O2 → H2O', 'H2 + O2 → H2O', 'KE')).toBe(false);
   });
   it('aineet', () => expect(['MAA', 'mab', 'FY', 'KE', 'BI', 'MA'].map(laskuaine)).toEqual(['MA', 'MA', 'FY', 'KE', null, 'MA']));
+});
+
+// [opiskelijan vastaus, tehtävän vastaus, aine]
+type Rivi = [string, string, Aine?];
+const SAMA: Rivi[] = [
+  ['2500 mg', '2,5 g', 'KE'],
+  ['1,2 · 10^5 Pa', '120 kPa', 'FY'],
+  ['$1{,}2 \\cdot 10^{5}$ Pa', '120 kPa', 'FY'],
+  ['120 kPa', '1,2 · 10^5 Pa', 'FY'],
+  ['72 km/h', '20 m/s', 'FY'],
+  ['20 m/s', '72 km/h', 'FY'],
+  ['9,6', '9,58'],
+  ['9,58', '9,6'],
+  ['9,6 m/s', '9,58 m/s', 'FY'],
+  ['x = 5 tai x = 2', 'x = 2, x = 5'],
+  ['x_1 = -1 ja x_2 = 3', 'x = 3 tai x = -1'],
+  ['$x_1 = 3$, $x_2 = -1$', 'x = -1; x = 3'],
+  ['1 234,56 €', '1234,56 €'],
+  ['12 345 678', '12345678'],
+  ['1 234,5', '1234,5'],
+  ['$\\frac{3}{2}$', '1,5'],
+  ['\\frac{2}{3}', '2/3'],
+  ['\\dfrac{2}{3}', '\\frac{4}{6}'],
+  ['2/3', '0,67'],
+  ['e^{3} - 1', 'e³ − 1'],
+  ['$\\mathrm{e}^3-1$', '19,09'],
+  ['$\\sqrt{2}$', '1,41'],
+  ['2\\sqrt{3}', '\\sqrt{12}'],
+  ['3,2 m/s²', '3,2 m/s^2', 'FY'],
+  ['$3{,}2\\,\\mathrm{m/s^2}$', '3,2 m/s^2', 'FY'],
+  ['$2{,}5\\cdot 10^{-3}$ mol', '0,0025 mol', 'KE'],
+  ['2,5 × 10⁻³ mol', '0,0025 mol', 'KE'],
+  ['−5 m/s', '$-5{,}0$ m/s', 'FY'],
+  ['a) 5 b) 7', 'b) 7, a) 5'],
+  ['noin 1234,6 euroa', '1234,56 €'],
+  ['12,50 e', '12,50 €'],
+  ['v = 72 km/h = 20 m/s', '20 m/s', 'FY'],
+  ['x ≈ 9,6', '9,58'],
+  ['0,5 mol/l', '0,5 M', 'KE'],
+  ['500 ml', '0,5 l', 'KE'],
+  ['1,5 kJ', '1500 J', 'FY'],
+  ['4,2 kJ/(kg·K)', '4200 J/(kg*K)', 'FY'],
+  ['30°', '30 °'],
+  ['19,6 m/s', '19,62 m/s', 'FY'],
+  ['98,0 N', '98,1 N', 'FY'],
+  ['21,4 g Fe2O3', '21,4 g', 'KE'],
+  ['0', '0,0'],
+];
+const ERI: Rivi[] = [
+  ['2/3', '3/2'],
+  ['\\frac{2}{3}', '\\frac{3}{2}'],
+  ['x = 2 tai x = 5', 'x = 2'],
+  ['x = 2', 'x = 2 tai x = 5'],
+  ['e³ − 1', 'e² − 1'],
+  ['$e^{3}-1$', '$e^{2}-1$'],
+  ['20 km/h', '20 m/s', 'FY'],
+  ['10', '9,6'],
+  ['10', '9,6', 'FY'],
+  ['1100 €', '1102,50 €'],
+  ['0', '0,4'],
+  ['-5 m/s', '5 m/s', 'FY'],
+  ['2,5·10⁻³ mol', '2,5·10⁻² mol', 'KE'],
+  ['a) 5 b) 9', 'a) 5 b) 7'],
+  ['5 m', '5 m²', 'FY'],
+  ['250 mg', '2,5 g', 'KE'],
+  ['12 kPa', '1,2 · 10^5 Pa', 'FY'],
+  ['9,7', '9,58'],
+  ['9,5', '9,6'],
+  ['x = 3', 'x = -3'],
+  ['98 N', '108 N', 'FY'],
+  ['20 N', '20 J', 'FY'],
+  ['120 €', '126 €'],
+  ['H2 + O2 → H2O', '2H2 + O2 → 2H2O', 'KE'],
+];
+const EPASELVA: Rivi[] = [
+  ['ei ratkea', '5 %'],
+  ['x > 2', 'x = 2'],
+  ['0,67', '2/3'],
+  ['a) 739,88 €', 'a) 739,88 €, b) 57572,37 €'],
+  ['293 K', '20 °C', 'FY'],
+  ['9,6', '10'],
+  ['2x + 1', '2x'],
+  ['45 %', '0,45'],
+  ['120000', '120 kPa', 'FY'],
+  ['x = 2 tai x = 5, joista vain 2 kelpaa', 'x = 2'],
+  ['5 kpl', '5 henkeä'],
+  ['5', 'a) 5'],
+  ['H2 + O2 → H2O', 'H2 + O2 → H2O', 'KE'],
+  ['', '5'],
+];
+
+describe('compareAnswers', () => {
+  it.each(SAMA)('sama: %s ja %s', (a, b, aine) => expect(compareAnswers(a, b, aine)).toBe('sama'));
+  it.each(ERI)('eri: %s ja %s', (a, b, aine) => expect(compareAnswers(a, b, aine)).toBe('eri'));
+  it.each(EPASELVA)('epäselvä: %s ja %s', (a, b, aine) => expect(compareAnswers(a, b, aine)).toBe('epäselvä'));
+  it('tuplatarkistus hyväksyy vain varman', () => {
+    expect(sameAnswer('9,6', '10')).toBe(false);
+    expect(sameAnswer('0,67', '2/3')).toBe(false);
+    expect(sameAnswer('72 km/h', '20 m/s', 'FY')).toBe(true);
+  });
+});
+
+describe('ownAnswer', () => {
+  it('vastausrivi', () => {
+    expect(ownAnswer('Tehtävä\n$v = 20$\nVastaus: 72 km/h', '20 m/s', 'FY')).toBe('sama');
+    expect(ownAnswer('Tehtävä\nVastaus:\n>>> $x = 2$', 'x = 2 tai x = 5', 'MA')).toBe('eri');
+    expect(ownAnswer('Vastaus: a) 5\nb) 7\nTarkistus 12', 'a) 5 b) 7', 'MA')).toBe('sama');
+    expect(ownAnswer('Tehtävä\n$x = 1$', '1', 'MA')).toBe(null);
+    expect(ownAnswer('Vastaus: 2H2 + O2 → 2H2O', '2H2 + O2 → 2H2O', 'KE')).toBe(null);
+  });
 });
 
 describe('answerFacts', () => {

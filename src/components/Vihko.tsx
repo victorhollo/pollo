@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '../App';
 import { canSee, hasKey, sameTaskNewNumbers } from '../lib/ai';
 import { checkVihko, type VihkoMode } from '../lib/apuri';
-import { examDateOf, getData, putTaskCard, updatePage, type Page } from '../lib/db';
+import { examDateOf, getData, putTaskCard, updateModule, updatePage, type Page } from '../lib/db';
+import { ownAnswer } from '../lib/laskuaine';
 import { hasMath, useMath } from '../lib/math';
 import { href } from '../lib/router';
 import { aineOf, avattu, isoDay, nextTyo, plusDays, record, setApu, startTask, TASOT, tyoAt, undoRecord } from '../lib/suunnitelma';
@@ -18,7 +19,8 @@ SRC.searchParams.set('upotus', '1');
 
 type Draft = { taskId: string; blocks: MbBlock[]; front: string; back: string; busy?: boolean; err?: string; added?: boolean };
 
-type Help = { mode: VihkoMode; busy: boolean; text: string; err?: string; old?: boolean };
+/** epavarma = tehtävän oma vastaus voi olla väärin, eikä tulosta kirjattu. virhe = tarkistus löysi virheen ja kirjasi tuloksen tälle työlle. */
+type Help = { mode: VihkoMode; busy: boolean; text: string; err?: string; old?: boolean; epavarma?: boolean; virhe?: string; peruttu?: boolean };
 
 export function Vihko({ page }: { page: Page }) {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -133,15 +135,23 @@ export function Vihko({ page }: { page: Page }) {
     const v = vihkoText(mine?.blocks ?? blocks, mine ? null : picked || edited.current);
     if (!v.text) return setHelp({ mode, busy: false, text: '', err: 'Vihko on vielä tyhjä. Kirjoita ensin tehtävä.' });
     try {
-      const text = (await checkVihko(mode, v.text, canSee() ? v.images : [], c.signal, (t) => !c.signal.aborted && live.push(t), { aine: mod && aineOf(mod), ans: mine?.tyo.ans })).trim();
+      const aine = mod && aineOf(mod);
+      const text = (await checkVihko(mode, v.text, canSee() ? v.images : [], c.signal, (t) => !c.signal.aborted && live.push(t), { aine, ans: mine?.tyo.ans })).trim();
       if (c.signal.aborted) return;
+      let epavarma = false, virhe: string | undefined;
       if (mine && mod) {
-        const verdict = mode === 'kohta' ? text.match(/^[\s*#]*(oikein tähän asti|oikein|tässä on virhe)/i)?.[1].toLowerCase() : '';
+        const verdict = mode === 'kohta' ? text.match(/^[\s*#]*(oikein tähän asti|oikein|tässä on virhe|vastaus voi olla väärin)/i)?.[1].toLowerCase() : '';
+        // vastausrivi eroaa tehtävän vastauksesta, mutta virhettä ei löydy: tehtävän oma vastaus voi olla väärin
+        const eroaa = aine && mine.tyo.ans ? ownAnswer(v.text, mine.tyo.ans, aine) === 'eri' : false;
         if (mode === 'vihje') setApu(mod.id, mine.tyo.id);
         else if (mode === 'ratkaisu') record(mod.id, mine.tyo.id, false);
-        else if (verdict === 'oikein' || verdict === 'tässä on virhe') record(mod.id, mine.tyo.id, verdict === 'oikein');
+        else if (verdict === 'vastaus voi olla väärin' || (eroaa && verdict?.startsWith('oikein'))) epavarma = true;
+        else if (verdict === 'oikein' || verdict === 'tässä on virhe') {
+          record(mod.id, mine.tyo.id, verdict === 'oikein');
+          if (verdict === 'tässä on virhe') virhe = mine.tyo.id;
+        }
       }
-      setHelp((h) => h && { ...h, busy: false, text });
+      setHelp((h) => h && { ...h, busy: false, text, epavarma, virhe });
     } catch (e) {
       if (!c.signal.aborted) setHelp((h) => h && { ...h, busy: false, err: (e as Error).message });
     }
@@ -171,6 +181,17 @@ export function Vihko({ page }: { page: Page }) {
       if (frame.current) frame.current.inert = false;
       setMaking(false);
     }
+  };
+  // tarkistus sanoi virheeksi oikean ratkaisun: tulos pois, tehtävä jää vihkoon ja sen voi tarkistaa uudelleen
+  const wrongCheck = () => {
+    const plan = () => getData().modules.find((x) => x.id === mod?.id)?.suunnitelma;
+    const t = plan()?.tyot.find((x) => x.id === help?.virhe);
+    if (!mod || !t?.tulos) return;
+    undoRecord(mod.id, t.id);
+    // undoResult irrottaa työn vihkon tehtävästä, joten se liitetään takaisin
+    const s = plan();
+    if (s) updateModule(mod.id, { suunnitelma: { ...s, tyot: s.tyot.map((x) => (x.id === t.id ? { ...x, vihkoId: t.vihkoId, blockId: t.blockId, ans: t.ans } : x)) } });
+    setHelp((h) => h && { ...h, virhe: undefined, peruttu: true });
   };
   const closeHelp = () => (helpCtrl.current?.abort(), setHelp(null));
   const close = () => (ctrl.current?.abort(), setDraft(null));
@@ -225,12 +246,17 @@ export function Vihko({ page }: { page: Page }) {
           {!help.busy && !help.err && (
             <>
               {help.old && <p className="small muted">Olet muokannut vihkoa tämän jälkeen. Tarkista uudelleen, kun olet valmis.</p>}
+              {help.epavarma && <p className="vihko-tulos">Tehtävän oma vastaus voi olla väärin. Tulosta ei kirjattu.</p>}
+              {help.peruttu && <p className="vihko-tulos">Tulos poistettu. Voit tarkistaa tehtävän uudelleen.</p>}
               {tyo?.tulos && help.mode !== 'vihje' && (
                 <p className="vihko-tulos">
                   {tyo.tulos === 'osattu'
                     ? 'Osasit tämän ensimmäisellä tarkistuksella ilman vihjettä.'
                     : `Tämä tehtävätyyppi palaa ${paluu ? (paluu.day <= isoDay() ? 'vielä tänään' : paluu.day === plusDays(isoDay(), 1) ? 'huomenna' : 'lähipäivinä') : 'myöhemmin'} uusilla luvuilla.`}
                 </p>
+              )}
+              {help.virhe && tyo?.id === help.virhe && tyo.tulos === 'palaa' && (
+                <button className="btn ghost" onClick={wrongCheck} title="Tulos poistetaan, ja tehtävä jää vihkoon">Tarkistus oli väärin</button>
               )}
               {help.mode !== 'ratkaisu' && <button className="btn" onClick={() => void ask('ratkaisu')}>Näytä koko ratkaisu</button>}
               <p className="small muted">{tyo ? 'Tekoäly voi laskea väärin. Jos tehtävä on mahdoton, paina Tehtävässä on virhe.' : 'Tekoäly voi laskea väärin. Vertaa kirjan vastaukseen.'}</p>

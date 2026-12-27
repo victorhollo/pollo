@@ -180,16 +180,17 @@ Vihko laskee tulokset itse, joten rivin lopussa oleva tulos on yleensä laskettu
 Ratkaise tehtävä ensin itse huolellisesti. Oikea ratkaisu voi edetä eri tavalla kuin omasi. Jos tehtävänanto puuttuu tai on pelkkä numero, sano ensin, että se pitää kirjoittaa vihkoon, ja arvioi vain laskujen johdonmukaisuus. Älä arvaa.
 Opiskelija saa kirjoittaa kaavat yksinkertaisesti, esim. H2O, Cu^2+ tai ->. Tyhjä Vastaus-rivi ei ole virhe, jos lopputulos yksikköineen näkyy laskussa.
 ${extra.aine ? TARKISTUS_OHJE[extra.aine] : ''}
+${extra.ans && mode !== 'ratkaisu' ? 'Tehtävän vastaus on laskettu etukäteen, mutta sekin voi olla väärin. Jos huolellinen oma ratkaisusi tukee opiskelijan vastausta, älä väitä ratkaisua vääräksi.' : ''}
 ${
   mode === 'vihje'
     ? `Anna VAIN vihje seuraavaan vaiheeseen, enintään kaksi virkettä. Älä kerro vastausta, valmista lauseketta äläkä lukuja, joita opiskelija ei ole itse kirjoittanut. Jos laskua ei ole vielä aloitettu, auta alkuun kysymyksellä. Jos kaikki on valmista ja oikein, sano se.`
     : mode === 'kohta'
-      ? `Ensimmäinen rivi on täsmälleen yksi näistä lihavoituna: "**Oikein**", "**Oikein tähän asti**" (kesken, ei virheitä) tai "**Tässä on virhe**".
+      ? `Ensimmäinen rivi on täsmälleen yksi näistä lihavoituna: "**Oikein**", "**Oikein tähän asti**" (kesken, ei virheitä), "**Tässä on virhe**"${extra.ans ? ' tai "**Vastaus voi olla väärin**" (tehtävän oma vastaus on mielestäsi väärin, eikä opiskelijan ratkaisussa ole virhettä; kerro yhdellä virkkeellä, miksi)' : ''}.
 - Jos on virhe: näytä ensimmäinen virheellinen kohta sellaisena kuin opiskelija sen kirjoitti ja kerro yhdellä virkkeellä, millainen virhe se on (esim. väärä kasvukerroin). ÄLÄ näytä korjattua lauseketta, oikeaa lukua äläkä vastausta.
 - Jos lasku on kesken: kerro yhdellä virkkeellä, mitä tehtävässä vielä kysytään. Älä kerro, miten se lasketaan.
 - Jos kaikki on oikein: yksi virke siitä, puuttuuko merkinnöistä jotain, mikä veisi kokeessa pisteitä.`
       : `Näytä koko oikea ratkaisu lyhyinä numeroituina vaiheina ja lopuksi "**Vastaus:** …" yksikköineen. Jos opiskelijalla oli virhe, lisää "### Muista" ja yksi virke, jolla saman virheen välttää.`
 }`,
-    user: `Laskuvihko:\n${text}${equationFacts(text) && `\n\nSovelluksen laskema atomien ja varausten tasapaino (varma tieto):\n${equationFacts(text)}`}${extra.ans ? `\n\nTehtävän tarkistettu vastaus${mode === 'ratkaisu' ? '' : ' (vain sinulle, älä paljasta)'}: ${extra.ans}.${facts && `\nSovelluksen vertailu (varma tieto):\n${facts}`}` : ''}`,
+    user: `Laskuvihko:\n${text}${equationFacts(text) && `\n\nSovelluksen laskema atomien ja varausten tasapaino (varma tieto):\n${equationFacts(text)}`}${extra.ans ? `\n\nTehtävän tarkistettu vastaus${mode === 'ratkaisu' ? '' : ' (vain sinulle, älä paljasta)'}: ${extra.ans}.${facts && `\nSovelluksen vertailu vastausriviin (varma tieto):\n${facts}`}` : ''}`,
   });
 };
