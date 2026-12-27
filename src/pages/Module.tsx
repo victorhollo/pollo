@@ -200,6 +200,10 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
                   <b>Tarkista ratkaisu</b>
                   <span className="small muted">Kuva omasta laskusta, Pöllö etsii virheen</span>
                 </a>
+                <a role="menuitem" className="mi" href={href(`palautus?moduuli=${id}`)} onClick={() => close()}>
+                  <b>Kokeen palautus</b>
+                  <span className="small muted">Pisteet tehtävittäin ja mihin ne menivät</span>
+                </a>
                 <button role="menuitem" className="mi" onClick={() => (close(), setAsk((n) => n + 1))}>
                   <b>Kysymys opettajalle</b>
                   <span className="small muted">Kirjoita ylös, mitä haluat kysyä</span>
@@ -298,6 +302,12 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
         <div className="row" style={{ marginBottom: 20 }}>
           <a className="btn" href={href(`laskukoe?moduuli=${id}`)}>{m.laskukoe && !m.laskukoe.palautettu ? 'Jatka laskukoetta' : 'Laskukoe'}</a>
           <span className="small muted">Ajastettu koe omista vanhoista tehtävistä</span>
+        </div>
+      )}
+      {(m.palautus || (daysTo(exam) ?? 1) <= 0) && (
+        <div className="row" style={{ marginBottom: 20 }}>
+          <a className="btn" href={href(`palautus?moduuli=${id}`)}>Kokeen palautus</a>
+          <span className="small muted">{m.palautus ? 'Pisteet ja virheiden syyt tallessa' : 'Kun saat kokeen takaisin, kirjaa pisteet tehtävittäin'}</span>
         </div>
       )}
       <Annuiteetti code={m.code} />

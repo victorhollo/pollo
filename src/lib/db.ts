@@ -40,7 +40,32 @@ export interface Module {
   laskukoe?: Laskukoe;
   /** opettajan antama arvosana: 4–10, S = suoritettu, H = hylätty */
   grade?: Grade;
+  /** opettajan palauttama koe tehtävittäin (ks. lib/palautus.ts) */
+  palautus?: Palautus;
   created: number;
+}
+
+export type PalautusSyy = 'huolimaton' | 'menetelma' | 'aika' | 'tehtavananto';
+
+export interface PalautusTehtava {
+  id: string;
+  /** saadut pisteet ja maksimi; puuttuu, kun ei vielä kirjoitettu */
+  p?: number;
+  max?: number;
+  /** aihe suunnitelmasta tai vapaana tekstinä */
+  aihe?: string;
+  /** menetettyjen pisteiden syy */
+  syy?: PalautusSyy;
+  /** suunnitelmaan kirjatun palaavan työn id: kirjataan vain kerran */
+  kirjattu?: string;
+  /** milloin tehtävästä tehtiin kortti */
+  kortti?: number;
+}
+
+export interface Palautus {
+  at: number;
+  muutettu?: number;
+  tehtavat: PalautusTehtava[];
 }
 
 export type Grade = 4 | 5 | 6 | 7 | 8 | 9 | 10 | 'S' | 'H';
