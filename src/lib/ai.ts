@@ -266,7 +266,7 @@ async function call(provider: Provider, model: string, key: string, req: Req, wa
 async function send(provider: Provider, model: string, key: string, req: Req): Promise<string> {
   const name = PROVIDERS[provider].name;
   const max = req.maxTokens ?? 8000;
-  if (provider === 'gemini') writeLaskuri((c) => countRequest(c, model));
+  const laske = () => void (provider === 'gemini' && writeLaskuri((c) => countRequest(c, model)));
   let res: Response;
   try {
     if (provider === 'anthropic') {
@@ -330,9 +330,13 @@ async function send(provider: Provider, model: string, key: string, req: Req): P
       });
     }
   } catch (e) {
-    if ((e as Error).name === 'AbortError') throw new AiError('Keskeytetty.');
+    if ((e as Error).name === 'AbortError') {
+      laske(); // palvelin ehti yleensä saada pyynnön
+      throw new AiError('Keskeytetty.');
+    }
     throw new AiError(`Yhteys palveluun ${name} epäonnistui. Tarkista verkkoyhteys.`);
   }
+  if (res.status !== 429) laske(); // rajan takia hylätty ei kuluta päivän määrää
   if (res.ok && req.onText && res.body && /event-stream/.test(res.headers.get('content-type') ?? '')) {
     const text = await readStream(res.body, provider, name, req);
     if (!text.trim()) throw new NextModelError(`${name} palautti tyhjän vastauksen. Yritä uudelleen.`);

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { stampSettings, type Module, type Suunnitelma, type SuunnitelmaTyo, type SyncData } from './db';
+import { stampSettings, type Laskukoe, type Module, type Palautus, type Suunnitelma, type SuunnitelmaTyo, type SyncData } from './db';
 import { applyResult, undoResult } from './suunnitelma';
-import { changedFor, mergePlans, mergeSettings, mergeSnaps } from './syncMerge';
+import { changedFor, mergeKoe, mergePalautus, mergePlans, mergeSettings, mergeSnaps } from './syncMerge';
 
 type S = Record<string, unknown>;
 const lists = () => ({ subjects: [], modules: [], pages: [], cards: [], log: [], quizzes: [], folders: [], jaksot: [], versions: [], laksyt: [], opiskelu: [], kysymykset: [] });
@@ -197,5 +197,34 @@ describe('harjoitussuunnitelman synkka', () => {
     expect(JSON.stringify(synk(b, a).data.modules)).toBe(JSON.stringify(r.data.modules));
     expect(changedFor(r, synk(r, b))).toBe(false);
     expect(changedFor(r, synk(r, a))).toBe(false);
+  });
+});
+
+describe('laskukoe ja kokeen palautus kahdella laitteella', () => {
+  const t = (x: object) => ({ tyoId: 't', q: 'q', ans: '5', aihe: 'a', tyyppi: 'x', taso: 0 as const, ...x });
+  const koe = (x: object, ...ts: object[]) => ({ id: 'k', alku: 100, min: 40, tehtavat: ts.map(t), ...x }) as Laskukoe;
+  const molemmin = <T,>(f: (a: T, b: T) => T, a: T, b: T) => {
+    const r = f(a, b);
+    expect(f(b, a)).toEqual(r);
+    expect(f(r, b)).toEqual(r);
+    return r;
+  };
+  it('palautettu ei palaa keskeneräiseksi', () => {
+    const r = molemmin(mergeKoe, koe({}, { vastaus: '4' }), koe({ palautettu: 200 }, { vastaus: '5', tulos: 'oikein' }));
+    expect(r?.palautettu).toBe(200);
+    expect(r?.tehtavat[0].vastaus).toBe('5');
+  });
+  it('kesken olevan vastaukset yhdistetään tehtävä kerrallaan', () => {
+    const r = molemmin(mergeKoe, koe({}, { vastaus: '1', muokattu: 5 }, {}), koe({}, { vastaus: '9', muokattu: 3 }, { vastaus: '2', muokattu: 4 }));
+    expect(r?.tehtavat.map((x) => x.vastaus)).toEqual(['1', '2']);
+  });
+  it('myöhemmin aloitettu koe jää, ja puuttuva ei hävitä koetta', () => {
+    expect(molemmin(mergeKoe, koe({ id: 'v', alku: 1 }), koe({ id: 'u', alku: 2 }))?.id).toBe('u');
+    expect(mergeKoe(undefined, koe({}))?.id).toBe('k');
+  });
+  it('palautuksen poisto voittaa vanhemman ja kirjaus säilyy', () => {
+    const p = (muutettu: number, ...ts: object[]) => ({ at: 1, muutettu, tehtavat: ts }) as Palautus;
+    expect(molemmin(mergePalautus, p(9), p(5, { id: '1' }))?.tehtavat).toEqual([]);
+    expect(molemmin(mergePalautus, p(9, { id: '1', p: 2 }), p(5, { id: '1', kirjattu: 'w' }))?.tehtavat).toEqual([{ id: '1', p: 2, kirjattu: 'w' }]);
   });
 });

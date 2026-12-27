@@ -9,7 +9,7 @@ import { isoDay, record } from '../lib/suunnitelma';
 import { Missing } from './Module';
 
 const nyt = (id: string) => getData().modules.find((x) => x.id === id)?.palautus;
-const tallenna = (id: string, p: Palautus | undefined) => updateModule(id, { palautus: p });
+const tallenna = (id: string, p: Palautus | undefined) => updateModule(id, { palautus: p ? { ...p, muutettu: Date.now() } : { at: Date.now(), muutettu: Date.now(), tehtavat: [] } }); // tyhjä = poistettu, jotta poisto menee myös toiselle laitteelle
 
 export function PalautusPage({ moduleId }: { moduleId: string }) {
   const d = useData()!;
@@ -21,7 +21,7 @@ export function PalautusPage({ moduleId }: { moduleId: string }) {
         <a href={href(`moduuli/${m.id}`)}>{`${m.code} ${m.name}`.trim()}</a>
       </div>
       <h1>Kokeen palautus</h1>
-      {m.palautus ? <Muokkaus m={m} p={m.palautus} /> : <Aloitus m={m} />}
+      {m.palautus?.tehtavat.length ? <Muokkaus m={m} p={m.palautus} /> : <Aloitus m={m} />}
     </div>
   );
 }
@@ -173,7 +173,7 @@ function Rivi({ m, t, i, list }: { m: Module; t: PalautusTehtava; i: number; lis
     const cur = getData().modules.find((x) => x.id === m.id);
     const r = cur?.palautus && kirjaus(cur.palautus, t.id, cur.suunnitelma, isoDay(), Date.now());
     if (!r) return;
-    updateModule(m.id, { palautus: r.palautus, suunnitelma: r.suunnitelma });
+    updateModule(m.id, { palautus: { ...r.palautus, muutettu: Date.now() }, suunnitelma: r.suunnitelma });
     record(m.id, r.tyoId, false);
     toast('Tyyppi palaa harjoitussuunnitelmaan huomenna.');
   };

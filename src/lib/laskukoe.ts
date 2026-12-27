@@ -4,7 +4,7 @@
 // Väärin mennyt kirjataan suunnitelmaan uutena työnä, jolloin tyyppi palaa. Oikeaa ei kirjata osatuksi,
 // koska tehtävän ratkaisu oli jo aiemmin vihkossa näkyvillä.
 import { getData, livePages, uid, updateModule, type Laskukoe, type LaskukoeTehtava, type Module, type Page, type SuunnitelmaTyo } from './db';
-import { compareAnswers, type Aine } from './laskuaine';
+import { compareAnswers, surelyRight, type Aine } from './laskuaine';
 import { aineOf, isoDay, record } from './suunnitelma';
 import { blockText, readDoc, type MbDoc } from './vihko';
 
@@ -100,7 +100,8 @@ export function kello(ms: number): string {
 export function arvio(vastaus: string | undefined, ans: string, aine: Aine): 'oikein' | 'vaarin' | undefined {
   if (!vastaus?.trim()) return 'vaarin';
   const v = compareAnswers(vastaus.trim(), ans, aine);
-  return v === 'sama' ? 'oikein' : v === 'eri' ? 'vaarin' : undefined;
+  // puuttuva yksikkö jää opiskelijan verrattavaksi
+  return v === 'sama' ? (surelyRight('Vastaus: ' + vastaus.trim(), ans, aine) ? 'oikein' : undefined) : v === 'eri' ? 'vaarin' : undefined;
 }
 
 /** Koe palautetaan tai aika loppui. Jo palautettu pysyy ennallaan. */
@@ -126,14 +127,15 @@ export const koeTyo = (t: LaskukoeTehtava, id: string, today: string, now: numbe
   taso: t.taso,
   ...(t.pageId && { pageId: t.pageId }),
   muutettu: now,
+  koe: true,
 });
 
 /** Väärin menneet, joita ei ole vielä kirjattu: uudet työt ja tehtävät kirjausmerkintöineen. */
-export function kirjattavat(k: Laskukoe, today: string, now: number, id: () => string = uid): { tehtavat: LaskukoeTehtava[]; uudet: SuunnitelmaTyo[] } {
+export function kirjattavat(k: Laskukoe, today: string, now: number, id: (i: number) => string = (i) => `${k.id}-${i}`): { tehtavat: LaskukoeTehtava[]; uudet: SuunnitelmaTyo[] } {
   const uudet: SuunnitelmaTyo[] = [];
-  const tehtavat = k.tehtavat.map((t) => {
+  const tehtavat = k.tehtavat.map((t, i) => {
     if (!k.palautettu || t.tulos !== 'vaarin' || t.kirjattu) return t;
-    const tyo = koeTyo(t, id(), today, now);
+    const tyo = koeTyo(t, id(i), today, now);
     uudet.push(tyo);
     return { ...t, kirjattu: tyo.id };
   });
@@ -170,15 +172,18 @@ export function aloita(moduleId: string, n: number, min: number): number {
 }
 
 /** Kokeen aikaiset laskut ja vastaukset talteen. Palautettuun kokeeseen ei enää kirjoiteta. */
-export function tallennaVastaukset(moduleId: string, koeId: string, v: Luonnos[]) {
+export function tallennaVastaukset(moduleId: string, koeId: string, v: (Luonnos | undefined)[]) {
   const k = modOf(moduleId)?.laskukoe;
   if (!k || k.id !== koeId || k.palautettu) return;
-  const tehtavat = k.tehtavat.map((t, i) => (v[i] && (v[i].lasku !== (t.lasku ?? '') || v[i].vastaus !== (t.vastaus ?? '')) ? { ...t, lasku: v[i].lasku, vastaus: v[i].vastaus } : t));
+  const tehtavat = k.tehtavat.map((t, i) => {
+    const x = v[i];
+    return x && (x.lasku !== (t.lasku ?? '') || x.vastaus !== (t.vastaus ?? '')) ? { ...t, lasku: x.lasku, vastaus: x.vastaus, muokattu: Date.now() } : t;
+  });
   if (tehtavat.some((t, i) => t !== k.tehtavat[i])) updateModule(moduleId, { laskukoe: { ...k, tehtavat } });
 }
 
 /** Palautus tai ajan loppu: viimeiset vastaukset talteen, vertailu ja väärin menneiden kirjaus. */
-export function lopeta(moduleId: string, koeId: string, v: Luonnos[]) {
+export function lopeta(moduleId: string, koeId: string, v: (Luonnos | undefined)[]) {
   tallennaVastaukset(moduleId, koeId, v);
   const m = modOf(moduleId), k = m?.laskukoe;
   if (!m || !k || k.id !== koeId || k.palautettu) return;

@@ -1,7 +1,7 @@
 // Kahden laitteen tilan yhdistäminen (tämä laite + Driven kopio). Ei selainrajapintoja.
 // Tietue kerrallaan uudempi voittaa (moduulin harjoitussuunnitelma työ kerrallaan, ks. mergePlans). Jos sama sivu on muuttunut molemmilla edellisen synkan jälkeen,
 // häviävä sisältö tallentuu sivun versiohistoriaan, joten mitään ei katoa.
-import { LISTS, pruneList, recKey, type Data, type Key, type Module, type Page, type Stamps, type Suunnitelma, type SuunnitelmaTyo, type SyncData, type Version } from './db';
+import { LISTS, pruneList, recKey, type Data, type Key, type Laskukoe, type Module, type Page, type Palautus, type Stamps, type Suunnitelma, type SuunnitelmaTyo, type SyncData, type Version } from './db';
 import { carryOver, mergeTyo, tyoAika, unionPois, withPois } from './suunnitelma';
 
 export interface Snap extends SyncData {
@@ -104,11 +104,48 @@ export function mergePlans(a: Suunnitelma | undefined, b: Suunnitelma | undefine
 
 const planKey = (s: Suunnitelma | undefined) => (s ? JSON.stringify([s.at, s.exam, s.tyot, unionPois(s.poistetut, undefined)]) : '');
 
+/** Sama valinta kummallakin laitteella: suurempi avain voittaa. */
+const isompi = <T>(a: T, b: T, key: (x: T) => number): T => key(a) - key(b) > 0 || (key(a) === key(b) && JSON.stringify(a) >= JSON.stringify(b)) ? a : b;
+
+/** Laskukoe: palautettu voittaa kesken olevan, kesken olevan vastaukset yhdistetään tehtävä kerrallaan. Eri kokeista jää myöhemmin aloitettu. */
+export function mergeKoe(a: Laskukoe | undefined, b: Laskukoe | undefined): Laskukoe | undefined {
+  if (!a || !b) return a ?? b;
+  if (a.id !== b.id) return isompi(a, b, (k) => k.alku);
+  if (!a.palautettu !== !b.palautettu) return a.palautettu ? a : b;
+  const voittaja = isompi(a, b, (k) => -(k.palautettu ?? 0)), toinen = voittaja === a ? b : a;
+  return {
+    ...voittaja,
+    tehtavat: voittaja.tehtavat.map((t, i) => {
+      const o = toinen.tehtavat[i];
+      if (!o) return t;
+      const x = isompi(t, o, (y) => y.muokattu ?? 0), y = x === t ? o : t;
+      const tulos = x.tulos ?? y.tulos, kirjattu = x.kirjattu ?? y.kirjattu;
+      return { ...x, ...(tulos && { tulos }), ...(kirjattu && { kirjattu }) };
+    }),
+  };
+}
+
+/** Kokeen palautus: viimeksi muokattu voittaa, mutta suunnitelmaan kirjattu pysyy kirjattuna. */
+export function mergePalautus(a: Palautus | undefined, b: Palautus | undefined): Palautus | undefined {
+  if (!a || !b) return a ?? b;
+  const x = isompi(a, b, (p) => p.muutettu ?? p.at), y = x === a ? b : a;
+  return { ...x, tehtavat: x.tehtavat.map((t) => {
+    const k = t.kirjattu ?? y.tehtavat.find((o) => o.id === t.id)?.kirjattu;
+    return k && !t.kirjattu ? { ...t, kirjattu: k } : t;
+  }) };
+}
+
 /** Moduulin muut kentät tulevat uudemmasta kuten ennen, harjoitussuunnitelma yhdistetään. Ennallaan oleva pysyy samana oliona. */
 function withPlan(win: Rec, lose: Rec): Rec {
   const w = win as unknown as Module, l = lose as unknown as Module;
   const plan = mergePlans(w.suunnitelma, l.suunnitelma);
-  return planKey(plan) === planKey(w.suunnitelma) ? win : { ...win, suunnitelma: plan };
+  const koe = mergeKoe(w.laskukoe, l.laskukoe), pal = mergePalautus(w.palautus, l.palautus);
+  const uusi: Partial<Module> = {
+    ...(planKey(plan) !== planKey(w.suunnitelma) && { suunnitelma: plan }),
+    ...(JSON.stringify(koe) !== JSON.stringify(w.laskukoe) && { laskukoe: koe }),
+    ...(JSON.stringify(pal) !== JSON.stringify(w.palautus) && { palautus: pal }),
+  };
+  return Object.keys(uusi).length ? { ...win, ...uusi } : win;
 }
 
 /**

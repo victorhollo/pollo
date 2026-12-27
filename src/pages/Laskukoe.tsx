@@ -90,11 +90,22 @@ function KoeKaynnissa({ m, k }: { m: Module; k: Koe }) {
   const timer = useRef<number | undefined>(undefined);
   const left = jaljella(k, now);
 
+  // vain tällä laitteella muokatut tallennetaan, ettei vanha näkymä korvaa toisen laitteen vastauksia
+  const muutetut = useRef(new Set<number>());
+  const omat = () => vRef.current.map((x, j) => (muutetut.current.has(j) ? x : undefined));
+
   const flush = () => {
     clearTimeout(timer.current);
     timer.current = undefined;
-    tallennaVastaukset(m.id, k.id, vRef.current);
+    tallennaVastaukset(m.id, k.id, omat());
+    muutetut.current.clear();
   };
+  // toiselta laitteelta tulleet vastaukset näkyviin, tässä kesken olevat pysyvät
+  useEffect(() => {
+    const next = k.tehtavat.map((t, j) => (muutetut.current.has(j) ? vRef.current[j] : { lasku: t.lasku ?? '', vastaus: t.vastaus ?? '' }));
+    vRef.current = next;
+    setV(next);
+  }, [k.tehtavat]);
 
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -109,12 +120,13 @@ function KoeKaynnissa({ m, k }: { m: Module; k: Koe }) {
 
   // aika loppui (myös silloin, kun sovellus oli kiinni): koe palautetaan
   useEffect(() => {
-    if (!kaynnissa(k, now)) lopeta(m.id, k.id, vRef.current);
+    if (!kaynnissa(k, now)) lopeta(m.id, k.id, omat());
   }, [now, k, m.id]);
 
   const edit = (p: Partial<Luonnos>) => {
     const next = vRef.current.map((x, j) => (j === i ? { ...x, ...p } : x));
     vRef.current = next;
+    muutetut.current.add(i);
     setV(next);
     clearTimeout(timer.current);
     timer.current = window.setTimeout(flush, 600);
@@ -123,7 +135,7 @@ function KoeKaynnissa({ m, k }: { m: Module; k: Koe }) {
     const tyhjia = vRef.current.filter((x) => !x.vastaus.trim()).length;
     if (!confirm(tyhjia ? `Palautetaanko koe? ${tyhjia} tehtävää on vielä ilman vastausta.` : 'Palautetaanko koe?')) return;
     clearTimeout(timer.current);
-    lopeta(m.id, k.id, vRef.current);
+    lopeta(m.id, k.id, omat());
   };
 
   const t = k.tehtavat[i];
@@ -209,7 +221,7 @@ function Tulos({ m, k, uusi }: { m: Module; k: Koe; uusi: () => void }) {
             Väärin menneet tyypit palaavat harjoitussuunnitelmaan uusilla luvuilla.
           </p>
         </div>
-        <button className="btn" onClick={uusi}>Uusi laskukoe</button>
+        <button className="btn" disabled={auki > 0} onClick={uusi}>Uusi laskukoe</button>
       </div>
       {k.tehtavat.map((t, i) => (
         <section key={i} className="card stack" aria-label={`Tehtävä ${i + 1}`}>

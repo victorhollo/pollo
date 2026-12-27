@@ -71,6 +71,8 @@ export interface Palautus {
 export type Grade = 4 | 5 | 6 | 7 | 8 | 9 | 10 | 'S' | 'H';
 
 export interface SuunnitelmaTyo {
+  /** laskukokeesta kirjattu väärä vastaus: ei ole harjoittelua, joten sitä ei lasketa päivän tehdyksi työksi */
+  koe?: boolean;
   id: string;
   day: string; // yyyy-mm-dd
   kind: 'kertaa' | 'laske';
@@ -116,6 +118,8 @@ export interface LaskukoeTehtava {
   tyyppi: string;
   taso: 0 | 1 | 2;
   pageId?: string;
+  /** milloin vastausta viimeksi muokattiin: kahden laitteen vastaukset yhdistetään tehtävä kerrallaan */
+  muokattu?: number;
   /** opiskelijan laskut ja lopullinen vastaus */
   lasku?: string;
   vastaus?: string;

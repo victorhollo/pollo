@@ -304,10 +304,10 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
           <span className="small muted">Ajastettu koe omista vanhoista tehtävistä</span>
         </div>
       )}
-      {(m.palautus || (daysTo(exam) ?? 1) <= 0) && (
+      {(!!m.palautus?.tehtavat.length || (daysTo(exam) ?? 1) <= 0) && (
         <div className="row" style={{ marginBottom: 20 }}>
           <a className="btn" href={href(`palautus?moduuli=${id}`)}>Kokeen palautus</a>
-          <span className="small muted">{m.palautus ? 'Pisteet ja virheiden syyt tallessa' : 'Kun saat kokeen takaisin, kirjaa pisteet tehtävittäin'}</span>
+          <span className="small muted">{m.palautus?.tehtavat.length ? 'Pisteet ja virheiden syyt tallessa' : 'Kun saat kokeen takaisin, kirjaa pisteet tehtävittäin'}</span>
         </div>
       )}
       <Annuiteetti code={m.code} />
