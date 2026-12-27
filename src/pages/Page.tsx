@@ -29,7 +29,8 @@ import { CardAdd } from '../components/CardAdd';
 import { OccEditor, OccImg } from '../components/Occlusion';
 import { CardEdit } from '../components/CardEdit';
 import { CardExport } from '../components/CardExport';
-import { FoundCards } from '../components/FoundCards';
+import { FoundCards, MuistaKohdat } from '../components/FoundCards';
+import { Muistista } from '../components/Muistista';
 import { Drop } from '../components/Drop';
 import { autoTitle, pageTitle } from '../lib/title';
 import { noteHtml, noteMd } from '../lib/note';
@@ -122,6 +123,8 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
   const subj = subjectOf(d, mod);
   const tabs = (p.type === 'laskuvihko' && p.body.trim() && !isVihko(p.body) ? null : TABS[p.type]) ?? TABS.muistiinpano;
   const t = tabs.some(([k]) => k === tab) ? tab! : tabs[0][0];
+  // kirjoita muistista: muistiinpanon välilehden alla, oma osoite, jotta paluu ja uudelleenlataus toimivat
+  const recall = tab === 'muistista' && p.type === 'muistiinpano' && !p.deleted;
   const n = d.cards.filter((c) => c.pageId === id).length;
   const moved = (mid: string, fid?: string) => {
     const f = fid ? d.folders.find((x) => x.id === fid) : undefined;
@@ -221,7 +224,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
               go(`moduuli/${p.moduleId}`);
             }}
             onShare={!p.deleted && (p.type === 'muistiinpano' || p.type === 'materiaali') ? () => (flushEditors(), setSharing(true)) : undefined}
-            onRead={!p.deleted && (p.type === 'muistiinpano' || p.type === 'materiaali') && t === tabs[0][0] && typeof speechSynthesis !== 'undefined' ? () => setReading(true) : undefined}
+            onRead={!p.deleted && (p.type === 'muistiinpano' || p.type === 'materiaali') && t === tabs[0][0] && !recall && typeof speechSynthesis !== 'undefined' ? () => setReading(true) : undefined}
           />
           <Export open={vie} onClose={() => setVie(false)} doc={() => pageDoc(d, p)} />
         </div>
@@ -262,7 +265,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
             <Kartta key={'k-' + p.id} page={p} />
           </Suspense>
         </Lataus>
-      ) : <Notes m={p} />}
+      ) : recall ? <Muistista key={'mu-' + p.id} page={p} /> : <Notes m={p} />}
       {t !== 'kortit' && t !== 'visa' && <Backlinks id={p.id} />}
     </>
   );
@@ -466,6 +469,7 @@ function Notes({ m }: { m: Page }) {
           <Editor key={m.id} page={m} />
         </Suspense>
       </Lataus>
+      {!m.deleted && <MuistaKohdat page={m} />}
       <div className="row">
         <a className="btn main" href={href(`sivu/${m.id}/kortit`)}>
           Kortit
@@ -474,6 +478,11 @@ function Notes({ m }: { m: Page }) {
           Testaa itsesi visalla
         </a>
         <MapButton m={m} />
+        {m.type === 'muistiinpano' && !m.deleted && (
+          <a className="btn" href={href(`sivu/${m.id}/muistista`)} onClick={() => flushEditors()} title="Vain otsikot näkyvät. Kirjoita muistista ja vertaa muistiinpanoon.">
+            Kirjoita muistista
+          </a>
+        )}
         {m.sourceId && (
           <button className="btn ghost" disabled={!ai || running(job)} onClick={() => confirm('Kirjoitetaanko muistiinpanot uudelleen lähteestä? Nykyiset jäävät versiohistoriaan.') && void startJob(m.id, 'notes')}>
             Tee uudelleen

@@ -4,6 +4,7 @@ import { MATH_IN_TEXT } from './math';
 import { blockText, isVihko, mathLine, readDoc } from './vihko';
 import { isKartta, karttaHtml } from './kartta';
 import { harjoitusHtml, isHarjoitus } from './harjoitus';
+import { cleanTerm } from './quickCards';
 
 export const isHtml = (s: string) => s.trimStart().startsWith('<');
 
@@ -238,6 +239,88 @@ export function noteText(body: string): string {
   }
   return t;
 }
+
+/* ---------- muistista kirjoittaminen ---------- */
+// Opiskelija kirjoittaa otsikoiden alle muistinsa varassa, sitten omaa tekstiä verrataan muistiinpanoon.
+// Vain vertailu: muistiinpano ei muutu, eikä tekoälyä käytetä.
+
+export type Osio = { head: string; md: string; terms: string[] };
+
+/** Muistiinpanon Markdown otsikoittain. Teksti ennen ensimmäistä otsikkoa saa otsikoksi sivun nimen. Tyhjät osiot jäävät pois. */
+export function noteSections(md: string, title = ''): Osio[] {
+  const out: Osio[] = [];
+  let head = title.trim() || 'Muistiinpano';
+  let body: string[] = [];
+  const flush = () => {
+    const text = body.join('\n').trim();
+    if (text) out.push({ head, md: text, terms: boldTerms(text) });
+    body = [];
+  };
+  for (const line of md.replace(/\r/g, '').split('\n')) {
+    const h = /^\s*#{1,6}\s+(.*)/.exec(line);
+    if (h) {
+      flush();
+      head = h[1].replace(/\*\*|__|==/g, '').trim() || head;
+    } else body.push(line);
+  }
+  flush();
+  return out;
+}
+
+const LABEL_TERM = /^(muista|tiivistelmä|huom|huomaa|esimerkki|esim|määritelmä|vinkki)$/i;
+/** Lihavoidut termit kerran kukin. Laatikoiden otsakkeet (Muista!, Tiivistelmä) eivät ole termejä. */
+export function boldTerms(md: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const m of md.matchAll(/\*\*(.+?)\*\*/g)) {
+    const t = cleanTerm(m[1]);
+    if (!t || LABEL_TERM.test(t) || seen.has(t.toLowerCase())) continue;
+    seen.add(t.toLowerCase());
+    out.push(t);
+  }
+  return out;
+}
+
+/** Sanat pienellä, kaavat pois. */
+export const words = (s: string) => (s.replace(/\$[^$]*\$/g, ' ').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+
+/** Sama sana eri taivutuksessa: yhteinen alku riittää ("fotosynteesi" ~ "fotosynteesissä", "ihminen" ~ "ihmisen").
+ * Astevaihtelu ("lämpö" ~ "lämmön") jää huomaamatta, siksi tulos kerrotaan varovasti. */
+export function sameWord(a: string, b: string): boolean {
+  if (a === b) return true;
+  const [s, l] = a.length <= b.length ? [a, b] : [b, a];
+  if (s.length < 4) return s.length === 3 && l.startsWith(s) && l.length - s.length <= 3;
+  let i = 0;
+  while (i < s.length && s[i] === l[i]) i++;
+  return i >= Math.max(4, s.length - 3);
+}
+
+/** Löytyykö termi tekstistä: termin jokainen vähintään kolmen kirjaimen sana (lyhyessä termissä kaikki sanat). */
+export function mentions(text: string | string[], term: string): boolean {
+  const own = typeof text === 'string' ? words(text) : text;
+  const tw = words(term);
+  const need = tw.filter((w) => w.length >= 3);
+  return (need.length ? need : tw).every((w) => own.some((o) => sameWord(o, w)));
+}
+
+/** Oman tekstin vertailu osion termeihin. */
+export function compareRecall(own: string, terms: string[]): { found: string[]; missing: string[] } {
+  const ow = words(own);
+  const found: string[] = [];
+  const missing: string[] = [];
+  for (const t of terms) (mentions(ow, t) ? found : missing).push(t);
+  return { found, missing };
+}
+
+/** Puuttuvat termit korostettuina näyttöä varten (==**termi**==). Muistiinpanoon ei kosketa. */
+export const markMissing = (md: string, missing: string[]) => {
+  const miss = new Set(missing.map((t) => t.toLowerCase()));
+  return miss.size ? md.replace(/\*\*(.+?)\*\*/g, (m, t: string) => (miss.has(cleanTerm(t).toLowerCase()) ? `==${m}==` : m)) : md;
+};
+
+/** Rivi, jossa termi on lihavoituna (kortin vastaukseksi). */
+export const termLine = (md: string, term: string) =>
+  md.split('\n').find((l) => [...l.matchAll(/\*\*(.+?)\*\*/g)].some((m) => cleanTerm(m[1]).toLowerCase() === term.toLowerCase()))?.trim().replace(/^(>\s*)+/, '').replace(/^([-*+]|\d+[.)])\s+/, '') ?? '';
 
 /* ---------- turvallinen näyttö ---------- */
 // Sivun HTML voi tulla varmuuskopiosta tai Drivesta, joten näytettäessä vain tunnetut tagit ja attribuutit jäävät.
