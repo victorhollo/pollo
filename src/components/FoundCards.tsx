@@ -1,11 +1,13 @@
 // "Kortit muistiinpanosta": Pöllö etsii muistiinpanosta termit ja selitykset ilman tekoälyä.
 // Ehdotukset katsotaan läpi ennen lisäämistä: ruksi pois turhista, teksti korjattavissa. Jo tehdyt kortit näkyvät harmaina.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '../App';
-import { addCardsUndo, getData, type Page } from '../lib/db';
+import { addCardsUndo, getData, useData, type Page } from '../lib/db';
 import { noteMd } from '../lib/note';
-import { findCards, sameFront, type Found } from '../lib/quickCards';
+import { findCards, isMade, muistaCards, sameFront, type Found, type Kohta } from '../lib/quickCards';
 import { plural } from '../lib/stats';
+import { pageTitle } from '../lib/title';
+import { MathText } from './MathText';
 
 type Row = Found & { on: boolean; dup: boolean };
 
@@ -94,6 +96,49 @@ export function FoundCards({ page, sana, onClose }: { page: Page; sana: boolean;
         </div>
       </div>
     </div>
+  );
+}
+
+/** Yksi kortti kohdasta heti, Kumoa ilmoituksessa. Samaa korttia ei tehdä kahdesti. */
+export function oneCard(page: Page, k: Kohta) {
+  if (isMade(k, getData().cards.filter((c) => c.pageId === page.id))) return toast('Tästä on jo kortti.');
+  const { n, undo } = addCardsUndo([{ pageId: page.id, front: k.front, back: k.back, ...(k.line ? { quote: k.line } : {}) }]);
+  toast(n ? 'Kortti lisätty kertaukseen.' : 'Tästä on jo kortti.', n ? { label: 'Kumoa', run: undo } : undefined);
+}
+
+/** Nappi "Kortiksi", tai "On kortti", kun sama kortti on jo sivulla. */
+export function Kortiksi({ page, k }: { page: Page; k: Kohta }) {
+  const d = useData();
+  const made = isMade(k, (d?.cards ?? []).filter((c) => c.pageId === page.id));
+  return made ? (
+    <span className="small muted mk-made">On kortti</span>
+  ) : (
+    <button className="btn mk-go" aria-label={`Tee kortti: ${k.front}`} onClick={() => oneCard(page, k)}>
+      Kortiksi
+    </button>
+  );
+}
+
+/** Muistiinpanon Muista-laatikot ja -rivit, kukin kortiksi yhdellä napilla. Ilman tekoälyä. */
+export function MuistaKohdat({ page }: { page: Page }) {
+  const title = pageTitle(page);
+  const list = useMemo(() => (page.body.trim() ? muistaCards(noteMd(page.body), title) : []), [page.body, title]);
+  if (!list.length) return null;
+  return (
+    <section className="card inset mk" aria-labelledby="mk-h">
+      <h2 id="mk-h" className="eyebrow">Muista-kohdat kortiksi</h2>
+      <ul className="mk-list">
+        {list.map((k) => (
+          <li key={k.front} className="mk-row">
+            <div className="mk-t">
+              <MathText className="mk-q" text={k.front} />
+              <MathText className="mk-a small muted" text={k.back} />
+            </div>
+            <Kortiksi page={page} k={k} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

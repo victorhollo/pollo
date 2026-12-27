@@ -2637,3 +2637,42 @@ button.mi-c { cursor: pointer; }
   .pal-syyt li { grid-template-columns: minmax(0, 1fr) max-content; gap: 4px 12px; }
   .pal-syyt .bar { grid-column: 1 / -1; grid-row: 2; }
 }
+/* ---------- vaihe 3C ---------- */
+/* Muista-kohdat kortiksi (components/FoundCards.tsx MuistaKohdat) */
+.mk h2 { margin: 0 0 8px; }
+.mk-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mk-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.mk-row:first-child { border-top: 0; padding-top: 0; }
+.mk-t { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mk-q { font-weight: 700; overflow-wrap: anywhere; }
+.mk-a { overflow-wrap: anywhere; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.mk-go { flex: none; }
+.mk-made { flex: none; white-space: nowrap; }
+
+/* kirjoita muistista (components/Muistista.tsx) */
+.mu-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.mu-o { display: flex; flex-direction: column; gap: 8px; }
+.mu-h { margin: 0; font-size: var(--l); font-weight: 700; }
+.mu-in { min-height: 112px; }
+.mu-vrt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.mu-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 16px 20px; border-radius: var(--r2); background: var(--card); }
+.mu-note { background: var(--card2); }
+.mu-own { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.mu-note mark { background: #FFE3D3; box-shadow: 0 2px 0 var(--accent); border-radius: 3px; }
+.mu-res { display: flex; flex-direction: column; gap: 8px; }
+.mu-miss { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.mu-miss li { display: inline-flex; align-items: center; gap: 12px; padding: 4px 4px 4px 16px; border-radius: 14px; background: var(--card2); }
+.mu-miss li .mk-made { padding-right: 12px; }
+@media (max-width: 720px) { .mu-vrt { grid-template-columns: minmax(0, 1fr); } }
+
+/* paluurata (components/Paluurata.tsx, three/paluurata.ts): lappu lentää paluupäivän kohdalle */
+.pr-t { position: relative; overflow: hidden; padding-top: 40px; cursor: pointer; }
+.pr-days { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; }
+.pr-d { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 6px 2px; border-radius: 10px; background: var(--card2); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pr-d.now { color: var(--text); font-weight: 700; }
+.pr-d.on { background: var(--text); color: #fff; font-weight: 700; }
+.pr-d.koe:not(.on) { color: var(--bad); font-weight: 700; }
+.pr-w { white-space: nowrap; }
+.pr-n { white-space: nowrap; }
+.pr-slip { position: absolute; left: 0; top: 0; max-width: 180px; padding: 4px 10px; border-radius: 8px; background: var(--accent); color: var(--text); font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; box-shadow: 0 4px 10px rgb(0 50 73 / .18); opacity: 0; }
+.pr-line { margin: 0; }

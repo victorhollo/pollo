@@ -13,6 +13,7 @@ import { blocksToTask, editedRow, readDoc, taskBack, taskToBlocks, vihkoTasks, v
 import { Ikoni } from './Ikoni';
 import { LiveMd, useStream } from './Live';
 import { MathText } from './MathText';
+import { Paluurata } from './Paluurata';
 
 const SRC = new URL(import.meta.env.VITE_MATHBOOK || (import.meta.env.DEV ? 'http://localhost:8813/' : '/mathbook/app/'), location.href);
 SRC.searchParams.set('upotus', '1');
@@ -290,6 +291,7 @@ export function Vihko({ page }: { page: Page }) {
                     : `Tämä tehtävätyyppi palaa ${paluu ? (paluu.day <= isoDay() ? 'vielä tänään' : paluu.day === plusDays(isoDay(), 1) ? 'huomenna' : 'lähipäivinä') : 'myöhemmin'} uusilla luvuilla.`}
                 </p>
               )}
+              {mod && tyo?.tulos === 'palaa' && help.mode !== 'vihje' && <Paluurata moduleId={mod.id} tyoId={tyo.id} />}
               {help.virhe && tyo?.id === help.virhe && tyo.tulos === 'palaa' && (
                 <button className="btn ghost" onClick={wrongCheck} title="Tulos poistetaan, ja tehtävä jää vihkoon">Tarkistus oli väärin</button>
               )}

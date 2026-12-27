@@ -122,3 +122,93 @@ export function findCards(md: string): Found[] {
   }
   return out;
 }
+
+/* ---------- Muista-kohdista kortti yhdellä napilla ---------- */
+
+/** Yksi kortti muistiinpanon kohdasta. line = kohta, josta kortti tehtiin. */
+export type Kohta = { front: string; back: string; line: string };
+
+/** Lihavoitu termi siistinä: "**Voima:**" → "Voima". Pelkkä kaava tai pitkä lause ei ole termi. */
+export function cleanTerm(s: string): string {
+  const t = plainMd(s).replace(/[\s:;,.!–—-]+$/, '').trim();
+  return /\p{L}/u.test(t.replace(/\$[^$]*\$/g, '')) && t.length <= 60 && t.split(/\s+/).length <= 6 ? t : '';
+}
+
+/** Termistä kortti: "**Termi**: selitys" → Termi / selitys, muuten Termi / koko rivi. Null, jos rivillä ei ole muuta kuin termi. */
+export function termCard(term: string, line: string): Kohta | null {
+  const text = plainMd(line);
+  const g = guess(text);
+  if (g && sameFront(g.front) === sameFront(term)) return { ...g, line: text };
+  const rest = text.toLowerCase().split(term.toLowerCase()).join(' ').replace(/[^\p{L}\p{N}$]+/gu, '');
+  return rest.length >= 4 ? { front: term, back: text, line: text } : null;
+}
+
+// "Muista: …", "**Muista!** …", "Muista, että …"
+const MUISTA_LINE = /^(?:\*\*|__)?muista(?:\*\*|__)?(?:\s*[!:]|,\s*että\b)(?:\*\*|__)?\s*/i;
+// laatikon otsakkeet, joista ei tehdä korttia
+const LABEL = /^(muista|tiivistelmä|huom|huomaa|esimerkki|määritelmä)[!:.]?$/i;
+
+/** Laatikon tai rivin sisällöstä kortit: termirivit omiksi korteiksi, muut rivit yhdeksi kortiksi otsikon alle. */
+function kohdat(lines: string[], head: string): Kohta[] {
+  const out: Kohta[] = [];
+  const rest: string[] = [];
+  for (const raw of lines) {
+    const l = raw.trim().replace(/^[-*+]\s+(\[[ xX]\]\s+)?/, '').replace(/^\d+[.)]\s+/, '').replace(/^#+\s*/, '');
+    if (!l || /^\|[\s:|-]+\|$/.test(l) || LABEL.test(plainMd(l))) continue;
+    if (hasGap(l)) continue; // aukkolause tulee kortiksi Kortit muistiinpanosta -ikkunassa
+    const sure = cardLine(plainMd(l));
+    if (sure) { out.push({ ...sure, line: plainMd(l) }); continue; }
+    const bold = /\*\*(.+?)\*\*/.exec(l);
+    const term = bold ? cleanTerm(bold[1]) : '';
+    const t = term ? termCard(term, l) : null;
+    const g = t ?? (() => { const x = guess(plainMd(l)); return x ? { ...x, line: plainMd(l) } : null; })();
+    if (g) out.push(g);
+    else rest.push(plainMd(l));
+  }
+  if (rest.length) out.push({ front: head ? `${head}: mitä pitää muistaa?` : 'Mitä pitää muistaa?', back: rest.join('\n'), line: rest.join(' ') });
+  return out;
+}
+
+/** Muistiinpanon Markdownista Muista-laatikot (":::muista", vientimuodon "> **Muista!**") ja "Muista: …"-rivit korteiksi.
+ * Kortin kysymys tulee termistä tai lähimmästä otsikosta (ilman otsikkoa sivun nimestä). */
+export function muistaCards(md: string, title = ''): Kohta[] {
+  const lines = md.replace(/\r/g, '').split('\n');
+  const out: Kohta[] = [];
+  const seen = new Set<string>();
+  let head = title.trim();
+  const put = (list: Kohta[]) =>
+    list.forEach((k) => {
+      let front = k.front;
+      for (let n = 2; seen.has(sameFront(front)); n++) front = `${k.front} (${n})`;
+      if (!front.trim() || !k.back.trim() || sameFront(front) === sameFront(k.back)) return;
+      seen.add(sameFront(front));
+      out.push({ ...k, front });
+    });
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i].trim();
+    const h = /^#{1,6}\s+(.*)/.exec(raw);
+    if (h) { head = plainMd(h[1]) || head; continue; }
+    const box = /^:::\s*([a-zä]+)\s*$/i.exec(raw);
+    if (box) {
+      const inner: string[] = [];
+      for (i++; i < lines.length && !/^\s*:::\s*$/.test(lines[i]); i++) inner.push(lines[i]);
+      if (!['maaritelma', 'esimerkki', 'huom'].includes(box[1].toLowerCase())) put(kohdat(inner, head));
+      continue;
+    }
+    if (/^>\s*\*\*Muista!\*\*\s*$/.test(raw)) {
+      const inner: string[] = [];
+      for (i++; i < lines.length && /^\s*>/.test(lines[i]); i++) inner.push(lines[i].trim().replace(/^(>\s*)+/, ''));
+      i--;
+      put(kohdat(inner, head));
+      continue;
+    }
+    const l = raw.replace(/^(>\s*)+/, '').replace(/^[-*+]\s+/, '');
+    const m = MUISTA_LINE.exec(l);
+    if (m && l.slice(m[0].length).trim()) put(kohdat([l.slice(m[0].length)], head));
+  }
+  return out;
+}
+
+/** Onko kohdasta jo kortti tällä sivulla: sama kysymys tai sama vastaus. */
+export const isMade = (k: Pick<Kohta, 'front' | 'back'>, cards: { front: string; back: string }[]) =>
+  cards.some((c) => sameFront(c.front) === sameFront(k.front) || sameFront(c.back) === sameFront(k.back));
