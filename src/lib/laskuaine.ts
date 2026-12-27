@@ -1,5 +1,6 @@
 // Matematiikan, fysiikan ja kemian omat säännöt: ohjeet tekoälylle, vastausten vertailu ja reaktioyhtälön tasapaino.
 // Reaktioyhtälön sovellus laskee itse, koska tekoäly laskee atomeja väärin.
+import { laske } from './lasku';
 
 export type Aine = 'MA' | 'FY' | 'KE';
 export const laskuaine = (code = ''): Aine | null => (/^MA[ABY]?$/i.test(code) ? 'MA' : /^FY$/i.test(code) ? 'FY' : /^KE$/i.test(code) ? 'KE' : null);
@@ -38,20 +39,278 @@ export function numbers(s: string): Luku[] {
   });
 }
 
-const near = (p: Luku, q: Luku, aine: Aine) =>
-  Math.abs(p.n - q.n) <= Math.max(Math.min(0.501 * 10 ** -Math.min(p.dec, q.dec), Math.abs(p.n) * 0.05), Math.abs(p.n) * (aine === 'MA' ? 1e-4 : 1e-2));
+/** sama = samat vastaukset, eri = varmasti eri, epäselvä = sovellus ei osaa sanoa (silloin tekoäly arvioi itse). */
+export type Vertailu = 'sama' | 'eri' | 'epäselvä';
 
-/** Ovatko kaksi vastausta samat? Matematiikassa vain pyöristys saa erottaa: koronkorko ja yksinkertainen korko voivat olla lähellä toisiaan. */
-export function sameAnswer(a: string, b: string, aine: Aine = 'MA'): boolean {
-  const ea = equations(a), eb = equations(b);
-  if (ea.length || eb.length) return ea.length > 0 && ea.length === eb.length && ea.every((e, i) => !balance(e) && key(e) === key(eb[i]));
-  const [x, y] = [numbers(a), numbers(b)].sort((p, q) => p.length - q.length);
-  if (!x.length) {
-    const flat = (s: string) => s.toLowerCase().replace(/[\s$.]/g, '');
-    return !y.length && !!flat(a) && flat(a) === flat(b);
-  }
-  return x.every((p) => y.some((q) => near(p, q, aine)));
+/** Yksikkö SI-perusyksiköissä: kerroin ja laadut, esim. km/h = 1/3,6 · m/s. */
+interface Yksikko { f: number; d: Record<string, number> }
+const U = (f: number, d: Record<string, number> = {}): Yksikko => ({ f, d });
+const PAINE = { kg: 1, m: -1, s: -2 }, ENERGIA = { kg: 1, m: 2, s: -2 }, EURO = { '€': 1 };
+const YKSIKOT: Record<string, Yksikko> = {
+  m: U(1, { m: 1 }), g: U(1e-3, { kg: 1 }), t: U(1e3, { kg: 1 }), u: U(1.66054e-27, { kg: 1 }),
+  s: U(1, { s: 1 }), min: U(60, { s: 1 }), h: U(3600, { s: 1 }), vrk: U(86400, { s: 1 }), Hz: U(1, { s: -1 }),
+  l: U(1e-3, { m: 3 }), L: U(1e-3, { m: 3 }), mol: U(1, { mol: 1 }), M: U(1e3, { mol: 1, m: -3 }), K: U(1, { K: 1 }), A: U(1, { A: 1 }),
+  N: U(1, { kg: 1, m: 1, s: -2 }), Pa: U(1, PAINE), bar: U(1e5, PAINE), atm: U(101325, PAINE),
+  J: U(1, ENERGIA), Nm: U(1, ENERGIA), eV: U(1.602176634e-19, ENERGIA), cal: U(4.184, ENERGIA), Wh: U(3600, ENERGIA),
+  W: U(1, { kg: 1, m: 2, s: -3 }), C: U(1, { A: 1, s: 1 }), V: U(1, { kg: 1, m: 2, s: -3, A: -1 }), Ω: U(1, { kg: 1, m: 2, s: -3, A: -2 }), T: U(1, { kg: 1, s: -2, A: -1 }),
+  '%': U(0.01), '‰': U(0.001), '°': U(Math.PI / 180), rad: U(1),
+  '€': U(1, EURO), e: U(1, EURO), eur: U(1, EURO), euro: U(1, EURO), euroa: U(1, EURO), snt: U(0.01, EURO), senttiä: U(0.01, EURO),
+};
+const ETULIITE: Record<string, number> = { G: 1e9, M: 1e6, k: 1e3, h: 1e2, d: 1e-1, c: 1e-2, m: 1e-3, µ: 1e-6, μ: 1e-6, u: 1e-6, n: 1e-9 };
+const EI_ETULIITETTA = new Set(['%', '‰', '°', '€', 'e', 'eur', 'euro', 'euroa', 'snt', 'senttiä', 'min', 'h', 'vrk', 't', 'u', 'rad', 'atm']);
+
+const kerro = (a: Yksikko, b: Yksikko, n = 1): Yksikko => {
+  const d = { ...a.d };
+  for (const [k, v] of Object.entries(b.d)) d[k] = (d[k] ?? 0) + v * n;
+  return { f: a.f * b.f ** n, d };
+};
+const samaLaatu = (a: Yksikko, b: Yksikko) => [...new Set([...Object.keys(a.d), ...Object.keys(b.d)])].every((k) => (a.d[k] ?? 0) === (b.d[k] ?? 0));
+
+/** Yksikkö tekstistä "km/h", "J/(kg*K)", "m/s^(2)". null = ei yksikköä, teksti = tuntematon yksikkö. Tunnetun yksikön jälkeiset sanat (21,4 g Fe2O3) ohitetaan. */
+function yksikko(src: string): Yksikko | string | null {
+  const t = src.trim();
+  if (!t) return null;
+  let i = 0;
+  const pot = (u: Yksikko) => {
+    const m = t.slice(i).match(/^\s*\^\s*\(?\s*(-?\d+)\s*\)?|^(\d+)/);
+    if (!m) return u;
+    i += m[0].length;
+    return kerro(U(1), u, Number(m[1] ?? m[2]));
+  };
+  const osa = (): Yksikko | null => {
+    if (t[i] === '(') {
+      i++;
+      const g = ryhma();
+      while (t[i] === ' ') i++;
+      if (!g || t[i] !== ')') return null;
+      i++;
+      return pot(g);
+    }
+    if (/^(?:°\s*C|℃)/.test(t.slice(i))) return null; // celsiusaste: ei muunneta kelvineiksi
+    const w = t.slice(i).match(/^(?:[A-Za-zäöåµμΩ]+|[%‰°€])/)?.[0];
+    if (!w) return null;
+    const base = w.slice(1), own = (x: string) => (Object.hasOwn(YKSIKOT, x) ? YKSIKOT[x] : null);
+    const b = own(base), u = own(w) ?? (Object.hasOwn(ETULIITE, w[0]) && b && !EI_ETULIITETTA.has(base) ? U(ETULIITE[w[0]] * b.f, b.d) : null);
+    if (!u) return null;
+    i += w.length;
+    return pot(u);
+  };
+  const ryhma = (): Yksikko | null => {
+    let u = osa();
+    for (let m: RegExpMatchArray | null; u && (m = t.slice(i).match(/^\s*([*/])\s*/)); ) {
+      i += m[0].length;
+      const v = osa();
+      u = v && kerro(u, v, m[1] === '/' ? -1 : 1);
+    }
+    return u;
+  };
+  const u = ryhma();
+  return u && (i === t.length || /\s/.test(t[i])) ? u : t.toLowerCase().replace(/\s+/g, '');
 }
+
+/** Ulkoasun purku: hakasulkeet ja \frac, \sqrt, \text. */
+function latex(src: string): string {
+  let s = src;
+  const arg = (at: number): [string, number] | null => {
+    while (s[at] === ' ') at++;
+    if (s[at] !== '{') return /[\w.]/.test(s[at] ?? '') ? [s[at], at + 1] : null; // \frac12
+    for (let d = 0, j = at; j < s.length; j++) {
+      if (s[j] === '{') d++;
+      else if (s[j] === '}' && !--d) return [s.slice(at + 1, j), j + 1];
+    }
+    return null;
+  };
+  // sisin ensin: sisempi komento alkaa aina myöhemmin
+  for (let n = 0; n < 50; n++) {
+    const m = [...s.matchAll(/\\(?:[dt]?frac|sqrt|text|textrm|mathrm|mathit|operatorname|rm|unit)(?![a-zA-Z])/g)].at(-1);
+    if (!m) break;
+    const from = m.index!;
+    let at = from + m[0].length, out: string;
+    if (m[0] === '\\sqrt') {
+      let root = '';
+      if (s[at] === '[') {
+        const e = s.indexOf(']', at);
+        if (e < 0) break;
+        root = s.slice(at + 1, e);
+        at = e + 1;
+      }
+      const a = arg(at);
+      if (!a) break;
+      out = root ? `((${a[0]})^(1/(${root})))` : `sqrt(${a[0]})`;
+      at = a[1];
+    } else if (/frac/.test(m[0])) {
+      const a = arg(at), b = a && arg(a[1]);
+      if (!a || !b) break;
+      out = `((${a[0]})/(${b[0]}))`;
+      at = b[1];
+    } else {
+      const a = arg(at);
+      if (!a) break;
+      out = a[0];
+      at = a[1];
+    }
+    s = s.slice(0, from) + out + s.slice(at);
+  }
+  return s;
+}
+
+/** LaTeX- ja Unicode-merkinnät tavalliseksi lausekkeeksi: "$1{,}2 \cdot 10^{5}$" → "1.2*10^(5)". */
+function tavallinen(src: string): string {
+  return latex(src.replace(/\{,\}/g, ',').replace(/\$/g, ' ').replace(/\\(?:left|right)(?![a-zA-Z])/g, ''))
+    .replace(/\\(?:cdot|times)(?![a-zA-Z])|[·×⋅∙]/g, '*')
+    .replace(/\\pi(?![a-zA-Z])|π/g, ' pi ')
+    .replace(/\\%/g, '%')
+    .replace(/\\circ(?![a-zA-Z])/g, '°')
+    .replace(/\^\s*\{?\s*°\s*\}?/g, '°')
+    .replace(/\\mu(?![a-zA-Z])/g, 'µ')
+    .replace(/\\Omega(?![a-zA-Z])/g, 'Ω')
+    .replace(/\\approx(?![a-zA-Z])/g, '≈')
+    .replace(/\\(?:leq?|geq?|neq?|lt|gt|pm|mp)(?![a-zA-Z])/g, '<')
+    .replace(/\\(ln|log|lg|exp|sin|cos|tan)(?![a-zA-Z])/g, ' $1 ')
+    .replace(/\\[,;:! ]|\\q?quad(?![a-zA-Z])|~|[  -  ]/g, ' ')
+    .replace(/[⁻⁺⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, (x) => '^(' + [...x].map((c) => (c === '⁻' ? '-' : c === '⁺' ? '' : SUP.indexOf(c))).join('') + ')')
+    .replace(/[₀-₉]+/g, (x) => '_(' + [...x].map((c) => SUB.indexOf(c)).join('') + ')')
+    .replace(/[−–]/g, '-')
+    .replace(/\*\*/g, '^')
+    .replace(/\{/g, '(')
+    .replace(/\}/g, ')')
+    .replace(/[^\S\n]+/g, ' ') // myös sitovat ja kapeat välilyönnit
+    .replace(/(\d) (?=\d{3}(?!\d))/g, '$1')
+    .replace(/(\d),(?=\d)/g, '$1.');
+}
+
+interface Arvo {
+  /** null = ei ymmärretty, verrataan tekstinä */
+  v: number | null;
+  raw: string;
+  /** viimeisen kirjoitetun numeron paikka, 0 = tarkka lauseke */
+  res: number;
+  /** merkitsevät numerot */
+  sig: number;
+  /** tarkka lauseke, kuten 2/3 tai e^3 - 1 */
+  exact: boolean;
+  unit: Yksikko | string | null;
+}
+
+const MATH = /^(?:e|pi|sqrt|ln|log|lg|exp|sin|cos|tan|asin|acos|atan|abs)$/;
+
+/** Yksi vastaus, esim. "x = 2", "noin 1234,6 euroa" tai "72 km/h = 20 m/s" (viimeinen yhtäsuuruus ratkaisee). */
+function arvo(item: string): Arvo {
+  const raw = item.replace(/\s+/g, '').replace(/\.$/, '').toLowerCase();
+  const none: Arvo = { v: null, raw, res: 0, sig: 0, exact: false, unit: null };
+  if (/[<>≤≥≠±∓]/.test(item)) return none;
+  let s = item.split(/=|≈/).at(-1)!.replace(/^[\s*]+|[\s.:]+$/g, '');
+  // johdantosanat pois: "noin", "n."
+  for (let m: RegExpMatchArray | null; (m = s.match(/^([A-Za-zäöåÄÖÅ]+)\.?:?\s+/)) && !MATH.test(m[1]); ) s = s.slice(m[0].length);
+  let depth = 0, cut = s.length;
+  for (const m of s.matchAll(/[A-Za-zäöåÄÖÅµμΩ]+|[%‰°€℃()]/g)) {
+    if (m[0] === '(') depth++;
+    else if (m[0] === ')') depth--;
+    // "12,50 e" on euroja, "2e^3" ja "2 e^3" ovat Neperin lukua
+    else if (depth <= 0 && (!MATH.test(m[0]) || (m[0] === 'e' && /\d\s+$/.test(s.slice(0, m.index!)) && !/^\s*[\^(*]/.test(s.slice(m.index! + 1))))) {
+      cut = m.index!;
+      break;
+    }
+  }
+  const expr = s.slice(0, cut).replace(/[\s*/]+$/, '').trim();
+  const v = laske(
+    expr
+      .replace(/\b(sqrt|ln|log|lg|exp|sin|cos|tan)\s*(\d+(?:\.\d+)?|pi|e)(?![\w.(])/g, '$1($2)')
+      .replace(/(\d|\)|\bpi\b|\be\b)\s*(?=[(A-Za-z])/g, '$1*'),
+  );
+  if (v === null) return none;
+  const lit = expr.replace(/\s/g, '').match(/^[+-]?(\d+)(?:\.(\d+))?(?:\*10\^\(?([+-]?\d+)\)?)?$/);
+  if (!lit) return { v, raw, res: 0, sig: Infinity, exact: true, unit: yksikko(s.slice(cut)) };
+  const [, whole, frac = '', exp = '0'] = lit;
+  const digits = (whole + frac).replace(/^0+/, '');
+  return { v, raw, res: 10 ** (Number(exp) - frac.length), sig: frac ? digits.length : digits.replace(/0+$/, '').length, exact: false, unit: yksikko(s.slice(cut)) };
+}
+
+/** Kahden luvun vertailu. Karkeampi luku saa olla toisen oikein pyöristetty arvo, kun siinä on vähintään kaksi merkitsevää numeroa. */
+function luvut(o: Arvo, k: Arvo, fo: number, fk: number, aine: Aine): Vertailu {
+  const a = o.v! * fo, b = k.v! * fk, ra = o.res * fo, rb = k.res * fk, d = Math.abs(a - b);
+  // matematiikassa vain laskutarkkuus, fysiikassa ja kemiassa myös vakioiden pieni ero (g = 9,8 tai 9,81)
+  if (d <= Math.max(Math.abs(a), Math.abs(b)) * (aine === 'MA' ? 1e-4 : 1e-2)) return 'sama';
+  // sama tarkkuus: pyöristys ei selitä eroa
+  if (Math.abs(ra - rb) <= Math.max(ra, rb) * 1e-6 || d > 0.5 * (ra + rb) * (1 + 1e-9)) return 'eri';
+  if (k.exact && !o.exact) return 'epäselvä'; // tarkka arvo voi olla pyydetty
+  const own = ra >= rb;
+  if ((own ? o.sig : k.sig) >= Math.min(2, own ? k.sig : o.sig)) return 'sama';
+  return own ? 'eri' : 'epäselvä';
+}
+
+function arvot(o: Arvo, k: Arvo, aine: Aine): Vertailu {
+  if (o.v === null || k.v === null) return o.raw && o.raw === k.raw ? 'sama' : 'epäselvä';
+  const [uo, uk] = [o.unit, k.unit];
+  if (typeof uo === 'string' || typeof uk === 'string') {
+    if (uo === uk) return luvut(o, k, 1, 1, aine);
+    if (uo !== null && uk !== null) return 'epäselvä';
+    const r = luvut(o, k, 1, 1, aine);
+    return r === 'eri' ? 'epäselvä' : r;
+  }
+  if (uo && uk) return samaLaatu(uo, uk) ? luvut(o, k, uo.f, uk.f, aine) : 'eri';
+  // yksikkö puuttuu toiselta: verrataan kirjoitettuja lukuja, ja kerrannaisyksikön (kPa, %) kanssa ero jää epäselväksi
+  const r = luvut(o, k, 1, 1, aine);
+  return r === 'eri' && (uo ?? uk ?? U(1)).f !== 1 ? 'epäselvä' : r;
+}
+
+/** Ratkaisujoukko: järjestys saa vaihdella, määrän pitää täsmätä. */
+function joukko(a: Arvo[], b: Arvo[], aine: Aine): Vertailu {
+  if (!a.length || !b.length || a.length > 8 || b.length > 8) return 'epäselvä';
+  if (a.length !== b.length) return [...a, ...b].every((x) => x.v !== null && typeof x.unit !== 'string') ? 'eri' : 'epäselvä';
+  const r = a.map((x) => b.map((y) => arvot(x, y, aine)));
+  const pari = (ok: (v: Vertailu) => boolean) => {
+    const go = (i: number, used: number[]): boolean => i === a.length || b.some((_, j) => !used.includes(j) && ok(r[i][j]) && go(i + 1, [...used, j]));
+    return go(0, []);
+  };
+  return pari((v) => v === 'sama') ? 'sama' : pari((v) => v !== 'eri') ? 'epäselvä' : 'eri';
+}
+
+/** Vastaus kohtiin a), b)… ja kohdan sisällä ratkaisuihin ("x = 2 tai x = 5", "x = 2, x = 5"). */
+function osat(src: string): { label: string; items: string[] }[] {
+  const s = tavallinen(src);
+  const ms = [...s.matchAll(/(?:^|[\s,;])([a-h])\)/g)];
+  const parts = ms.length ? ms.map((m, i) => ({ label: m[1], text: s.slice(m.index! + m[0].length, ms[i + 1]?.index ?? s.length) })) : [{ label: '', text: s }];
+  return parts.map((p) => {
+    const items: string[] = [];
+    let depth = 0, cur = '';
+    for (const c of p.text.replace(/\s(?:tai|ja|sekä|or|and)\s/gi, ';')) {
+      if (c === '(') depth++;
+      else if (c === ')') depth--;
+      if (depth <= 0 && /[;,\n]/.test(c)) {
+        items.push(cur);
+        cur = '';
+      } else cur += c;
+    }
+    items.push(cur);
+    return { label: p.label, items: items.map((x) => x.trim()).filter((x) => /[\p{L}\d%€°]/u.test(x)) };
+  });
+}
+
+const pahin = (rs: Vertailu[]): Vertailu => (rs.includes('eri') ? 'eri' : !rs.length || rs.includes('epäselvä') ? 'epäselvä' : 'sama');
+
+/** Opiskelijan vastaus (own) tarkistettuun vastaukseen (ans). Epäselvää ei koskaan sanota virheeksi. */
+export function compareAnswers(own: string, ans: string, aine: Aine = 'MA'): Vertailu {
+  const eo = equations(own), ea = equations(ans);
+  if (eo.length || ea.length) {
+    if (!eo.length || !ea.length || ea.some((e) => balance(e))) return 'epäselvä';
+    if (eo.some((e) => balance(e))) return 'eri';
+    const all = (x: Yhtalo[]) => x.map(key).sort().join('|');
+    return all(eo) === all(ea) ? 'sama' : 'eri';
+  }
+  const A = osat(own), B = osat(ans);
+  if (!A[0].label !== !B[0].label) return 'epäselvä';
+  const labels = [...new Set([...A, ...B].map((p) => p.label))];
+  return pahin(
+    labels.map((l) => {
+      const a = A.find((p) => p.label === l), b = B.find((p) => p.label === l);
+      return a && b ? joukko(a.items.map(arvo), b.items.map(arvo), aine) : 'epäselvä';
+    }),
+  );
+}
+
+/** Ovatko kaksi vastausta varmasti samat? Epäselvä on eri: tehtävän tuplatarkistus hylkää sen. */
+export const sameAnswer = (a: string, b: string, aine: Aine = 'MA'): boolean => compareAnswers(a, b, aine) === 'sama';
 
 /* ---------- reaktioyhtälöt ---------- */
 
@@ -132,22 +391,33 @@ export const equationFacts = (text: string) =>
     .map((e) => { const b = balance(e); return `- ${e.src} → ${b ? `EI ole tasapainossa (${b})` : 'on tasapainossa'}`; })
     .join('\n');
 
-/** Vertaa vihkon Vastaus-riviä tarkistettuun vastaukseen: varma tieto tekoälylle, joka laskee itse epätarkasti. Tyhjä, jos vastausta ei ole. */
+/** Vihkon viimeisen Vastaus-rivin teksti. Jos rivi on tyhjä, vastaus on seuraavalla rivillä; kohdat b), c)… voivat jatkua omilla riveillään. */
+function ownAnswerText(text: string): string {
+  const rows = text.split('\n').map((r) => r.replace(/^>>>\s*/, ''));
+  const at = rows.findLastIndex((r) => /\bvastaus\s*:/i.test(r));
+  if (at < 0) return '';
+  const first = rows[at].replace(/^[\s\S]*\bvastaus\s*:[\s*]*/i, '').trim();
+  const out = first ? [first] : [];
+  for (const r of rows.slice(at + 1).map((x) => x.trim())) {
+    if (!r) continue;
+    if (!out.length || /^\$?\s*[a-h]\)/.test(r)) out.push(r);
+    else break;
+  }
+  return out.join('\n');
+}
+
+/** Vihkon Vastaus-rivi verrattuna tehtävän vastaukseen. null = Vastaus-riviä ei ole tai vastaus on reaktioyhtälö. */
+export function ownAnswer(text: string, ans: string, aine: Aine): Vertailu | null {
+  const own = ownAnswerText(text);
+  return own && !equations(ans).length ? compareAnswers(own, ans, aine) : null;
+}
+
+/** Vertaa vihkon Vastaus-riviä tehtävän vastaukseen: tieto tekoälylle, joka laskee itse epätarkasti. Tyhjä, jos vastausta ei ole tai vertailu on epäselvä. */
 export function answerFacts(text: string, ans: string, aine: Aine): string {
-  const own = text.match(/[\s\S]*\bvastaus\s*:([\s\S]*)$/i)?.[1].trim();
-  if (!own || equations(ans).length) return '';
-  // vain mittaluvut: yksikön potenssit, kaavojen alaindeksit ja kohtien kirjaimet pois
-  const bare = (s: string) =>
-    s
-      .replace(/\{,\}/g, ',')
-      .replace(/\\(?:text|mathrm|left|right)(?![a-z])/g, '')
-      .replace(/(^|[\s,;])[a-h]\)/g, '$1 ; ')
-      .replace(/([A-Za-zΩ}])(?:\s*\^\s*\{?\s*[-−]?\d+\s*\}?|_\s*\{?\d+\}?|[⁻⁰¹²³⁴⁵⁶⁷⁸⁹₀-₉]+|\d+)/g, '$1');
-  const [a, o] = [bare(ans), bare(own)];
-  const want = numbers(a), got = numbers(o);
-  if (!want.length || got.length < want.length) return '';
-  if (!want.every((p) => got.some((q) => near(p, q, aine)))) return '- Opiskelijan vastaus EROAA oikeasta, joten ratkaisussa on virhe. Etsi ensimmäinen kohta, joka on väärin.';
-  const unit = (s: string) => /\d[\s{}$]*(?:[A-Za-zµμΩ°%€]|\\(?:mu|Omega|circ|%))/.test(s.replace(/\\(?:cdot|times)/g, '·'));
-  if (aine !== 'MA' && unit(a) && !unit(o)) return '- Vastauksen lukuarvo on oikein, mutta siitä PUUTTUU YKSIKKÖ. Se on ratkaisun ainoa virhe. Ensimmäinen rivi on "**Tässä on virhe**" ja toinen rivi kertoo, että yksikkö puuttuu.';
+  const r = ownAnswer(text, ans, aine);
+  if (r === 'eri') return '- Opiskelijan vastaus EROAA tehtävän vastauksesta. Etsi ensimmäinen kohta, joka on väärin. Jos ratkaisusta ei löydy virhettä, tehtävän oma vastaus voi olla väärin: sano silloin se.';
+  if (r !== 'sama') return '';
+  const units = (s: string) => osat(s).flatMap((p) => p.items.map(arvo)).filter((x) => x.v !== null && x.unit !== null).length;
+  if (aine !== 'MA' && units(ownAnswerText(text)) < units(ans)) return '- Vastauksen lukuarvo on oikein, mutta siitä PUUTTUU YKSIKKÖ. Se on ratkaisun ainoa virhe. Ensimmäinen rivi on "**Tässä on virhe**" ja toinen rivi kertoo, että yksikkö puuttuu.';
   return '- Opiskelijan vastaus on OIKEIN, myös yksikkö. Ensimmäinen rivi on "**Oikein**".';
 }
