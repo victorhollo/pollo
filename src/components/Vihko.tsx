@@ -255,7 +255,10 @@ export function Vihko({ page }: { page: Page }) {
           {!help.busy && !help.err && (
             <>
               {help.old && <p className="small muted">Olet muokannut vihkoa tämän jälkeen. Tarkista uudelleen, kun olet valmis.</p>}
-              {help.epavarma && <p className="vihko-tulos">Tehtävän oma vastaus voi olla väärin. Tulosta ei kirjattu.</p>}
+              {help.epavarma && <p className="vihko-tulos">Tehtävän oma vastaus voi olla väärin. Tulosta ei kirjattu. Vertaa vastauksia itse.</p>}
+              {help.epavarma && mod && tyo && !tyo.tulos && (
+                <button className="btn ghost" onClick={() => (record(mod.id, tyo.id, true), setHelp((h) => h && { ...h, epavarma: false }))}>Vastaukseni on oikein</button>
+              )}
               {help.peruttu && <p className="vihko-tulos">Tulos poistettu. Voit tarkistaa tehtävän uudelleen.</p>}
               {tyo?.tulos && help.mode !== 'vihje' && (
                 <p className="vihko-tulos">

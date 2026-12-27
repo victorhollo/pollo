@@ -96,8 +96,10 @@ function yksikko(src: string): Yksikko | string | null {
     return pot(u);
   };
   const ryhma = (): Yksikko | null => {
-    let u = osa();
+    let u = osa(), jako = false;
     for (let m: RegExpMatchArray | null; u && (m = t.slice(i).match(/^\s*([*/])\s*/)); ) {
+      if (jako) return null; // "J/kg*K" on monitulkintainen ilman sulkeita
+      jako = m[1] === '/';
       i += m[0].length;
       const v = osa();
       u = v && kerro(u, v, m[1] === '/' ? -1 : 1);
@@ -105,6 +107,9 @@ function yksikko(src: string): Yksikko | string | null {
     return u;
   };
   const u = ryhma();
+  // "2 h 30 min" ja "kg m/s": yksikkö jatkuu välilyönnin jälkeen, joten sitä ei katkaista
+  const jatko = t.slice(i).trim();
+  if (u && (/^\d/.test(jatko) || (jatko && typeof yksikko(jatko) === 'object'))) return t.toLowerCase().replace(/\s+/g, '');
   return u && (i === t.length || /\s/.test(t[i])) ? u : t.toLowerCase().replace(/\s+/g, '');
 }
 
@@ -176,7 +181,8 @@ function tavallinen(src: string): string {
     .replace(/\}/g, ')')
     .replace(/[^\S\n]+/g, ' ') // myös sitovat ja kapeat välilyönnit
     .replace(/(\d) (?=\d{3}(?!\d))/g, '$1')
-    .replace(/(\d),(?=\d)/g, '$1.');
+    .replace(/(\d),(?=\d)/g, '$1.')
+    .replace(/(\d\.\d+)[eE](-?\d+)/g, '$1*10^($2)'); // laskimen merkintä 1,2e-3
 }
 
 interface Arvo {
@@ -185,6 +191,8 @@ interface Arvo {
   raw: string;
   /** viimeisen kirjoitetun numeron paikka, 0 = tarkka lauseke */
   res: number;
+  /** kokonaisluvun lopun nollien paikka (1500 → 100), 0 = ei lopun nollia */
+  nollat: number;
   /** merkitsevät numerot */
   sig: number;
   /** tarkka lauseke, kuten 2/3 tai e^3 - 1 */
@@ -197,8 +205,8 @@ const MATH = /^(?:e|pi|sqrt|ln|log|lg|exp|sin|cos|tan|asin|acos|atan|abs)$/;
 /** Yksi vastaus, esim. "x = 2", "noin 1234,6 euroa" tai "72 km/h = 20 m/s" (viimeinen yhtäsuuruus ratkaisee). */
 function arvo(item: string): Arvo {
   const raw = item.replace(/\s+/g, '').replace(/\.$/, '').toLowerCase();
-  const none: Arvo = { v: null, raw, res: 0, sig: 0, exact: false, unit: null };
-  if (/[<>≤≥≠±∓]/.test(item)) return none;
+  const none: Arvo = { v: null, raw, res: 0, nollat: 0, sig: 0, exact: false, unit: null };
+  if (/[<>≤≥≠±∓]/.test(item) || /\d[eE][+-]?\d/.test(raw)) return none; // "2e-3" voi olla kymmenpotenssi tai Neperin luku
   let s = item.split(/=|≈/).at(-1)!.replace(/^[\s*]+|[\s.:]+$/g, '');
   // johdantosanat pois: "noin", "n."
   for (let m: RegExpMatchArray | null; (m = s.match(/^([A-Za-zäöåÄÖÅ]+)\.?:?\s+/)) && !MATH.test(m[1]); ) s = s.slice(m[0].length);
@@ -206,6 +214,12 @@ function arvo(item: string): Arvo {
   for (const m of s.matchAll(/[A-Za-zäöåÄÖÅµμΩ]+|[%‰°€℃()]/g)) {
     if (m[0] === '(') depth++;
     else if (m[0] === ')') depth--;
+    else if (depth <= 0 && m[0] === 'e' && /\d$/.test(s.slice(0, m.index!)) && /^\s*(?:$|\/)/.test(s.slice(m.index! + 1))) {
+      // "5000e" ja "12,50e" ovat euroja, "2e" voi olla kumpi vain
+      if (!/^-?(?:\d{3,}|\d+\.\d\d)$/.test(s.slice(0, m.index!).trim())) return none;
+      cut = m.index!;
+      break;
+    }
     // "12,50 e" on euroja, "2e^3" ja "2 e^3" ovat Neperin lukua
     else if (depth <= 0 && (!MATH.test(m[0]) || (m[0] === 'e' && /\d\s+$/.test(s.slice(0, m.index!)) && !/^\s*[\^(*]/.test(s.slice(m.index! + 1))))) {
       cut = m.index!;
@@ -220,10 +234,10 @@ function arvo(item: string): Arvo {
   );
   if (v === null) return none;
   const lit = expr.replace(/\s/g, '').match(/^[+-]?(\d+)(?:\.(\d+))?(?:\*10\^\(?([+-]?\d+)\)?)?$/);
-  if (!lit) return { v, raw, res: 0, sig: Infinity, exact: true, unit: yksikko(s.slice(cut)) };
+  if (!lit) return { v, raw, res: 0, nollat: 0, sig: Infinity, exact: true, unit: yksikko(s.slice(cut)) };
   const [, whole, frac = '', exp = '0'] = lit;
   const digits = (whole + frac).replace(/^0+/, '');
-  return { v, raw, res: 10 ** (Number(exp) - frac.length), sig: frac ? digits.length : digits.replace(/0+$/, '').length, exact: false, unit: yksikko(s.slice(cut)) };
+  return { v, raw, res: 10 ** (Number(exp) - frac.length), nollat: !frac && /0$/.test(digits) ? 10 ** (Number(exp) + digits.match(/0+$/)![0].length) : 0, sig: frac ? digits.length : digits.replace(/0+$/, '').length, exact: false, unit: yksikko(s.slice(cut)) };
 }
 
 /** Kahden luvun vertailu. Karkeampi luku saa olla toisen oikein pyöristetty arvo, kun siinä on vähintään kaksi merkitsevää numeroa. */
@@ -231,6 +245,8 @@ function luvut(o: Arvo, k: Arvo, fo: number, fk: number, aine: Aine): Vertailu {
   const a = o.v! * fo, b = k.v! * fk, ra = o.res * fo, rb = k.res * fk, d = Math.abs(a - b);
   // matematiikassa vain laskutarkkuus, fysiikassa ja kemiassa myös vakioiden pieni ero (g = 9,8 tai 9,81)
   if (d <= Math.max(Math.abs(a), Math.abs(b)) * (aine === 'MA' ? 1e-4 : 1e-2)) return 'sama';
+  // 1500 voi olla pyöristetty luvusta 1467: tarkkuutta ei voi tietää
+  if (aine !== 'MA' && [[o, fo], [k, fk]].some(([x, f]) => (x as Arvo).sig >= 2 && d <= 0.5 * (x as Arvo).nollat * (f as number) * (1 + 1e-9))) return 'epäselvä';
   // sama tarkkuus: pyöristys ei selitä eroa
   if (Math.abs(ra - rb) <= Math.max(ra, rb) * 1e-6 || d > 0.5 * (ra + rb) * (1 + 1e-9)) return 'eri';
   if (k.exact && !o.exact) return 'epäselvä'; // tarkka arvo voi olla pyydetty
@@ -398,8 +414,10 @@ function ownAnswerText(text: string): string {
   if (at < 0) return '';
   const first = rows[at].replace(/^[\s\S]*\bvastaus\s*:[\s*]*/i, '').trim();
   const out = first ? [first] : [];
-  for (const r of rows.slice(at + 1).map((x) => x.trim())) {
-    if (!r) continue;
+  const loput = rows.slice(at + 1).map((x) => x.trim()).filter(Boolean);
+  // tyhjän Vastaus-rivin alle kirjoitettu lasku ei ole vastaus
+  if (!first && loput.length > 1 && loput[0].includes('=') && !/^\$?\s*[a-h]\)/.test(loput[0])) return '';
+  for (const r of loput) {
     if (!out.length || /^\$?\s*[a-h]\)/.test(r)) out.push(r);
     else break;
   }
