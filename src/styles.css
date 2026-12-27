@@ -2532,3 +2532,20 @@ button.mi-c { cursor: pointer; }
 .board-r > .sheet-t.sheet-0 { margin-top: 0; padding: 0; background: none; box-shadow: none; }
 .sheet-t.sheet-0 .tab { position: static; background: none; padding: 8px 0 0; margin: 0; box-shadow: none; height: auto; }
 .sheet-t.sheet-0 .tab::before, .sheet-t.sheet-0 .tab::after, .sheet-t.sheet-0 .mlist { display: none; }
+
+/* ---------- vaihe 2B ---------- */
+/* laskukoe (pages/Laskukoe.tsx): aika näkyy koko ajan, tehtävien välillä voi liikkua vapaasti */
+.lkoe-valinnat { gap: 8px; }
+.lkoe-bar { position: sticky; top: 8px; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 12px 24px; }
+.lkoe-aika { display: flex; flex-direction: column; }
+.lkoe-aika b { font-size: var(--l); font-variant-numeric: tabular-nums; }
+.lkoe-aika b.lkoe-loppu { color: var(--bad); }
+.lkoe-piste { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.lkoe-q { line-height: 1.55; white-space: pre-line; }
+.lkoe-vast { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; }
+.lkoe-vast dt { font-size: var(--s); color: var(--muted); }
+.lkoe-vast dd { margin: 0; }
+.lkoe-lasku { margin: 8px 0 0; padding: 12px 16px; border-radius: 14px; background: var(--card2); white-space: pre-wrap; font: inherit; }
+.lkoe-tulos.oikein { color: var(--good); font-weight: 700; }
+.lkoe-tulos.vaarin { color: var(--bad); font-weight: 700; }
+@media (max-width: 640px) { .lkoe-bar { padding: 12px 16px; } .lkoe-vast { grid-template-columns: 1fr; gap: 4px; } .lkoe-vast dd + dt { margin-top: 8px; } }
