@@ -165,9 +165,9 @@ export function Home() {
           </a>
         </div>
       )}
+      {soon && <ExamPlan d={d} head={<ExamBanner exams={exams} />} />}
       <Ensiaskeleet mods={nowMods} />
       <MitaliJuhla d={d} />
-      {soon && <ExamPlan d={d} head={<ExamBanner exams={exams} />} />}
       {/* koe on tärkeämpi kuin varmuuskopio */}
       {soon && <BackupNudge />}
       <div className="board">

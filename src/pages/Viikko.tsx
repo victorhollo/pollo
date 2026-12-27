@@ -8,7 +8,7 @@ import { useMorph } from '../lib/morph';
 import { minutesFor, plural } from '../lib/stats';
 import { Luku } from './Tilastot';
 import { pageTitle } from '../lib/title';
-import { viikko } from '../lib/viikko';
+import { groupEmpty, viikko } from '../lib/viikko';
 
 const dm = (t: number) => new Date(t).toLocaleDateString('fi-FI', { day: 'numeric', month: 'numeric' });
 const wd = (t: number) => new Date(t).toLocaleDateString('fi-FI', { weekday: 'long' });
@@ -20,6 +20,7 @@ const wds = (t: number) => new Date(t).toLocaleDateString('fi-FI', { weekday: 's
 function Paivat({ week }: { week: { t: number; n: number }[] }) {
   const m3 = useMorph<HTMLOListElement>('decks');
   const max = Math.max(...week.map((x) => x.n));
+  if (max <= 0) return null; // ei koskaan tyhjää kaaviota
   return (
     <ol className="ti-fc vk-fc" ref={m3.ref}>
       {week.map((x, i) => (
@@ -117,7 +118,20 @@ export function ViikkoPage() {
           </div>
         )}
         <ol className="vk-days">
-          {days.map((x) => (
+          {groupEmpty(days, (x) => !x.items.length && !x.reviews).map((g) => {
+            if (Array.isArray(g))
+              return (
+                <li key={g[0].t} className="vk-none">
+                  <div className="vk-d">
+                    <b>{dm(g[0].t)}–{dm(g[g.length - 1].t)}</b>
+                  </div>
+                  <ul className="vk-items">
+                    <li className="small muted">Ei mitään merkittyä</li>
+                  </ul>
+                </li>
+              );
+            const x = g;
+            return (
             <li key={x.t} className={(x.today ? 'now' : '') + (x.items.length || x.reviews ? '' : ' vk-none')}>
               <div className="vk-d">
                 <b>{x.today ? 'Tänään' : wd(x.t)}</b>
@@ -138,7 +152,8 @@ export function ViikkoPage() {
                 {!x.items.length && !x.reviews && <li className="small muted">Ei mitään merkittyä</li>}
               </ul>
             </li>
-          ))}
+            );
+          })}
         </ol>
       </section>
     </div>
