@@ -7,6 +7,9 @@ export const KESTO = 1.8;
 const TAN = Math.tan(Math.PI / 12);
 
 /** Kohtaus rakennetaan vasta, kun animaatio alkaa (`play`), ja vapautetaan `close`-kutsulla tai heti, jos 3D ei toimi. */
+/** Purkaa kesken jääneen tai valmiin kohtauksen varaukset. */
+let peru: (() => void) | null = null;
+
 export function kansiot(host: HTMLElement, from: number | null, to: number, w: number, h: number) {
   let scene: ReturnType<typeof build> | null = null, over = false;
   return {
@@ -15,8 +18,7 @@ export function kansiot(host: HTMLElement, from: number | null, to: number, w: n
       try {
         scene = build(host, from, to, w, h);
       } catch {
-        scene?.close();
-        scene = null;
+        peru?.();
         return end(); // WebGL puuttuu tai kaatui: sivu vaihtuu ilman kansioita
       }
       scene.play(end);
@@ -36,6 +38,13 @@ function build(host: HTMLElement, from: number | null, to: number, w: number, h:
   // puhelimella pienempi varjokartta (kevyempi muistille ja akulle); palautetaan suljettaessa
   const sh = e.sun.shadow, lite = Math.min(w, h) < 520 || matchMedia('(pointer: coarse)').matches;
   if (lite) (sh.mapSize.set(1024, 1024), sh.map?.dispose(), ((sh as unknown) as { map: unknown }).map = null);
+  const oma = () => {
+    if (peru === oma) peru = null;
+    e.hold--;
+    if (lite) (sh.mapSize.set(2048, 2048), sh.map?.dispose(), ((sh as unknown) as { map: unknown }).map = null);
+    s.close();
+  };
+  peru = oma; // jos rakennus kaatuu alla, kutsuja purkaa varaukset
   const cam = new PerspectiveCamera(30, w / h, 60, 3000), slim = w < h, far = Math.max(5.6, (slim ? 5.7 : 7.5) / (Math.min(w, 820) / h)) / (2 * TAN);
   cam.position.set(0, 1.7 * k, far * k);
   cam.lookAt(0, -0.15 * k, 0);
@@ -125,9 +134,7 @@ function build(host: HTMLElement, from: number | null, to: number, w: number, h:
       if (over) return;
       over = true;
       e.drop(play);
-      e.hold--;
-      if (lite) (sh.mapSize.set(2048, 2048), sh.map?.dispose(), ((sh as unknown) as { map: unknown }).map = null);
-      s.close();
+      oma();
       e.keep(6000);
     },
   };

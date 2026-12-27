@@ -196,3 +196,23 @@ describe('surelyRight', () => {
     expect(surelyRight('Tehtävä\n$x = 1$', '1', 'MA')).toBe(false);
   });
 });
+
+describe('tarkistajan löytämät tapaukset', () => {
+  it.each([
+    ['12,50e', '12,50 €', 'MA', 'sama'],
+    ['5000e', '5000 €', 'MA', 'sama'],
+    ['5000e', '6000 €', 'MA', 'eri'],
+    ['2 h 30 min', '2,5 h', 'FY', 'epäselvä'],
+    ['12 kg m/s', '12 kg·m/s', 'FY', 'epäselvä'],
+    ['450 J/kg K', '450 J/(kg·K)', 'FY', 'epäselvä'],
+    ['4190 J/kg·K', '4190 J/(kg·K)', 'FY', 'epäselvä'],
+    ['1467 J', '1500 J', 'FY', 'epäselvä'],
+    ['1,47 kJ', '1500 J', 'FY', 'epäselvä'],
+    ['1700 J', '1500 J', 'FY', 'eri'],
+    ['1,2e-3 mol', '1,2·10^{-3} mol', 'KE', 'sama'],
+    ['2,5 m/s', '2,5 m/s', 'FY', 'sama'],
+  ] as const)('%s / %s', (a, b, aine, tulos) => expect(compareAnswers(a, b, aine)).toBe(tulos));
+  it('tyhjän Vastaus-rivin alla oleva lasku ei ole vastaus', () => {
+    expect(ownAnswer('Vastaus:\n1,05^10 = 1,6289\n1000 * 1,6289 = 1628,89', '1628,89 €', 'MA')).toBe(null);
+  });
+});
