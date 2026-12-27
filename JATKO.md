@@ -1,7 +1,7 @@
 # Pöllö – jatko-ohje uudelle sessiolle
 
-Tilanne 19.12.2026: kierrokset 1–9 + vastausharjoituksen parannukset julkaistu. main `1b5ad27`, gh-pages `59cc48c`.
-- main `3e2b897` (GitHub victorhollo/pollo), gh-pages `e68e62b`, live https://victorhollo.github.io/pollo/
+Tilanne 28.12.2026: jatkosuunnitelman kohdat 1–21 ja 24–31 julkaistu (lista `~/remote/sessions/pollo-suunnitelma.md`). Kohdat 22 (kemian molekyylit) ja 23 (pyörähdyskappale) odottavat kurssejaan.
+- main (GitHub victorhollo/pollo) ja gh-pages ajan tasalla, live https://victorhollo.github.io/pollo/
 - Viimeisin esittely: https://claude.ai/artifact/E3fhkfKLuaSGjrwMvP3hTC
 - Kierrosten listat: `NOTES-K3.md` … `NOTES-K9.md` (kaikki rastitettu). Suunnitelma ja päätökset: `SUUNNITELMA.md`. Käsitteet: `GLOSSARY.md`. Tyyli: `design/style.md` (tyyli B "Arkki").
 
@@ -39,6 +39,11 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
+
+## Kierros 3 (28.12., julkaistu)
+- `yllapito` (suunnitelma.ts): osattu tyyppi palaa 30 ja sitten aina 90 päivän päästä, enintään 2/pv, ei vie tilaa kokeen töiltä eikä laske valmiutta. `varmuus`: Varma/Epävarma ennen tarkistusta.
+- `sameTaskChecked`: sama tehtävä uusilla luvuilla, laskettu kahdesti. `bookFacts`: Kirjan vastaus Tarkista ratkaisu -sivulla. Radiaanit `sinr` jne. lasku.ts:ssä.
+- Kokeen palautus, Muista-rivi kortiksi, Kirjoita muistista, Paluurata. Testit `~/pollo-tests`: palautus, varmuus, laskukoe, annu, laskut. `vihko.cjs` (versiohistoria) ja `sync.cjs` (Roskakoriin) kaatuvat, sync myös ennen kierrosta 3.
 
 ## Laskujen tulokset ja aineet, osat 3 ja 4 (27.12., julkaistu)
 - Tarkista kirjaa tuloksen suunnitelmaan (`applyResult`): oikein 1. tarkistuksella ilman vihjettä = osattu, muuten tyyppi palaa 1, 3, 7 ja 21 päivän päästä uusilla luvuilla (`askel`), taso ±1. `nextTyo` valitsee seuraavan, `undoResult` = "Tehtävässä on virhe". Kaikki tiedostossa `suunnitelma.ts`.
