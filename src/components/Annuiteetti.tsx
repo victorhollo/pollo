@@ -21,11 +21,19 @@ const VALIT = [
 ] as const;
 
 export function Annuiteetti({ code }: { code: string }) {
-  return TALOUS.test(code) ? <Laskuri /> : null;
+  const [auki, setAuki] = useState(false);
+  if (!TALOUS.test(code)) return null;
+  if (auki) return <Laskuri sulje={() => setAuki(false)} />;
+  return (
+    <div className="row" style={{ marginBottom: 20 }}>
+      <button className="btn" onClick={() => setAuki(true)}>Annuiteettilaina</button>
+      <span className="small muted">Katso, miten korko ja lyhennys muuttuvat erästä toiseen</span>
+    </div>
+  );
 }
 
-function Laskuri() {
-  const [f, setF] = useState({ K: '10 000', r: '4', n: '12', k: 12 });
+function Laskuri({ sulje }: { sulje: () => void }) {
+  const [f, setF] = useState({ K: '100 000', r: '4', n: '20', k: 1 });
   const [sel, setSel] = useState(1);
   const m3 = useMorph<HTMLOListElement>('parts', 0, 'annu');
   const l = annuiteetti(luku(f.K), luku(f.r), luku(f.n), f.k);
@@ -42,6 +50,7 @@ function Laskuri() {
     <section className="card ka an" aria-labelledby="an-h">
       <div className="ka-head">
         <h2 id="an-h">Annuiteettilaina</h2>
+        <button className="btn ghost" onClick={sulje}>Sulje</button>
       </div>
       <p className="small muted an-p">Joka erä on yhtä suuri. Alussa suurin osa erästä on korkoa, lopussa lähes kaikki on lyhennystä.</p>
       <div className="an-f">
