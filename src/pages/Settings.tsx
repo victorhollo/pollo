@@ -8,7 +8,7 @@ import { plural } from '../lib/stats';
 import { cleanKey, loadAi, PROVIDERS, saveAi, testConnection, type AiSettings, type Provider } from '../lib/ai';
 import { exportData, importData, updateSettings, useData, wipeData } from '../lib/db';
 import { NEW_PER_DAY } from '../lib/srs';
-import { GOOGLE_CLIENT_ID, startSync, stopSync, syncNow, useSync } from '../lib/sync';
+import { deleteCloud, GOOGLE_CLIENT_ID, listCopies, restoreCopy, startSync, stopSync, syncNow, useSync, type CloudCopy } from '../lib/sync';
 import { applyUpdate, BUILD, checkUpdate, install, offlineStatus, usePwa } from '../lib/pwa';
 import { Ikoni } from '../components/Ikoni';
 
@@ -120,6 +120,13 @@ export function Settings() {
               })()}{' '}
               <Ikoni n="seuraava" s={14} />
             </span>
+          </a>
+          <a className="pagerow soft" href={href('tietoja')}>
+            <span className="ico" aria-hidden="true">
+              <Ikoni n="lukko" />
+            </span>
+            <span className="ptitle">Tietosuoja ja lisenssit</span>
+            <span className="date"><Ikoni n="seuraava" s={14} /></span>
           </a>
           <div className="gap24">
             <button
@@ -349,6 +356,54 @@ function AppBox() {
   );
 }
 
+/** Driven aiemmat tilat (yksi päivältä) ja Driven kopion poisto. */
+function Aiemmat() {
+  const [list, setList] = useState<CloudCopy[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = (f: () => Promise<void>) => async () => {
+    setBusy(true);
+    try {
+      await f();
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const date = (at: number) => new Date(at).toLocaleString('fi-FI', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const restore = (c: CloudCopy) =>
+    run(async () => {
+      if (!confirm(`Palautetaanko tila ${date(c.at)}? Silloin olleet sivut ja kortit palaavat silloiseen muotoon kaikilla laitteilla. Sen jälkeen lisätyt säilyvät.`)) return;
+      const undo = await restoreCopy(c.id);
+      toast('Aiempi tila palautettu.', { label: 'Kumoa', run: () => void undo().then(() => toast('Tiedot ennallaan.')) });
+    })();
+  return (
+    <>
+      {list?.map((c) => (
+        <div key={c.id} className="spread">
+          <span>{date(c.at)}</span>
+          <button className="btn ghost" disabled={busy} onClick={() => void restore(c)}>Palauta</button>
+        </div>
+      ))}
+      {list && !list.length && <p className="small muted" style={{ margin: 0 }}>Aiempia tiloja ei ole vielä. Pöllö ottaa niitä yhden päivässä ja säilyttää kymmenen viimeisintä.</p>}
+      <div className="row">
+        {!list && <button className="btn ghost" disabled={busy} onClick={run(async () => setList(await listCopies()))}>Aiemmat tilat</button>}
+        <button
+          className="btn ghost"
+          disabled={busy}
+          onClick={run(async () => {
+            if (!confirm('Poistetaanko kaikki Pöllön tiedot Google Drivesta, myös aiemmat tilat? Tätä ei voi perua. Tämän laitteen tiedot säilyvät. Katkaise synkka ensin muilla laitteillasi, muuten ne lähettävät tiedot uudelleen.')) return;
+            await deleteCloud();
+            toast('Driven kopio poistettu ja synkka katkaistu.');
+          })}
+        >
+          Poista Driven kopio
+        </button>
+      </div>
+    </>
+  );
+}
+
 function SyncBox() {
   const s = useSync();
   const at = s.last && new Date(s.last);
@@ -375,7 +430,8 @@ function SyncBox() {
       ) : (
         <>
           <p className="small" style={{ margin: 0 }}>
-            {s.busy ? 'Synkataan…' : s.needsLogin ? 'Tauolla: Google-kirjautuminen vanheni.' : when ? `Synkattu ${when}.` : 'Käytössä.'} Muutokset siirtyvät automaattisesti. Google-kirjautuminen
+            {s.busy ? 'Synkataan…' : s.needsLogin ? 'Tauolla: Google-kirjautuminen vanheni.' : when ? `Synkattu ${when}.` : 'Käytössä.'}
+            {s.account && ` Tili ${s.account}.`} Muutokset siirtyvät noin minuutissa. Google-kirjautuminen
             kestää tunnin kerrallaan, minkä jälkeen jatkaminen vaatii yhden klikkauksen. Jos sama sivu muuttuu kahdella laitteella, uudempi jää voimaan ja vanhempi menee sivun versiohistoriaan.
           </p>
           <div className="row">
@@ -386,6 +442,7 @@ function SyncBox() {
               Katkaise
             </button>
           </div>
+          <Aiemmat />
         </>
       )}
       {s.error && !s.needsLogin && <div className="err">{s.error}</div>}

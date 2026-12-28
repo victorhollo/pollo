@@ -1,6 +1,6 @@
 // All data lives in this browser (IndexedDB). A tiny store with a React hook.
 // Structure: oppiaine → moduuli → sivu; kortit kuuluvat sivuun. Ks. GLOSSARY.md.
-import { get, set } from 'idb-keyval';
+import { createStore, get, set } from 'idb-keyval';
 import { useSyncExternalStore } from 'react';
 import { LOPS } from './lops';
 import type { Box, OccItem } from './occlusion';
@@ -322,6 +322,7 @@ export const onData = (f: () => void) => (subs.add(f), () => void subs.delete(f)
 
 export async function loadData() {
   const version = await get('pollo.version');
+  rev = ((await get(REV)) as string) ?? ''; // ennen tietoja: jos toinen välilehti tallentaa välissä, seuraava tallennus huomaa sen
   if (version !== VERSION) {
     // vanha prototyyppi: kurssit ja materiaalit. Vanhat avaimet jätetään paikalleen varmuuden vuoksi.
     const old = await Promise.all(['courses', 'materials', 'cards', 'log', 'quizzes'].map((k) => get(`pollo.${k}`)));
@@ -340,6 +341,7 @@ export async function loadData() {
   stamps = ((await get('pollo.sync.stamps')) as Stamps) ?? {};
   gone = ((await get('pollo.sync.gone')) as Stamps) ?? {};
   prev = { ...data };
+  takeStash();
   ready = true;
   emit();
   void navigator.storage?.persist?.();
@@ -353,14 +355,176 @@ function emit() {
 
 function save(...keys: Key[]) {
   const now = Date.now();
+  const before = prev;
   for (const k of keys) track(k, now);
   emit();
-  for (const k of keys) void keep(set(`pollo.v2.${k}`, data[k]));
-  if (mode !== 'quiet') {
-    void keep(set('pollo.sync.stamps', stamps));
-    void keep(set('pollo.sync.gone', gone));
-    saveSubs.forEach((f) => f());
+  if (mode !== 'quiet') saveSubs.forEach((f) => f());
+  const id = mode === 'normal' && hiding() ? stash(keys, before, now) : undefined;
+  const p = keep(commit(keys, mode === 'import'));
+  if (id) p.then(() => unstash([id]), () => {});
+}
+
+/* ---------- viimeinen muutos suljettaessa ---------- */
+// Selain keskeyttää tietokantaan kirjoittamisen, kun välilehti suljetaan tai ladataan uudelleen, ja puhelin voi sulkea taustalla
+// olevan sovelluksen milloin vain. localStorage ehtii aina, joten silloin muuttuneet tietueet menevät myös sinne, ja seuraava avaus yhdistää ne.
+
+const STASH = 'pollo.kesken';
+type Stash = { id: string; part: SyncData };
+const readStash = (): Stash[] => {
+  try {
+    return JSON.parse(localStorage.getItem(STASH) ?? '[]') as Stash[];
+  } catch {
+    return [];
   }
+};
+const writeStash = (l: Stash[]) => {
+  try {
+    if (l.length) localStorage.setItem(STASH, JSON.stringify(l));
+    else localStorage.removeItem(STASH);
+  } catch {
+    /* ei mahdu: tavallinen tallennus voi silti onnistua */
+  }
+};
+const unstash = (ids: string[]) => writeStash(readStash().filter((x) => !ids.includes(x.id)));
+const hiding = () => leaving || (typeof document !== 'undefined' && document.visibilityState === 'hidden');
+/** Vain tässä tallennuksessa muuttunut: uudet ja muokatut tietueet, poistot ja asetukset. */
+function stash(keys: Key[], before: Partial<Data>, now: number): string {
+  const part: SyncData = { data: empty(), stamps: {}, gone: {} };
+  for (const k of keys) {
+    if (k === 'settings') {
+      part.data.settings = data.settings;
+      part.stamps.settings = stamps.settings;
+      continue;
+    }
+    const old = new Set((before[k] ?? []) as unknown[]);
+    const recs = (data[k] as unknown as Rec[]).filter((r) => !old.has(r));
+    (part.data as unknown as Record<string, unknown>)[k] = recs;
+    part.stamps[k] = Object.fromEntries(recs.map((r) => [recKey(k, r), now]));
+    part.gone[k] = Object.fromEntries(Object.entries(gone[k] ?? {}).filter(([, t]) => t === now));
+  }
+  const id = uid();
+  writeStash([...readStash(), { id, part }]);
+  return id;
+}
+/** Käynnistyksessä: edellisellä kerralla kesken jäänyt mukaan. Jos se ehti tallentua, yhdistäminen ei muuta mitään. */
+function takeStash() {
+  const list = readStash();
+  if (!list.length) return;
+  try {
+    for (const { part } of list) ({ data, stamps, gone } = mergeDisk({ data, stamps, gone }, part));
+  } catch (e) {
+    return console.error('Kesken jäänyt tallennus ei auennut', e);
+  }
+  prev = { ...data };
+  void keep(commit(KEYS)).then(() => unstash(list.map((x) => x.id)), () => {});
+}
+
+/* ---------- kirjoitus selaimen muistiin ja muut välilehdet (ks. tabs.ts) ---------- */
+// Pöllö voi olla auki monessa välilehdessä, ja lista kirjoitetaan aina kokonaan. Siksi jokainen kirjoitus tarkistaa samassa
+// tapahtumassa, onko joku muu kirjoittanut tämän välilehden edellisen luvun jälkeen. Jos on, tilat yhdistetään ensin.
+
+const REV = 'pollo.rev';
+const STAMPS = 'pollo.sync.stamps', GONE = 'pollo.sync.gone';
+/** Muistin tila, jonka tämä välilehti on nähnyt: "aikakausi|kirjoitus". Aikakausi vaihtuu, kun kaikki tiedot korvataan. */
+let rev = '';
+const epoch = (r: string) => r.split('|')[0];
+let kv: ReturnType<typeof createStore> | undefined;
+const db = () => (kv ??= createStore('keyval-store', 'keyval'));
+
+/** Sivu on sulkeutumassa: vastausta kyselyyn ei ehkä ehditä käsitellä, joten viimeinen muutos kirjoitetaan suoraan. */
+let leaving = false;
+if (typeof window !== 'undefined') {
+  addEventListener('pagehide', (e) => e.isTrusted && (leaving = true), true); // settle() lähettää samannimisen oman tapahtuman
+  addEventListener('pageshow', () => (leaving = false), true);
+}
+
+let mergeDisk: (mine: SyncData, disk: SyncData) => SyncData = (mine) => mine;
+export const setTabMerge = (f: typeof mergeDisk) => void (mergeDisk = f);
+const storeSubs = new Set<() => void>();
+/** Kun muutos on kirjoitettu selaimen muistiin. */
+export const onStored = (f: () => void) => (storeSubs.add(f), () => void storeSubs.delete(f));
+
+/** Lukee koko tilan avoimessa tapahtumassa. */
+function readAll(s: IDBObjectStore, then: (d: SyncData) => void) {
+  const names = [STAMPS, GONE, ...KEYS.map((k) => `pollo.v2.${k}`)];
+  const reqs = names.map((n) => s.get(n));
+  reqs[reqs.length - 1].onsuccess = () => {
+    const d = empty() as unknown as Record<string, unknown>;
+    KEYS.forEach((k, i) => reqs[i + 2].result !== undefined && (d[k] = reqs[i + 2].result));
+    then({ data: d as unknown as Data, stamps: reqs[0].result ?? {}, gone: reqs[1].result ?? {} });
+  };
+}
+
+/** Ottaa muistista tulleen tilan käyttöön kirjoittamatta sitä. */
+function adopt(s: SyncData) {
+  data = { ...s.data };
+  stamps = s.stamps;
+  gone = s.gone;
+  prev = { ...data };
+  emit();
+  saveSubs.forEach((f) => f()); // synkka saa tietää muutoksesta
+}
+
+/** Kirjoittaa listat yhtenä tapahtumana: joko kaikki tai ei mitään. `replace`: tila vaihtui kokonaan (palautus, tyhjennys), sitä ei yhdistetä. */
+function commit(keys: readonly Key[], replace = false): Promise<void> {
+  return db()('readwrite', (s) =>
+    new Promise<void>((ok, fail) => {
+      const tx = s.transaction;
+      tx.oncomplete = () => (ok(), storeSubs.forEach((f) => f()));
+      tx.onerror = tx.onabort = () => fail(tx.error);
+      const safe = (f: () => void) => () => {
+        try {
+          f();
+        } catch (e) {
+          fail(e);
+          tx.abort();
+        }
+      };
+      const write = (ks: readonly Key[], ep: string) => {
+        for (const k of ks) s.put(data[k], `pollo.v2.${k}`);
+        s.put(stamps, STAMPS);
+        s.put(gone, GONE);
+        const next = `${ep}|${uid()}`;
+        s.put(next, REV);
+        rev = next;
+      };
+      if (leaving && !replace) return safe(() => write(keys, epoch(rev)))();
+      const q = s.get(REV);
+      q.onsuccess = safe(() => {
+        const disk = (q.result as string) ?? '';
+        if (replace) return writeStash([]), write(KEYS, uid());
+        if (disk === rev) return write(keys, epoch(rev));
+        readAll(s, (d) =>
+          safe(() => {
+            // toinen välilehti korvasi kaiken: tämän välilehden vanha tila ei saa palata
+            if (epoch(disk) !== epoch(rev)) return (rev = disk), adopt(d);
+            adopt(mergeDisk({ data, stamps, gone }, d));
+            write(KEYS, epoch(disk));
+          })(),
+        );
+      });
+    }),
+  );
+}
+
+/** Hakee toisen välilehden tallentamat muutokset, jos niitä on. */
+export function pullStored(): Promise<void> {
+  return db()('readonly', (s) =>
+    new Promise<void>((ok, fail) => {
+      s.transaction.oncomplete = () => ok();
+      s.transaction.onerror = s.transaction.onabort = () => fail(s.transaction.error);
+      const q = s.get(REV);
+      q.onsuccess = () => {
+        const disk = (q.result as string) ?? '';
+        if (disk === rev) return;
+        readAll(s, (d) => {
+          if (disk === rev) return;
+          adopt(epoch(disk) === epoch(rev) ? mergeDisk({ data, stamps, gone }, d) : d);
+          rev = disk; // tallentamatta oleva on nyt yhdistetyssä tilassa, ja sen oma kirjoitus on jo jonossa
+        });
+      };
+    }),
+  );
 }
 
 /* ---------- synkan kirjanpito ---------- */
@@ -437,8 +601,6 @@ export function applySync(s: SyncData) {
   stamps = s.stamps;
   gone = s.gone;
   save(...KEYS);
-  void keep(set('pollo.sync.stamps', stamps));
-  void keep(set('pollo.sync.gone', gone));
   mode = 'normal';
 }
 
@@ -816,8 +978,38 @@ export const flushEditors = () => flushers.forEach((f) => f());
 const writes = new Set<Promise<unknown>>();
 function keep(p: Promise<unknown>) {
   writes.add(p);
-  void p.finally(() => writes.delete(p));
+  p.then(
+    () => writes.delete(p),
+    (e) => (writes.delete(p), saveFailed(e)),
+  );
   return p;
+}
+
+/* ---------- tallennus epäonnistui (laite täynnä tai selain estää) ---------- */
+
+export type SaveError = { full: boolean } | null;
+let saveError: SaveError = null;
+let retry = 0;
+const errSubs = new Set<() => void>();
+const setSaveError = (e: SaveError) => ((saveError = e), errSubs.forEach((f) => f()));
+export const useSaveError = () => useSyncExternalStore((f) => (errSubs.add(f), () => void errSubs.delete(f)), () => saveError);
+function saveFailed(e: unknown) {
+  console.error('Tallennus epäonnistui', e);
+  if (!saveError) setSaveError({ full: (e as Error)?.name === 'QuotaExceededError' });
+  clearTimeout(retry);
+  retry = window.setTimeout(() => void saveAgain(), 20_000);
+}
+/** Kirjoittaa koko tilan uudelleen. Varoitus poistuu vasta, kun kaikki on tallessa. */
+export async function saveAgain() {
+  clearTimeout(retry);
+  try {
+    await commit(KEYS);
+    setSaveError(null);
+    return true;
+  } catch (e) {
+    saveFailed(e);
+    return false;
+  }
 }
 /** Tallentaa kesken olevat muokkaukset ja odottaa, että kaikki on kirjoitettu muistiin (ennen sivun uudelleenlatausta). */
 export async function settle() {
@@ -1004,13 +1196,11 @@ export async function importData(json: string) {
 /** Tyhjentää vain tämän laitteen (ei kirjaa poistoja, joten synkka ei poista muiden laitteiden tietoja). */
 export function wipeData() {
   data = empty();
-  mode = 'quiet';
-  save(...KEYS);
-  mode = 'normal';
   stamps = {};
   gone = {};
-  void keep(set('pollo.sync.stamps', stamps));
-  void keep(set('pollo.sync.gone', gone));
+  prev = { ...data };
+  emit();
+  void keep(commit(KEYS, true));
 }
 
 /* ---------- siirto vanhasta prototyypistä ---------- */

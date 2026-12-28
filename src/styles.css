@@ -1020,6 +1020,10 @@ input.search { border: 0; border-bottom: 1px solid var(--line); border-radius: 0
   .print-doc th { width: 45%; font-weight: 700; }
 }
 .syncbar { margin-bottom: 24px; }
+.jo-kaytossa { margin-top: 32px; max-width: 480px; }
+.tietoja p, .tietoja ul { margin: 0; }
+.tietoja ul { padding-left: 20px; }
+.tietoja li + li { margin-top: 8px; }
 
 /* Laskuvihko: Mathbook upotettuna */
 .vihko { display: flex; flex-direction: column; gap: 12px; }

@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ModulePicker } from './components/ModulePicker';
 import { Search } from './components/Search';
 import { SyncBar } from './components/SyncBar';
+import { Kaatui } from './components/Kaatui';
+import { Tietoja } from './pages/Tietoja';
 import { Nav } from './components/Nav';
 import { FocusChip } from './components/Focus';
 import { ViikkoPage } from './pages/Viikko';
@@ -144,6 +146,7 @@ export function App() {
     else if (page === 'muistiinpanot') body = <NotesPage />;
     else if (page === 'roskakori') body = <Trash />;
     else if (page === 'asetukset') body = <Settings />;
+    else if (page === 'tietoja') body = <Tietoja />;
     else if (page === 'sanasto') body = <SanastoPage key={query.toString()} moduleId={query.get('moduuli') ?? undefined} words={query.get('sanat') ?? undefined} />;
     else if (page === 'kirjanmerkki') body = <KirjanmerkkiPage />;
     else if (page === 'tekoaly') body = <ApuriPage key={query.toString()} query={query} />;
@@ -180,7 +183,7 @@ export function App() {
       </header>
       <main ref={main}>
         {data && <SyncBar />}
-        {body}
+        <Kaatui where={parts.join('/')}>{body}</Kaatui>
       </main>
       <Nav d={data} page={page} due={due} bottom />
       {data && modal === 'new' && (

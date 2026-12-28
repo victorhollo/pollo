@@ -40,6 +40,15 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
+## Myyntikunto (28.12., julkaistu)
+- Lista ja avoimet kohdat: `~/remote/sessions/pollo-myyntikunto.md` (1–10 tehty, 11–20 vaativat Victorin).
+- **Kaikki kirjoitukset kulkevat `commit`-funktion kautta** (`db.ts`): yksi tapahtuma, joka vertaa `pollo.rev`-lukua ja yhdistää toisen välilehden muutokset (`tabs.ts`, `mergeTabs`). Älä kirjoita `pollo.v2.*`-avaimia muualta. Rev = "aikakausi|kirjoitus", aikakausi vaihtuu palautuksessa ja tyhjennyksessä.
+- Suljettaessa muuttuneet tietueet menevät myös localStorageen (`pollo.kesken`), koska selain keskeyttää IndexedDB:n. Seuraava avaus yhdistää ne.
+- Synkka (`sync.ts`): `pollo.sync.head` = Driven tiedosto, joka on jo kokonaan täällä (ei muutoksia → ei latausta). `pollo.sync.base` päivitetään kesken muokatussa kierroksessa vain omille sivuille. Aiemmat tilat Drivessa nimellä `pollo-varmuus-<aika>`.
+- Kaatumisnäkymä `Kaatui.tsx`, tietosuoja `pages/Tietoja.tsx` (päivitä, kun uusi palvelu tulee käyttöön).
+- Testit: `~/pollo-tests/synkka2.cjs` (22 kohtaa) ja `sulje.cjs`. Käynnistä kehityspalvelin uudelleen ennen testejä, jos tiedostoja on muokattu.
+- `k8o.cjs` on vanhentunut (hakee nappia "＋ Kysymys").
+
 ## Kierros 3 (28.12., julkaistu)
 - `yllapito` (suunnitelma.ts): osattu tyyppi palaa 30 ja sitten aina 90 päivän päästä, enintään 2/pv, ei vie tilaa kokeen töiltä eikä laske valmiutta. `varmuus`: Varma/Epävarma ennen tarkistusta.
 - `sameTaskChecked`: sama tehtävä uusilla luvuilla, laskettu kahdesti. `bookFacts`: Kirjan vastaus Tarkista ratkaisu -sivulla. Radiaanit `sinr` jne. lasku.ts:ssä.

@@ -5,12 +5,49 @@ import { Widgets } from '../components/Widgets';
 // Koulutason valinta ja etusivu muille kuin lukiolaisille: aineet ja kurssit ilman jaksoja.
 import { useState } from 'react';
 import { HomeLaksyt, LaksyDialog, type LaksyOpen } from '../components/Laksyt';
-import { addModule, addSubject, cardsOfModule, examDateOf, updateSettings, useData, type Data } from '../lib/db';
+import { toast } from '../App';
+import { href } from '../lib/router';
+import { GOOGLE_CLIENT_ID, startSync, syncState, useSync } from '../lib/sync';
+import { addModule, addSubject, cardsOfModule, examDateOf, getData, importData, updateSettings, useData, type Data } from '../lib/db';
 import { daysTo, memory } from '../lib/stats';
 import { TASOT, type Taso } from '../lib/taso';
 import { Jatka, ModRow, Myohemmat } from './Home';
 import { NewNoteBar } from './Notes';
 import { Ikoni } from '../components/Ikoni';
+
+/** Uusi laite, vanha käyttäjä: tiedot takaisin ennen kuin mitään kysytään. */
+function JoKaytossa() {
+  const s = useSync();
+  const d = useData()!;
+  const avaa = async (f?: File) => {
+    if (!f) return;
+    try {
+      await importData(await f.text());
+      toast('Varmuuskopio palautettu.');
+    } catch (e) {
+      toast(e instanceof SyntaxError ? 'Tämä ei ole Pöllön varmuuskopio.' : (e as Error).message);
+    }
+  };
+  if (d.modules.length || d.pages.length) return null; // palautus korvaisi nykyiset tiedot
+  return (
+    <div className="stack jo-kaytossa">
+      <p style={{ margin: 0 }}><b>Käytätkö Pöllöä jo toisella laitteella?</b> <span className="muted">Hae tietosi tänne.</span></p>
+      <div className="btn-pair">
+        {GOOGLE_CLIENT_ID && (
+          <button className="btn" disabled={s.busy} onClick={() => void startSync().then(() => syncState.get().on && !getData().settings.taso && !getData().modules.length && toast('Drivessa ei ole vielä Pöllön tietoja. Ota synkka ensin käyttöön toisella laitteella.'))}>
+            {s.busy ? 'Haetaan…' : 'Hae Google Drivesta'}
+          </button>
+        )}
+        <label className="btn">
+          Avaa varmuuskopio
+          <input type="file" accept="application/json,.json" style={{ display: 'none' }} onChange={(e) => (void avaa(e.target.files?.[0]), (e.target.value = ''))} />
+        </label>
+      </div>
+      {s.error && <div className="err">{s.error}</div>}
+      <p className="small muted" style={{ margin: 0 }}>Tiedot tallentuvat vain tälle laitteelle, ellet ota synkkaa käyttöön. <a href={href('tietoja')}>Tietosuoja</a></p>
+    </div>
+  );
+}
 
 /** Ensimmäinen kysymys: missä opiskelet. */
 export function TasoPick() {
@@ -30,6 +67,7 @@ export function TasoPick() {
           </button>
         ))}
       </div>
+      <JoKaytossa />
     </div>
   );
 }
