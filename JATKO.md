@@ -43,7 +43,7 @@ Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi l
 ## Kierros 3 (28.12., julkaistu)
 - `yllapito` (suunnitelma.ts): osattu tyyppi palaa 30 ja sitten aina 90 päivän päästä, enintään 2/pv, ei vie tilaa kokeen töiltä eikä laske valmiutta. `varmuus`: Varma/Epävarma ennen tarkistusta.
 - `sameTaskChecked`: sama tehtävä uusilla luvuilla, laskettu kahdesti. `bookFacts`: Kirjan vastaus Tarkista ratkaisu -sivulla. Radiaanit `sinr` jne. lasku.ts:ssä.
-- Kokeen palautus, Muista-rivi kortiksi, Kirjoita muistista, Paluurata. Testit `~/pollo-tests`: palautus, varmuus, laskukoe, annu, laskut. `vihko.cjs` (versiohistoria) ja `sync.cjs` (Roskakoriin) kaatuvat, sync myös ennen kierrosta 3.
+- Kokeen palautus, Muista-rivi kortiksi, Kirjoita muistista, Paluurata. Testit `~/pollo-tests`: palautus, varmuus, laskukoe, annu, laskut. `sync.cjs` (Roskakoriin) kaatuu, myös ennen kierrosta 3. `vihko.cjs` ajetaan aina porttia 4378 vasten.
 
 ## Laskujen tulokset ja aineet, osat 3 ja 4 (27.12., julkaistu)
 - Tarkista kirjaa tuloksen suunnitelmaan (`applyResult`): oikein 1. tarkistuksella ilman vihjettä = osattu, muuten tyyppi palaa 1, 3, 7 ja 21 päivän päästä uusilla luvuilla (`askel`), taso ±1. `nextTyo` valitsee seuraavan, `undoResult` = "Tehtävässä on virhe". Kaikki tiedostossa `suunnitelma.ts`.
