@@ -6,7 +6,7 @@ import { laskuaine, sameAnswer, TARKISTUS_OHJE, TEHTAVA_OHJE, type Aine } from '
 import { LASKU_OHJE, vastaus } from './lasku';
 import { mdToHtml, noteMd } from './note';
 import { pageTitle } from './title';
-import { blockText, isVihko, prependTask, readDoc, vihkoText, type MbBlock } from './vihko';
+import { blockText, isVihko, onAiemmat, prependTask, readDoc, vihkoText, type MbBlock } from './vihko';
 
 export const TASOT = ['Perus', 'Soveltava', 'Koetaso'] as const;
 /** Enintään näin monta työtä päivää kohden, kun samoja tyyppejä kerrataan vaikeampina. */
@@ -525,7 +525,7 @@ export function tyoAt(s: Suunnitelma | undefined, blocks: MbBlock[], row: string
   if (!s) return null;
   const ids = new Map(s.tyot.flatMap((t) => (t.blockId ? [[t.blockId, t] as const] : [])));
   const starts = (b: MbBlock) => {
-    if (ids.has(b.id)) return true;
+    if (ids.has(b.id) || onAiemmat(b)) return true;
     const text = b.type === 'text' ? blockText(b.html ?? '') : '';
     return OMA.test(text) || MUU.test(text);
   };

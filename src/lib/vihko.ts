@@ -80,6 +80,10 @@ export function vihkoTasks(blocks: MbBlock[]): { id: string; name: string }[] {
   for (const b of blocks) {
     const t = b.type === 'text' ? blockText(b.html ?? '').replace(/\s+/g, ' ') : '';
     if (b.type === 'text' && !t) continue;
+    if (onAiemmat(b)) {
+      open = true;
+      continue;
+    }
     const answer = /^(oma vastaus|vastaus|vast\.?|v)\s*:/i.test(t);
     if (t && !answer && open) out.push({ id: b.id, name: t.length > 60 ? t.slice(0, 59) + '…' : t });
     open = !t || answer;
@@ -141,11 +145,19 @@ export function appendTask(body: string, t: TaskVariant) {
   return JSON.stringify({ ...d, blocks: [...d.blocks, ...taskToBlocks(t)] });
 }
 
+/** Raja uusimman tehtävän ja vanhojen välissä, ettei vanha tehtävä näytä tyhjän vastausrivin vastaukselta. */
+const AIEMMAT = '<br>' + '─'.repeat(16) + '<br><b>Aiemmat tehtävät</b>';
+const riviTeksti = (b: MbBlock) => (b.type === 'text' ? (b.html ?? '').replace(/<[^>]*>|&nbsp;/g, ' ').trim() : '');
+export const onAiemmat = (b: MbBlock) => /^[─\s]*Aiemmat tehtävät$/.test(riviTeksti(b));
+const tyhja = (b: MbBlock) => (b.type === 'text' ? !riviTeksti(b) && !b.html?.includes('data-tex') : b.type === 'math' && !b.latex?.trim());
+
 /** Uusi harjoitustehtävä vihkon alkuun, jolloin se on vihkon auetessa heti näkyvissä. Perään tyhjä laskurivi ja vastausrivi. */
 export function prependTask(body: string, q: string): { body: string; id: string } {
   const d = readDoc(body) ?? { app: 'laskuvihko', v: 1, title: '', deg: true, blocks: [] };
   const rows: MbBlock[] = [...taskToBlocks({ q, steps: [''], ans: '' }), { id: bid(), type: 'text', html: '<b>Oma vastaus:</b> ' }];
   // otsikkorivi lihavoituna erottaa päällekkäiset tehtävät toisistaan
   rows[0].html = rows[0].html!.replace(/^([^<]{1,170} \((?:perus|soveltava|koetaso)\):)<br>/i, '<b>$1</b><br>');
-  return { body: JSON.stringify({ ...d, blocks: [...rows, ...d.blocks] }), id: rows[0].id };
+  const vanhat = d.blocks.filter((b) => !onAiemmat(b));
+  if (vanhat.some((b) => !tyhja(b))) rows.push({ id: bid(), type: 'text', html: AIEMMAT });
+  return { body: JSON.stringify({ ...d, blocks: [...rows, ...vanhat] }), id: rows[0].id };
 }

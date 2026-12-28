@@ -5,6 +5,7 @@ import { getData, restoreVersion, updatePage, useData, versionsOf, type Page } f
 import { NoteView } from './NoteView';
 import { pageTitle } from '../lib/title';
 import { blocksOf, diffBlocks, type Row } from '../lib/diff';
+import { noteHtml } from '../lib/note';
 
 const WHY: Record<string, string> = { tekoäly: 'ennen tekoälyn muutosta', palautus: 'ennen palautusta', synkka: 'toiselta laitteelta', poisto: 'ennen tehtävän poistoa' };
 const when = (t: number) => {
@@ -67,7 +68,7 @@ export function History({ page, onClose }: { page: Page; onClose: () => void }) 
   const shown = v ?? page;
   const [mode, setMode] = useState<'muutokset' | 'versio'>('muutokset');
   const html = page.type !== 'materiaali';
-  const rows = useMemo(() => (v ? diffBlocks(blocksOf(v.body, html), blocksOf(page.body, html)) : null), [v, page.body, html]);
+  const rows = useMemo(() => (v ? diffBlocks(blocksOf(html ? noteHtml(v.body) : v.body, html), blocksOf(html ? noteHtml(page.body) : page.body, html)) : null), [v, page.body, html]);
   return (
     <div className="modal" onClick={onClose}>
       <div className="dlg hist" role="dialog" aria-modal="true" aria-label="Versiohistoria" onClick={(e) => e.stopPropagation()}>

@@ -292,7 +292,11 @@ describe('tehtävä vihkossa', () => {
     const eka = prependTask('', 'Laskutehtävä (perus):\nVanha.'), toka = prependTask(eka.body, 'Laskutehtävä (perus):\nUusi.');
     const bl = readDoc(toka.body)!.blocks;
     expect(bl[0].html).toBe('<b>Laskutehtävä (perus):</b><br>Uusi.');
-    expect(bl.length).toBe(6);
+    expect(bl.length).toBe(7);
+    expect(bl[3].html).toContain('<b>Aiemmat tehtävät</b>');
+    const kolmas = readDoc(prependTask(toka.body, 'Laskutehtävä (perus):\nKolmas.').body)!.blocks;
+    expect(kolmas.map((b) => b.html).filter((h) => h?.includes('Aiemmat')).length).toBe(1);
+    expect(readDoc(eka.body)!.blocks.length).toBe(3);
     expect(bl[2].html).toBe('<b>Oma vastaus:</b> ');
   });
 });
