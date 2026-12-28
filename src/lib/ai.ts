@@ -1,4 +1,5 @@
 // Optional AI, straight from the browser with the user's own key. Only runs when a button is pressed.
+import { korjaaAakkoset, lataaSanat, merkit, type Sanat } from './aakkoset';
 import type { QuizQ } from './db';
 
 export const PROVIDERS = {
@@ -194,7 +195,18 @@ const SLOW_FOR = 5 * 60000;
 const FIRST_MS = 25000;
 const LAST_MS = 90000;
 
+/** Tekoälyn vastaus, josta puuttuvat ä:n ja ö:n pisteet on korjattu (aakkoset.ts). */
 export async function ask(req: Req, s = loadAi()): Promise<string> {
+  const lataus = lataaSanat();
+  let sanat: Sanat | undefined;
+  void lataus.then((x) => (sanat = x));
+  const o = { json: req.json, rauhaan: merkit(req.system) };
+  const { onText } = req;
+  const text = await askRaw(onText ? { ...req, onText: (t) => onText(sanat ? korjaaAakkoset(t, sanat, o) : t) } : req, s);
+  return korjaaAakkoset(text, await lataus, o);
+}
+
+async function askRaw(req: Req, s: AiSettings): Promise<string> {
   const p = PROVIDERS[s.provider];
   const key = cleanKey(s.keys[s.provider] ?? '');
   if (!key) throw new AiError(`Lisää ${p.free ? 'ilmainen ' : ''}${p.name}-avain asetuksiin.`);
@@ -493,7 +505,7 @@ export const lista = <T,>(x: unknown): T[] => (Array.isArray(x) ? x : []);
 export const lukuna = (x: unknown): number => (typeof x === 'number' ? x : typeof x === 'string' ? parseFloat(x.replace(',', '.')) : NaN);
 
 export const LANG =
-  'Kirjoita samalla kielellä kuin lähdeteksti, paitsi jos käyttäjä pyytää toista kieltä. Jos lähde on suomeksi, käytä hyvää, luontevaa yleiskieltä.';
+  'Kirjoita samalla kielellä kuin lähdeteksti, paitsi jos käyttäjä pyytää toista kieltä. Jos lähde on suomeksi, käytä hyvää, luontevaa yleiskieltä. Kirjoita ä ja ö aina pisteineen, myös otsikoissa ja JSONissa, vaikka ne puuttuisivat lähteestä.';
 const ONLY = 'Käytä vain lähdetekstin tietoja. Älä keksi faktoja, joita tekstissä ei ole.';
 
 export interface Progress {

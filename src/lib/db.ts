@@ -866,6 +866,47 @@ export function updatePage(id: string, patch: Partial<Page>, why: Version['why']
   save(...(kept ? (['pages', 'versions'] as Key[]) : (['pages'] as Key[])));
 }
 
+/** Tekstin korjaus kaikkeen tekoälyn tekemään. Sivun vanha tila jää versiohistoriaan, eikä sivu nouse viimeksi muokatuksi. */
+export function fixTexts(f: (t: string) => string) {
+  const same = <T,>(l: T[], g: (x: T) => T): T[] => {
+    const n = l.map((x) => {
+      const y = g(x);
+      return JSON.stringify(y) === JSON.stringify(x) ? x : y;
+    });
+    return n.some((x, i) => x !== l[i]) ? n : l;
+  };
+  const o = (t: string | undefined) => (t ? f(t) : t);
+  const modules = same(data.modules, (m) => ({
+    ...m,
+    ...(m.suunnitelma && { suunnitelma: { ...m.suunnitelma, tyot: m.suunnitelma.tyot.map((t) => ({ ...t, aihe: f(t.aihe), text: f(t.text) })) } }),
+    ...(m.laskukoe && { laskukoe: { ...m.laskukoe, tehtavat: m.laskukoe.tehtavat.map((t) => ({ ...t, q: f(t.q), aihe: f(t.aihe), tyyppi: f(t.tyyppi) })) } }),
+  }));
+  const pages = same(data.pages, (p) =>
+    p.deleted
+      ? p
+      : {
+          ...p,
+          title: f(p.title),
+          ...(p.type === 'muistiinpano' && { body: f(p.body) }),
+          ...(p.quiz && { quiz: p.quiz.map((q) => ({ ...q, q: f(q.q), options: q.options?.map(f), ...(q.text && { text: f(q.text) }), ...(q.explain && { explain: f(q.explain) }) })) }),
+        },
+  );
+  // sanakorteissa on vierasta kieltä
+  const cards = same(data.cards, (c) => (c.kind === 'sana' ? c : { ...c, front: f(c.front), back: f(c.back), ...(c.quote && { quote: o(c.quote) }) }));
+  const keys: Key[] = [];
+  if (modules !== data.modules) keys.push('modules');
+  if (cards !== data.cards) keys.push('cards');
+  if (pages !== data.pages) {
+    keys.push('pages');
+    const old = data.pages;
+    if (pages.filter((p, i) => p !== old[i] && (p.body !== old[i].body || p.title !== old[i].title) && keepVersion(old[i], 'tekoäly')).length) keys.push('versions');
+    data.pages = pages.map((p, i) => (p === old[i] ? p : { ...p, updated: p.updated + 1 }));
+  }
+  data.modules = modules;
+  data.cards = cards;
+  if (keys.length) save(...keys);
+}
+
 /* ---------- versiohistoria ---------- */
 
 const MIN = 60_000;

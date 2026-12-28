@@ -182,3 +182,8 @@ Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi l
 
 ## Muutos 19.12. (julkaistu: main 1b5ad27, gh-pages 59cc48c)
 - Vastausharjoitus: "Paranna tätä vastausta" (korjattu versio arvioidaan edellistä vasten, näkyy +/− p), "Aloita alusta", tekoälyn mallivastaus + vertailu omaan vastaukseen, oppiainesivulla yhteenveto lajeittain (viimeisimmät %, muutos, heikoin osa-alue). Testi `~/pollo-tests/k10a.cjs`; k3b päivitetty (Uusi yritys → Aloita alusta).
+
+## Ä- ja ö-korjaus (28.12.)
+- Jokainen tekoälyn vastaus kulkee `ask`-funktiossa korjauksen läpi (`lib/aakkoset.ts`, sanalista `aakkoset.txt`). Puuttuva sana: lisää se listaan oikein kirjoitettuna. Älä lisää sanoja, joiden pisteetön muoto on oikea sana (saanto, lahti, vaara).
+- `aakkosetVanhat.ts` korjaa kerran laitetta kohden vanhat suunnitelmat, muistiinpanot, kortit ja kysymykset; synkan kanssa vasta ensimmäisen synkan jälkeen. Vanha teksti on versiohistoriassa. Materiaaleihin, laskuvihkoihin, ajatuskarttoihin ja sanakortteihin ei kosketa.
+- Testi: `~/pollo-tests/aakkoset.cjs` (aja build-versiota vasten).

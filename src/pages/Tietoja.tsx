@@ -4,7 +4,7 @@ import { href } from '../lib/router';
 
 const KIRJASTOT: [string, string][] = [
   ['React', 'MIT'], ['TipTap ja ProseMirror', 'MIT'], ['KaTeX', 'MIT'], ['MathLive', 'MIT'], ['Excalidraw', 'MIT'], ['three.js', 'MIT'], ['ts-fsrs', 'MIT'], ['perfect-freehand', 'MIT'], ['Tabler Icons', 'MIT'],
-  ['MathJax', 'Apache 2.0'], ['PDF.js', 'Apache 2.0'], ['Tesseract.js', 'Apache 2.0'], ['idb-keyval', 'Apache 2.0'],
+  ['MathJax', 'Apache 2.0'], ['PDF.js', 'Apache 2.0'], ['Tesseract.js', 'Apache 2.0'], ['idb-keyval', 'Apache 2.0'], ['FrequencyWords-sanalista (muokattu)', 'CC BY-SA 4.0'],
 ];
 
 export function Tietoja() {

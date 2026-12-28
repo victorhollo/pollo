@@ -35,3 +35,12 @@ it('jatkuva ”yritä uudelleen” päättyy virheeseen eikä jää pyörimään
   expect(r).not.toBe('ok');
   expect(n).toBeLessThan(30);
 });
+
+it('vastauksen puuttuvat ä:t ja ö:t korjataan, sovitut merkit eivät muutu', async () => {
+  const { ask: kysy } = await import('./ai');
+  const { vi: v } = await import('vitest');
+  v.stubGlobal('fetch', async () => new Response(JSON.stringify({ choices: [{ message: { content: '{"nimi":"Termin maarittaminen","tulos":"vaarin"}' } }] })));
+  const r = await kysy({ system: 'Vastaa {"nimi":"…","tulos":"vaarin"}', user: '', json: true }, { provider: 'groq', keys: { groq: 'x' }, models: {} } as never);
+  v.unstubAllGlobals();
+  expect(JSON.parse(r)).toEqual({ nimi: 'Termin määrittäminen', tulos: 'vaarin' });
+});

@@ -1,5 +1,6 @@
 // Automaattinen synkka käyttäjän omaan Google Driveen (piilotettu sovelluskansio, jonka näkee vain tämä sovellus).
 // Sama Google-sovellus ja kirjautumistapa kuin Ratsussa. Kirjautuminen kestää tunnin; sen jälkeen yksi klikkaus jatkaa.
+import { korjaaVanhat } from './aakkosetVanhat';
 import { del, get, set } from 'idb-keyval';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { applySync, exportData, importData, onSave, syncSnapshot, uid, usedFiles } from './db';
@@ -384,6 +385,7 @@ export function syncNow(interactive = false): Promise<void> {
         const conflicts = await round(t);
         const account = syncState.get().account ?? (await whoAmI(t)) ?? '';
         syncState.set({ on: true, last: Date.now(), account });
+        void korjaaVanhat(); // vasta nyt, ettei korjaus syrjäytä toisen laitteen uudempaa tekstiä
         if (conflicts) note(`${conflicts === 1 ? 'Sivu oli' : `${conflicts} sivua oli`} muuttunut kahdella laitteella. Uudempi jäi voimaan, vanhempi on sivun versiohistoriassa.`);
       });
       if (!mine) {
