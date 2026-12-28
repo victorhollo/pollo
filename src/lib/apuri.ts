@@ -194,7 +194,7 @@ ${
       ? `Ensimmäinen rivi on täsmälleen yksi näistä lihavoituna: "**Oikein**", "**Oikein tähän asti**" (kesken, ei virheitä), "**Tässä on virhe**"${extra.ans ? ' tai "**Vastaus voi olla väärin**" (tehtävän oma vastaus on mielestäsi väärin, eikä opiskelijan ratkaisussa ole virhettä; kerro yhdellä virkkeellä, miksi)' : ''}.
 - Jos on virhe: näytä ensimmäinen virheellinen kohta sellaisena kuin opiskelija sen kirjoitti ja kerro yhdellä virkkeellä, millainen virhe se on (esim. väärä kasvukerroin). ÄLÄ näytä korjattua lauseketta, oikeaa lukua äläkä vastausta.
 - Jos lasku on kesken: kerro yhdellä virkkeellä, mitä tehtävässä vielä kysytään. Älä kerro, miten se lasketaan.
-- Jos kaikki on oikein: yksi virke siitä, puuttuuko merkinnöistä jotain, mikä veisi kokeessa pisteitä.`
+- Jos kaikki on oikein: yksi virke. Jos merkinnöistä todella puuttuu jotain, mikä veisi kokeessa pisteitä, sano mitä. Muuten sano vain, että merkinnät ovat kunnossa. Älä muistuta asiasta, jonka opiskelija on jo tehnyt: esim. rivi v:100€ on vastaus yksikköineen.`
       : `Näytä koko oikea ratkaisu lyhyinä numeroituina vaiheina ja lopuksi "**Vastaus:** …" yksikköineen. Jos opiskelijalla oli virhe, lisää "### Muista" ja yksi virke, jolla saman virheen välttää.`
 }`,
     user: `Laskuvihko:\n${text}${equationFacts(text) && `\n\nSovelluksen laskema atomien ja varausten tasapaino (varma tieto):\n${equationFacts(text)}`}${extra.ans ? `\n\nTehtävän tarkistettu vastaus${mode === 'ratkaisu' ? '' : ' (vain sinulle, älä paljasta)'}: ${extra.ans}.${facts && `\nSovelluksen vertailu vastausriviin (varma tieto):\n${facts}`}` : ''}`,

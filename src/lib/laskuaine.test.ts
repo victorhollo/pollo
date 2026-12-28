@@ -250,3 +250,13 @@ describe('kirjan vastaus', () => {
     expect(bookFacts('Vastaus: 5', '', 'MA')).toEqual({ r: null, text: '' });
   });
 });
+
+describe('lyhennetty vastausrivi', () => {
+  const vihko = (r: string) => `Laskutehtävä (perus):\nKuinka suuri on talletus?\nOma vastaus:\n$d=10$\n$a_6=50+5\\cdot10=100$\n${r}`;
+  it('v: ja vast. ovat vastausrivejä', () => {
+    for (const r of ['v:100€', 'V: 100 €', 'vast. 100 €', '>>> v:100€']) expect(answerFacts(vihko(r), '100 €', 'MA')).toContain('OIKEIN, myös yksikkö');
+    expect(answerFacts(vihko('v:90€'), '100 €', 'MA')).toContain('EROAA');
+    expect(answerFacts(vihko('v:100'), '100 m', 'FY')).toContain('PUUTTUU YKSIKKÖ');
+  });
+  it('nopeus v = … ei ole vastausrivi', () => expect(answerFacts('$s=10$\nv = 5 m/s', '5 m/s', 'FY')).toBe(''));
+});

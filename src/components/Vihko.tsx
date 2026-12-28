@@ -263,10 +263,11 @@ export function Vihko({ page }: { page: Page }) {
                 <button aria-pressed={tyo.varmuus === 'epavarma'} onClick={() => setVarmuus(mod.id, tyo.id, 'epavarma')}>Epävarma</button>
               </div>
             )}
-            <button className="btn main" disabled={!ready || help?.busy} onClick={() => void ask('kohta')}>Tarkista</button>
+            {/* osatun jälkeen seuraava askel on uusi tehtävä */}
+            <button className={tyo?.tulos === 'osattu' ? 'btn' : 'btn main'} disabled={!ready || help?.busy} onClick={() => void ask('kohta')}>Tarkista</button>
             {tyo && (
               <>
-                <button className="btn" disabled={!ready || making} onClick={() => void next()}>
+                <button className={tyo.tulos === 'osattu' ? 'btn main' : 'btn'} disabled={!ready || making} onClick={() => void next()}>
                   {making ? <><span className="spin" /> Tehdään…</> : 'Seuraava tehtävä'}
                 </button>
                 <button className="btn ghost" disabled={!ready || making} onClick={() => void next(true)} title="Tehtävä ei vaikuta tuloksiin ja saat tilalle uuden">

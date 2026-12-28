@@ -426,9 +426,15 @@ export const equationFacts = (text: string) =>
 /** Vihkon viimeisen Vastaus-rivin teksti. Jos rivi on tyhjä, vastaus on seuraavalla rivillä; kohdat b), c)… voivat jatkua omilla riveillään. */
 function ownAnswerText(text: string): string {
   const rows = text.split('\n').map((r) => r.replace(/^>>>\s*/, ''));
-  const at = rows.findLastIndex((r) => /\bvastaus\s*:/i.test(r));
+  let at = rows.findLastIndex((r) => /\bvastaus\s*:/i.test(r));
+  // lyhenne rivin alussa: "v: 100 €", "vast. 100 €"
+  const lyhyt = /^[\s*]*(?:v\s*:|vast\s*[.:]+)[\s*]*/i;
+  // "Oma vastaus:" on tehtävän pohjan otsikko, joten sen alla oleva lyhenne on varsinainen vastausrivi
+  const lyh = rows.findLastIndex((r) => lyhyt.test(r) && !!r.replace(lyhyt, '').trim());
+  const oma = lyh > at;
+  if (oma) at = lyh;
   if (at < 0) return '';
-  const first = rows[at].replace(/^[\s\S]*\bvastaus\s*:[\s*]*/i, '').trim();
+  const first = rows[at].replace(oma ? lyhyt : /^[\s\S]*\bvastaus\s*:[\s*]*/i, '').trim();
   const out = first ? [first] : [];
   const loput = rows.slice(at + 1).map((x) => x.trim()).filter(Boolean);
   // tyhjän Vastaus-rivin alle kirjoitettu lasku ei ole vastaus

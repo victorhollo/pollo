@@ -187,3 +187,7 @@ Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi l
 - Jokainen tekoälyn vastaus kulkee `ask`-funktiossa korjauksen läpi (`lib/aakkoset.ts`, sanalista `aakkoset.txt`). Puuttuva sana: lisää se listaan oikein kirjoitettuna. Älä lisää sanoja, joiden pisteetön muoto on oikea sana (saanto, lahti, vaara).
 - `aakkosetVanhat.ts` korjaa kerran laitetta kohden vanhat suunnitelmat, muistiinpanot, kortit ja kysymykset; synkan kanssa vasta ensimmäisen synkan jälkeen. Vanha teksti on versiohistoriassa. Materiaaleihin, laskuvihkoihin, ajatuskarttoihin ja sanakortteihin ei kosketa.
 - Testi: `~/pollo-tests/aakkoset.cjs` (aja build-versiota vasten).
+
+## Laskuharjoituksen viilaus (28.12.)
+- Osatun tehtävän jälkeen "Seuraava tehtävä" on korostettu nappi. Rivit `v:100€` ja `vast. 100 €` kelpaavat vastausriviksi (`ownAnswerText`). Kaavaston haku näyttää ensin aiheet, joiden nimessä sana on (Mathbookin `web/kaavasto.js`).
+- Testi: `~/pollo-tests/osattu.cjs` (palvelin, jossa `/pollo/` = dist ja `/mathbook/app/` = Mathbookin web).
