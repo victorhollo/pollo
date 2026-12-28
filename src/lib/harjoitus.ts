@@ -1,6 +1,6 @@
 // Vastausharjoitus: tehtävä, oma vastaus ja tekoälyn arvio YO-kriteereillä. Sivun teksti on JSON,
 // jotta versiohistoria, synkka, roskakori ja vienti toimivat kuten muillakin sivuilla.
-import { ask, parseJson } from './ai';
+import { ask, lukuna, parseJson } from './ai';
 import { ASTEIKOT, lahin, merkkiraja, reaaliVahennys, REAALI } from './ytl';
 
 export type HKind = 'lukutaito' | 'lukutaito2' | 'kirjoitustaito' | 'en' | 'enb' | 'enb1' | 'aloitus' | 'analyysi' | 'reaali' | 'reaali30';
@@ -183,17 +183,17 @@ Vastaa vain JSONina: {"points": n, "criteria": [{"name": "osa-alue", "points": n
     user: `Tehtävä:\n${h.task || '(ei tehtävänantoa)'}${h.material ? `\n\nAineisto:\n${h.material.slice(0, 12000)}` : ''}\n\nOpiskelijan vastaus (${bare} merkkiä ilman välilyöntejä):\n${h.answer}${before}`,
   });
   const j = parseJson<Partial<Graded>>(out);
-  const num = (x: unknown, hi: number) => Math.max(0, Math.min(hi, Math.round(Number(x) * 2) / 2 || 0));
+  const num = (x: unknown, hi: number) => Math.max(0, Math.min(hi, Math.round(lukuna(x) * 2) / 2 || 0));
   const criteria = (Array.isArray(j.criteria) ? j.criteria : [])
     .filter((c) => c && typeof c.name === 'string')
     .map((c) => {
       const max = scale ? scale.max : num(c.max, h.max);
-      return { name: c.name, max, points: scale ? lahin(scale.points, Number(c.points) || 0) : num(c.points, max || h.max), comment: String(c.comment ?? '') };
+      return { name: c.name, max, points: scale ? lahin(scale.points, lukuna(c.points) || 0) : num(c.points, max || h.max), comment: String(c.comment ?? '') };
     });
   const sum = criteria.reduce((a, c) => a + c.points, 0);
   // kielissä kokonaisarvio asteikolta, muissa osien summa; vähennys pituudesta vasta lopuksi
-  if (scale ? !Number.isFinite(Number(j.points ?? NaN)) : !criteria.length && j.points == null) throw new Error('Tekoäly ei antanut pisteitä. Yritä uudelleen.');
-  const raw = scale ? (lahin(scale.points, Number(j.points)) * h.max) / scale.max : criteria.length ? sum : Number(j.points);
+  if (scale ? !Number.isFinite(lukuna(j.points)) : !criteria.length && j.points == null) throw new Error('Tekoäly ei antanut pisteitä. Yritä uudelleen.');
+  const raw = scale ? (lahin(scale.points, lukuna(j.points)) * h.max) / scale.max : criteria.length ? sum : lukuna(j.points);
   const cut = !raja || bare <= raja ? 0 : scale ? ((k.over ?? 0) * h.max) / scale.max : reaaliVahennys(h.max, bare, raja);
   const note = cut ? ` Vastaus on ${bare - raja!} merkkiä liian pitkä, joten pisteistä on vähennetty ${num(cut, h.max).toLocaleString('fi-FI')} p kuten YO-kokeessa.` : '';
   const list = (x: unknown) => (Array.isArray(x) ? x.map(String).filter((s) => s.trim()) : []);

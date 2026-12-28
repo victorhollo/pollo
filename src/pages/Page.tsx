@@ -1,5 +1,5 @@
 import { AiButton } from '../components/AiKey';
-import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { MathText } from '../components/MathText';
 import { toast } from '../App';
 import { hasKey } from '../lib/ai';
@@ -165,7 +165,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
       <input
         className="title-in"
         aria-label="Sivun otsikko"
-        key={p.id + p.title}
+        key={'ot-' + p.id + p.title}
         defaultValue={p.title}
         autoFocus={query.get('nimi') === '1' && !p.title}
         placeholder={autoTitle(p)}
@@ -233,7 +233,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
       {sharing && (
         <ShareDialog p={p} cards={d.cards.filter((c) => c.pageId === p.id)} empty={!(p.type === 'materiaali' ? p.body : noteMd(p.body)).trim()} onClose={() => setSharing(false)} />
       )}
-      {reading && t === tabs[0][0] && <ReadAloud key={id} langs={[...new Set(['fi-FI', langOf(subj?.code)].filter(Boolean))]} onClose={() => setReading(false)} />}
+      {reading && t === tabs[0][0] && <ReadAloud key={'luku-' + id} langs={[...new Set(['fi-FI', langOf(subj?.code)].filter(Boolean))]} onClose={() => setReading(false)} />}
       {moving && (
         <ModulePicker
           title="Siirrä sivu kortteineen"
@@ -259,7 +259,7 @@ export function PageView({ id, tab }: { id: string; tab?: string }) {
           onClose={() => setToMod(null)}
         />
       )}
-      {t === 'kortit' ? <Cards m={p} /> : t === 'visa' ? <Quiz m={p} /> : t === 'teksti' ? <Source m={p} /> : t === 'tehtavat' ? <Vihko key={'vihko-' + p.id} page={p} /> : t === 'harjoitus' ? <Harjoitus key={'hj-' + p.id} page={p} /> : t === 'kartta' ? (
+      {t === 'kortit' ? <Cards key={'k-' + p.id} m={p} /> : t === 'visa' ? <Quiz key={'v-' + p.id} m={p} /> : t === 'teksti' ? <Source key={'t-' + p.id} m={p} /> : t === 'tehtavat' ? <Vihko key={'vihko-' + p.id} page={p} /> : t === 'harjoitus' ? <Harjoitus key={'hj-' + p.id} page={p} /> : t === 'kartta' ? (
         <Lataus key={'k-' + p.id}>
           <Suspense fallback={<div className="progress"><div className="spin" /> Avataan karttaa…</div>}>
             <Kartta key={'k-' + p.id} page={p} />
@@ -715,6 +715,20 @@ function Quiz({ m }: { m: Page }) {
 
 function Source({ m }: { m: Page }) {
   const [text, setText] = useState(m.body);
+  // tallentamaton teksti talteen myös sivulta poistuttaessa; toiselta laitteelta tullut näkyviin, jos tässä ei ole muutettu
+  const alku = useRef(m.body), nyt = useRef(text);
+  nyt.current = text;
+  useEffect(() => {
+    if (nyt.current === alku.current) setText(m.body);
+    alku.current = m.body;
+  }, [m.body]);
+  useEffect(() => {
+    const talteen = () => {
+      if (nyt.current !== alku.current) updatePage(m.id, { body: (alku.current = nyt.current) });
+    };
+    addEventListener('pagehide', talteen);
+    return () => (removeEventListener('pagehide', talteen), talteen());
+  }, [m.id]);
   const note = linkedNote(m.id);
   const job = useJob(m.id, 'notes');
   const ai = hasKey();

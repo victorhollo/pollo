@@ -406,6 +406,7 @@ export function Review({ query }: { query: URLSearchParams }) {
       if (e.metaKey || e.ctrlKey) return;
       if (k === 'z' && steps.current.length) return void (e.preventDefault(), peru());
       if (!card || editing) return;
+      if (e.repeat) return void (e.key === ' ' && e.preventDefault()); // pohjassa pidetty näppäin ei arvioi koko pakkaa
       // napin painallus Enterillä tai välilyönnillä hoituu napin omana painalluksena (ei kahta arviota)
       const onBtn = !!t.closest('button,a');
       if (k === 'e') (e.preventDefault(), setEditing(true));
@@ -542,7 +543,7 @@ export function Review({ query }: { query: URLSearchParams }) {
                 .map((p) => p.id);
               if (!ids.length) return null;
               return hasKey() ? (
-                <button className="btn" onClick={() => (toast('Tehdään kortteja…'), void cardsForPages(ids, () => (toast('Kortit tehty. Ne tulevat kertaukseen.'), (location.href = back))))}>
+                <button className="btn" onClick={() => (toast('Tehdään kortteja…'), void cardsForPages(ids, (ok) => ok && (location.href = back)))}>
                   Tee kortit muistiinpanoista
                 </button>
               ) : (

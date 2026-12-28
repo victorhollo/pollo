@@ -35,7 +35,8 @@ export const running = (j?: Job) => !!j && !j.error && j.result === undefined;
 export const clearJob = (id: string, kind: JobKind) => put(key(id, kind), null);
 export const cancelJob = (id: string, kind: JobKind) => ctrls[key(id, kind)]?.abort();
 
-export async function startJob(id: string, kind: JobKind, opts: { quizCount?: number; quizMix?: boolean } = {}) {
+/** Palauttaa virheen tekstinä, jos työ ei onnistunut. */
+export async function startJob(id: string, kind: JobKind, opts: { quizCount?: number; quizMix?: boolean } = {}): Promise<string | undefined> {
   const k = key(id, kind);
   if (running(jobs[k])) return;
   const d = getData();
@@ -77,7 +78,9 @@ export async function startJob(id: string, kind: JobKind, opts: { quizCount?: nu
       put(k, { kind, done: 1, total: 1, result: '' });
     }
   } catch (e) {
-    put(k, { kind, done: 0, total: 1, error: (e as Error).message });
+    const error = (e as Error).message;
+    put(k, { kind, done: 0, total: 1, error });
+    return error;
   } finally {
     delete ctrls[k];
   }

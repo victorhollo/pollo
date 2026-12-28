@@ -78,7 +78,7 @@ export function KysyPage({ query }: { query: URLSearchParams }) {
     try {
       const a = await answer(question, turns.filter((t) => t.ai), hits, abort.current.signal, live.push);
       setTurns((ts) => [...ts, { q: question, a: a.trim(), sources, ai: true, at: Date.now() }]);
-      setQ('');
+      setQ((x) => (x.trim() === question ? '' : x)); // odottaessa kirjoitettu seuraava kysymys säilyy
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     } finally {

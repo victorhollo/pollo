@@ -30,13 +30,20 @@ export function Harjoituskoe({ moduleId }: { moduleId: string }) {
     const use = pages.length > 8 ? Array.from({ length: 8 }, (_, i) => pages[Math.floor((i * pages.length) / 8)]) : pages;
     const per = Math.max(2, Math.ceil(count / use.length));
     const out: QQ[] = [];
+    let fail: unknown;
     try {
       for (const [k, p] of use.entries()) {
         setProg([k, use.length]);
-        const text = noteMd(p.body);
-        out.push(...(await makeQuiz(p.title, text, per, abort.current.signal, true)).map((q) => ({ ...q, pageId: p.id })));
+        try {
+          out.push(...(await makeQuiz(p.title, noteMd(p.body), per, abort.current.signal, true)).map((q) => ({ ...q, pageId: p.id })));
+        } catch (e) {
+          // yksi epäonnistunut sivu ei hukkaa jo tehtyjä kysymyksiä; toinen virhe lopettaa yrittämisen
+          if (abort.current.signal.aborted || (fail && !out.length)) throw e;
+          if (fail) break;
+          fail = e;
+        }
       }
-      if (!out.length) throw new Error('Kysymyksiä ei saatu tehtyä. Yritä uudelleen.');
+      if (!out.length) throw fail ?? new Error('Kysymyksiä ei saatu tehtyä. Yritä uudelleen.');
       const mixed = out.sort(() => Math.random() - 0.5).slice(0, count) as (QQ & { pageId: string })[];
       updateModule(m.id, { practice: { at: Date.now(), qs: mixed } });
       setRun((r) => r + 1);

@@ -553,7 +553,8 @@ input.kb-q { border: 1px solid var(--line); background: var(--card); border-radi
 .cards-tbl .ct .b { color: var(--text); white-space: pre-wrap; }
 .cards-tbl .ct textarea { min-height: 60px; }
 .cards-tbl .ct .f { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
-.cards-tbl .ct .f > div { flex: 1 1 60%; }
+.cards-tbl .ct .f > div { flex: 1 1 60%; min-width: 0; }
+.cards-tbl .ct .f, .cards-tbl .ct .b { overflow-wrap: anywhere; }
 .cards-tbl .ct-opts { grid-column: 1 / -1; gap: 16px; }
 .cards-tbl .ct.paused .f, .cards-tbl .ct.paused .b { color: var(--muted); font-weight: 400; }
 .ct.edit { align-items: start; }

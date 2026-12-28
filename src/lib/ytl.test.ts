@@ -4,7 +4,8 @@ import { gradeAnswer, newHarjoitus, type HKind } from './harjoitus';
 
 let reply: unknown;
 let system = '';
-vi.mock('./ai', () => ({
+vi.mock('./ai', async (orig) => ({
+  ...(await orig<typeof import('./ai')>()),
   ask: async (o: { system: string }) => { system = o.system; return JSON.stringify(reply); },
   parseJson: (s: string) => JSON.parse(s),
 }));

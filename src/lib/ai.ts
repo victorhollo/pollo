@@ -204,17 +204,21 @@ export async function ask(req: Req, s = loadAi()): Promise<string> {
   const chain = [chosen, ...p.models.map((m) => m.id).filter((m) => m !== chosen)].sort((a, b) => busy(a) - busy(b));
   let first: unknown;
   let again = true;
+  let waits = 0; // lyhyet odotukset, joita palvelu itse pyysi
   let days = 0; // monenko mallin päiväraja tuli vastaan
   for (let i = 0; i < chain.length; i++) {
     try {
       return await call(s.provider, chain[i], key, req, i < chain.length - 1 ? FIRST_MS : LAST_MS);
     } catch (e) {
       if (req.signal?.aborted) throw new AiError('Keskeytetty.');
-      if (e instanceof WaitError && e.ms <= 30000) {
-        await sleep(e.ms + 500, req.signal);
-        i--; // same model again after the wait
-        if (first === e) throw e;
-        first = e;
+      if (e instanceof WaitError) {
+        if (e.ms <= 30000 && waits++ < 3) {
+          await sleep(e.ms + 500, req.signal);
+          i--; // same model again after the wait
+          continue;
+        }
+        // odotus olisi pitkä tai ei auttanut: seuraava malli
+        first ??= new AiError(`Palvelun ${p.name} ilmainen käyttöraja tuli vastaan. Odota hetki tai vaihda palvelua asetuksista.`);
         continue;
       }
       if (!(e instanceof NextModelError)) throw e;
@@ -483,6 +487,11 @@ export function chunks(text: string, size = PROVIDERS[loadAi().provider].chunk):
   return out;
 }
 
+/** Luettelo tekoälyn vastauksesta: muu kuin lista on tyhjä. */
+export const lista = <T,>(x: unknown): T[] => (Array.isArray(x) ? x : []);
+/** Luku tekoälyn vastauksesta, myös tekstinä "1,5" tai "1,5 p". NaN, jos lukua ei ole. */
+export const lukuna = (x: unknown): number => (typeof x === 'number' ? x : typeof x === 'string' ? parseFloat(x.replace(',', '.')) : NaN);
+
 export const LANG =
   'Kirjoita samalla kielellä kuin lähdeteksti, paitsi jos käyttäjä pyytää toista kieltä. Jos lähde on suomeksi, käytä hyvää, luontevaa yleiskieltä.';
 const ONLY = 'Käytä vain lähdetekstin tietoja. Älä keksi faktoja, joita tekstissä ei ole.';
@@ -585,7 +594,7 @@ Vastaa vain JSON-muodossa: {"cards":[{"front":"kysymys","back":"vastaus"}]}`,
         user: `Materiaali: ${title}\n\n${parts[i]}`,
       }),
     );
-    all.push(...(j.cards ?? []).filter((c) => c && typeof c.front === 'string' && typeof c.back === 'string'));
+    all.push(...lista<{ front: string; back: string }>(j.cards).filter((c) => c && typeof c.front === 'string' && typeof c.back === 'string'));
   }
   onProgress(parts.length, parts.length);
   return all;
@@ -595,6 +604,15 @@ Vastaa vain JSON-muodossa: {"cards":[{"front":"kysymys","back":"vastaus"}]}`,
 export const normAnswer = (t: string) => t.toLowerCase().normalize('NFC').replace(/[.,;:!?"'()]/g, '').replace(/\s+/g, ' ').trim();
 export const gapRight = (given: string, right = '') => right.split('/').some((r) => normAnswer(r) && normAnswer(r) === normAnswer(given));
 
+/** Oikean vaihtoehdon paikka. Tekoäly antaa sen joskus tekstinä: "0", "B" tai koko vaihtoehto. -1 = ei selvinnyt. */
+export function oikeaVaihto(options: unknown[], answer: unknown): number {
+  if (typeof answer === 'number') return Number.isInteger(answer) && answer >= 0 && answer < options.length ? answer : -1;
+  const s = String(answer ?? '').trim();
+  const same = options.findIndex((o) => normAnswer(String(o)) === normAnswer(s));
+  if (same >= 0) return same;
+  const n = /^\d$/.test(s) ? Number(s) : /^[a-h]\)?$/i.test(s) ? s.toLowerCase().charCodeAt(0) - 97 : -1;
+  return n < options.length ? n : -1;
+}
 function validQ(q: QuizQ): boolean {
   if (!q || typeof q.q !== 'string' || !q.q.trim()) return false;
   if (q.kind === 'aukko') return typeof q.text === 'string' && !!q.text.trim() && q.q.includes('___');
@@ -639,8 +657,9 @@ Vastaa vain JSON-muodossa: {"questions":[{"q":"kysymys","options":["a","b","c","
       }),
     );
     qs.push(
-      ...(j.questions ?? [])
-        .map((q) => (q && q.kind !== 'aukko' && q.kind !== 'avoin' ? { ...q, kind: undefined } : { ...q, options: [], answer: 0, max: q.kind === 'avoin' ? Math.max(1, Math.min(6, Number(q.max) || 2)) : undefined }))
+      ...lista<QuizQ>(j.questions)
+        .filter((q) => !!q && typeof q === 'object')
+        .map((q) => (q.kind !== 'aukko' && q.kind !== 'avoin' ? { ...q, kind: undefined, answer: Array.isArray(q.options) ? oikeaVaihto(q.options, q.answer) : -1 } : { ...q, options: [], answer: 0, max: q.kind === 'avoin' ? Math.max(1, Math.min(6, Number(q.max) || 2)) : undefined }))
         .filter(validQ),
     );
   }
@@ -662,7 +681,10 @@ Vastaa vain JSONina: {"points": n, "comment": "…"}`,
       user: `Kysymys: ${q.q}\nMallivastaus: ${q.text}\n\nOpiskelijan vastaus: ${answer}`,
     }),
   );
-  return { points: Math.max(0, Math.min(max, Math.round((Number(j.points) || 0) * 2) / 2)), comment: String(j.comment ?? '').trim() };
+  const p = lukuna(j.points);
+  // puuttuva pistemäärä ei ole nolla: silloin opiskelija antaa pisteet itse
+  if (!Number.isFinite(p)) throw new AiError('Arviota ei saatu luettua');
+  return { points: Math.max(0, Math.min(max, Math.round(p * 2) / 2)), comment: String(j.comment ?? '').trim() };
 }
 
 /** Models like to put the right answer first; mix the order. */

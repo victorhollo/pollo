@@ -7,6 +7,7 @@ import { addCardsUndo, type QuizQ } from '../lib/db';
 import { calm } from '../lib/morph';
 import { Ikoni } from './Ikoni';
 import { Koepaperi } from './Koepaperi';
+import { MathText } from './MathText';
 
 export type QQ = QuizQ & { pageId?: string };
 interface Resp {
@@ -65,7 +66,7 @@ export function QuizRun({ qs, pageId, again, fresh, onFinish, koe }: { qs: QQ[];
   const r = rs[i];
   const answered = !!r?.done;
   const finished = i >= qs.length;
-  const points = rs.reduce((a, x) => a + (x?.points ?? 0), 0);
+  const points = rs.reduce((a, x) => a + Math.max(0, x?.points ?? 0), 0); // −1 = pisteitä ei ole vielä annettu
   const total = qs.reduce((a, x) => a + maxOf(x), 0);
   const allMc = qs.every((x) => !x.kind);
   const put = (x: Resp) => setRs((p) => Object.assign([...p], { [i]: x }));
@@ -96,7 +97,7 @@ export function QuizRun({ qs, pageId, again, fresh, onFinish, koe }: { qs: QQ[];
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
-      if (finished || tag === 'TEXTAREA' || (tag === 'INPUT' && !answered)) return;
+      if (finished || e.repeat || e.ctrlKey || e.metaKey || e.altKey || tag === 'TEXTAREA' || (tag === 'INPUT' && !answered)) return;
       const n = Number(e.key);
       if (!answered && !q.kind && n >= 1 && n <= q.options.length) put({ pick: n - 1, points: n - 1 === q.answer ? 1 : 0, max: 1, done: true });
       else if (answered && r.points >= 0 && (e.key === 'Enter' || e.key === ' ')) (e.preventDefault(), next());
@@ -150,14 +151,13 @@ export function QuizRun({ qs, pageId, again, fresh, onFinish, koe }: { qs: QQ[];
           <label key={k} className="card stack quiz-wrong" style={{ gap: 8 }}>
             <span className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap', gap: 12 }}>
               <input type="checkbox" checked={sel[j]} onChange={(e) => setPick(sel.map((v, m) => (m === j ? e.target.checked : v)))} aria-label="Lisää kortiksi" />
-              <b>{x.q}</b>
+              <b><MathText text={x.q} /></b>
             </span>
             <span className="small">
-              <span style={{ color: 'var(--bad)' }}>Vastasit: {x.kind ? rs[k]?.text || '–' : x.options[rs[k]?.pick ?? -1] ?? '–'}{x.kind === 'avoin' ? ` (${fmt(Math.max(0, rs[k]?.points ?? 0))}/${rs[k]?.max} p)` : ''}</span>
-              <br />
-              <span style={{ color: 'var(--good)' }}>{x.kind === 'avoin' ? 'Mallivastaus' : 'Oikein'}: {rightText(x)}</span>
+              <span style={{ color: 'var(--bad)' }}><MathText text={`Vastasit: ${x.kind ? rs[k]?.text || '–' : x.options[rs[k]?.pick ?? -1] ?? '–'}${x.kind === 'avoin' ? ` (${fmt(Math.max(0, rs[k]?.points ?? 0))}/${rs[k]?.max} p)` : ''}`} /></span>
+              <span style={{ color: 'var(--good)' }}><MathText text={`${x.kind === 'avoin' ? 'Mallivastaus' : 'Oikein'}: ${rightText(x)}`} /></span>
             </span>
-            {x.explain && <span className="small muted">{x.explain}</span>}
+            {x.explain && <span className="small muted"><MathText text={x.explain} /></span>}
           </label>
         ))}
       </div>
@@ -176,7 +176,7 @@ export function QuizRun({ qs, pageId, again, fresh, onFinish, koe }: { qs: QQ[];
       <div className="card">
         {q.kind && <span className="pill" style={{ marginBottom: 12 }}>{q.kind === 'aukko' ? 'Täydennä' : `Avoin · ${maxOf(q)} p`}</span>}
         <div className="fc" style={{ minHeight: 0, padding: '8px 0', cursor: 'default', alignItems: 'flex-start', textAlign: 'left' }}>
-          <div className="q">{q.q}</div>
+          <MathText className="q" text={q.q} />
         </div>
         {!q.kind ? (
           <div className="opts vls" key={i}>
@@ -193,12 +193,12 @@ export function QuizRun({ qs, pageId, again, fresh, onFinish, koe }: { qs: QQ[];
                     {LAYERS.map((z) => <i key={z} style={{ transform: `translateZ(${-z}px)` }} aria-hidden="true" />)}
                     <span className="vl-f">
                       <span className="k">{k + 1}</span>
-                      {o}
+                      <MathText text={o} />
                     </span>
                     {answered && k === q.answer && (
                       <span className="vl-t" aria-hidden="true">
                         <Ikoni n="ok" s={20} />
-                        {o}
+                        <MathText text={o} />
                       </span>
                     )}
                   </span>
@@ -225,8 +225,7 @@ export function QuizRun({ qs, pageId, again, fresh, onFinish, koe }: { qs: QQ[];
           <div className="stack gap24" style={{ gap: 12 }}>
             {q.kind === 'aukko' && (
               <div className={r.points ? 'ok' : 'err'}>
-                {r.points ? 'Oikein. ' : `Oikea vastaus: ${rightText(q)}. `}
-                {q.explain}
+                <MathText text={(r.points ? 'Oikein. ' : `Oikea vastaus: ${rightText(q)}. `) + (q.explain ?? '')} />
               </div>
             )}
             {q.kind === 'aukko' && !r.points && r.text && (
@@ -236,7 +235,7 @@ export function QuizRun({ qs, pageId, again, fresh, onFinish, koe }: { qs: QQ[];
               <div className={r.points >= r.max ? 'ok' : r.points < 0 ? 'card inset' : 'err'}>
                 {r.points >= 0 && <b>{fmt(r.points)}/{r.max} p. </b>}
                 {r.comment}
-                <div className="small" style={{ marginTop: 8 }}><b>Mallivastaus:</b> {q.text}</div>
+                <div className="small" style={{ marginTop: 8 }}><b>Mallivastaus:</b> <MathText text={q.text ?? ''} /></div>
               </div>
             )}
             {q.kind === 'avoin' && r.points < 0 && (
@@ -247,7 +246,7 @@ export function QuizRun({ qs, pageId, again, fresh, onFinish, koe }: { qs: QQ[];
                 ))}
               </div>
             )}
-            {!q.kind && q.explain && <div className={r.pick === q.answer ? 'ok' : 'err'}>{q.explain}</div>}
+            {!q.kind && q.explain && <div className={r.pick === q.answer ? 'ok' : 'err'}><MathText text={q.explain} /></div>}
             {r.points >= 0 && (
               <div>
                 <button className="btn main" autoFocus={!!q.kind} onClick={next}>

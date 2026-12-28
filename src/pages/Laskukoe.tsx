@@ -253,13 +253,16 @@ function Tulos({ m, k, uusi }: { m: Module; k: Koe; uusi: () => void }) {
           {check?.i === i ? (
             <div className="stack" aria-live="polite" aria-busy={check.busy}>
               {check.err ? (
-                <p className="err" role="alert">{check.err}</p>
+                <div className="err spread" role="alert">
+                  <span>{check.err}</span>
+                  <button className="btn" onClick={() => void tarkista(i)}>Yritä uudelleen</button>
+                </div>
               ) : check.busy && !live.text ? (
                 <div className="progress small"><div className="spin" /> Pöllö laskee tehtävän itse…</div>
               ) : (
                 <LiveMd text={check.text || live.text} busy={check.busy} />
               )}
-              {!check.busy && <p className="small muted">Tekoäly voi laskea väärin. Tulos ei muuta kokeen tulosta.</p>}
+              {!check.busy && !check.err && <p className="small muted">Tekoäly voi laskea väärin. Tulos ei muuta kokeen tulosta.</p>}
             </div>
           ) : (
             t.lasku?.trim() && (

@@ -39,26 +39,40 @@ export function Harjoitus({ page }: { page: Page }) {
   const abort = useRef<AbortController | null>(null);
   const answerRef = useRef<HTMLTextAreaElement>(null);
   const timer = useRef<number | undefined>(undefined);
+  const here = useRef(true);
 
   // tallennus: pieni viive kirjoittaessa, heti sivulta poistuttaessa
   const latest = useRef(h);
   latest.current = h;
+  const dirty = useRef(false); // vain täällä muutettu tallennetaan, ettei vanha näkymä korvaa toisen laitteen tekstiä
+  const shown = useRef(page.body);
   const flush = () => {
     window.clearTimeout(timer.current);
-    const body = JSON.stringify(latest.current);
+    if (!dirty.current) return;
+    dirty.current = false;
+    const body = (shown.current = JSON.stringify(latest.current));
     if (getData().pages.find((p) => p.id === page.id)?.body !== body) updatePage(page.id, { body });
   };
   const set = (patch: Partial<H>, immediate = false) => {
     latest.current = { ...latest.current, ...patch };
     setH(latest.current);
+    dirty.current = true;
     window.clearTimeout(timer.current);
     if (immediate) flush();
     else timer.current = window.setTimeout(flush, 700);
   };
   useEffect(() => {
     addEventListener('pagehide', flush); // kirjoitus talteen, vaikka välilehti suljetaan heti
-    return () => (removeEventListener('pagehide', flush), flush(), abort.current?.abort());
+    here.current = true;
+    return () => (removeEventListener('pagehide', flush), flush(), (here.current = false), abort.current?.abort());
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // toiselta laitteelta tai historiasta tullut versio
+  useEffect(() => {
+    if (dirty.current || page.body === shown.current) return;
+    shown.current = page.body;
+    const next = readH(page.body);
+    if (next) (latest.current = next), setH(next);
+  }, [page.body]);
 
   const running = h.timeLimit > 0 && h.started;
   useEffect(() => {
@@ -99,15 +113,18 @@ export function Harjoitus({ page }: { page: Page }) {
   const grade = async () => {
     flush();
     const base = latest.current.base != null ? latest.current.results.find((r) => r.at === latest.current.base) : undefined;
-    const g = await run('grade', (s) => gradeAnswer(latest.current, s, base));
+    const sent = latest.current; // vastaus, joka arvioidaan: arvion aikana voi jatkaa kirjoittamista
+    const g = await run('grade', (s) => gradeAnswer(sent, s, base));
     if (!g) return;
+    if (here.current) flush();
     const { kivet: _k, ...r } = g;
     // tallennetaan suoraan sivulle, vaikka käyttäjä olisi jo siirtynyt muualle
     const cur = readH(getData().pages.find((p) => p.id === page.id)?.body ?? '') ?? latest.current;
-    const next = { ...cur, results: [...cur.results, { ...r, at: Date.now(), answer: cur.answer, ...(base ? { rev: true } : {}) }], base: undefined };
+    const next = { ...cur, results: [...cur.results, { ...r, at: Date.now(), answer: sent.answer, ...(base ? { rev: true } : {}) }], base: undefined };
     latest.current = next;
     setH(next);
-    updatePage(page.id, { body: JSON.stringify(next) });
+    dirty.current = false;
+    updatePage(page.id, { body: (shown.current = JSON.stringify(next)) });
     setFresh(g);
     setPick(g.kivet.map(() => true));
   };

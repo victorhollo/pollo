@@ -63,8 +63,8 @@ export function CardAdd({ page, lang }: { page: Page; lang: boolean }) {
     const n = gap
       ? addCards(clozeCards(front).map((c) => ({ ...c, ...extra, pageId: page.id, kind: 'aukko' as const, back: back.trim() ? `${c.back}\n\n${back.trim()}` : c.back })))
       : addCards([{ pageId: page.id, front: front.trim(), back: back.trim(), ...extra, ...(kind === 'sana' ? { kind: 'sana' as const } : {}) }]);
-    if (!n) toast('Sama kortti on jo olemassa.');
-    else setDone((x) => x + n);
+    if (!n) return void (toast('Sama kortti on jo olemassa.'), fRef.current?.focus()); // teksti jää korjattavaksi
+    setDone((x) => x + n);
     setFront('');
     setBack('');
     setImg(null);

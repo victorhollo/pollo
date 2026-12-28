@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { toast } from '../App';
 import { canSee, hasKey, loadAi, PROVIDERS, readImage } from '../lib/ai';
 import { addPage, inJakso, jaksoLabel, useData } from '../lib/db';
 import { imageText, pdfImages, pdfText, tidy } from '../lib/extract';
@@ -11,13 +12,40 @@ import { Ikoni } from '../components/Ikoni';
 
 type Src = 'text' | 'pdf' | 'photo';
 
+// Keskeneräinen teksti säilyy, vaikka sivulta poistuu vahingossa tai puhelin lataa sen uudelleen.
+const DRAFT = 'pollo.uusimateriaali';
+const loadDraft = (): { title: string; text: string } => {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(DRAFT) ?? '{}');
+    return { title: String(v.title ?? ''), text: String(v.text ?? '') };
+  } catch {
+    return { title: '', text: '' };
+  }
+};
+const saveDraft = (title: string, text: string) => {
+  try {
+    if (text.trim()) sessionStorage.setItem(DRAFT, JSON.stringify({ title, text }));
+    else sessionStorage.removeItem(DRAFT);
+  } catch {
+    /* tila täynnä: teksti säilyy vain tämän käynnin ajan */
+  }
+};
+
 export function NewMaterial({ moduleId, folderId, tapa }: { moduleId?: string; folderId?: string; tapa?: string }) {
   const d = useData()!;
   const now = d.modules.filter((m) => inJakso(m, d.settings.current));
   const rest = d.modules.filter((m) => !now.includes(m)).sort((a, b) => (b.jakso ?? '').localeCompare(a.jakso ?? '') || a.code.localeCompare(b.code, 'fi'));
   const [mod, setMod] = useState(moduleId ?? now[0]?.id ?? rest[0]?.id ?? '');
-  const [title, setTitle] = useState('');
-  const [text, setText] = useState('');
+  const [draft] = useState(loadDraft);
+  const [title, setTitle] = useState(draft.title);
+  const [text, setText] = useState(draft.text);
+  const saved = useRef(false);
+  useEffect(() => {
+    if (!saved.current) saveDraft(title, text);
+  }, [title, text]);
+  useEffect(() => {
+    if (draft.text) toast('Keskeneräinen teksti on tallessa.', { label: 'Tyhjennä', run: () => (setTitle(''), setText('')) });
+  }, [draft]);
   const [src, setSrc] = useState<Src>(tapa === 'kuvat' ? 'photo' : tapa === 'tiedosto' ? 'pdf' : 'text');
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
@@ -130,6 +158,8 @@ export function NewMaterial({ moduleId, folderId, tapa }: { moduleId?: string; f
   const save = (thenAi: boolean) => {
     if (!mod) return setErr('Valitse moduuli.');
     const m = addPage({ moduleId: mod, folderId: mod === moduleId ? folderId : undefined, type: 'materiaali', title: title.trim(), body: text.trim() });
+    saved.current = true;
+    saveDraft('', '');
     if (thenAi) {
       void startJob(m.id, 'notes');
       void startJob(m.id, 'cards');

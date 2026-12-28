@@ -1,6 +1,6 @@
 // Opiskeluapuri: vihje, muistisääntö ja kortin uudelleenmuotoilu kertauksessa, suullinen kuulustelu ja ratkaisun tarkistus.
 import { answerFacts, bookFacts, equationFacts, TARKISTUS_OHJE, type Aine } from './laskuaine';
-import { AiError, ask, LANG, loadAi, parseJson, PROVIDERS } from './ai';
+import { AiError, ask, LANG, lista, loadAi, lukuna, parseJson, PROVIDERS } from './ai';
 import type { Passage } from './kysy';
 
 type OnText = (t: string) => void;
@@ -48,7 +48,7 @@ Vastaa vain JSONina: {"cards":[{"front":"kysymys","back":"vastaus"}]}`,
       user: `Kysymys: ${c.front}\nVastaus: ${c.back}${context ? `\n\nMuistiinpanon kohta:\n${context.slice(0, 2000)}` : ''}`,
     }),
   );
-  const out = (j.cards ?? []).filter((x) => typeof x?.front === 'string' && x.front.trim() && typeof x.back === 'string' && x.back.trim()).slice(0, 2);
+  const out = lista<QA>(j.cards).filter((x) => typeof x?.front === 'string' && x.front.trim() && typeof x.back === 'string' && x.back.trim()).slice(0, 2);
   if (!out.length) throw new AiError('Korttia ei saatu muotoiltua. Yritä uudelleen.');
   return out.map((x) => ({ front: x.front.trim(), back: x.back.trim() }));
 }
@@ -102,7 +102,7 @@ Vastaa vain JSONina: {"questions":[{"q":"…","model":"…","topic":"…","src":
       user: `Lähteet:\n${src.map((p, i) => `[${i + 1}] ${p.where}${p.heading ? ` › ${p.heading}` : ''}\n${p.text}`).join('\n\n')}${avoid.length ? `\n\nÄlä kysy näitä uudelleen:\n${avoid.map((q) => `- ${q}`).join('\n')}` : ''}`,
     }),
   );
-  const out = (j.questions ?? [])
+  const out = lista<{ q?: string; model?: string; topic?: string; src?: number }>(j.questions)
     .filter((x) => typeof x?.q === 'string' && x.q.trim() && typeof x.model === 'string' && x.model.trim())
     .slice(0, n)
     .map((x) => {
@@ -129,7 +129,7 @@ Vastaa vain JSONina: {"score":1,"good":"…","missing":"…","follow":"…"}`,
       user: `Kysymys: ${q.q}\nMallivastaus: ${q.model}\n\n${given.map((g, i) => `${i ? `Jatkokysymys: ${g.q}\n` : ''}Opiskelijan vastaus: ${g.a}`).join('\n\n')}`,
     }),
   );
-  const s = Math.round(Number(j.score));
+  const s = Math.round(lukuna(j.score));
   if (!Number.isFinite(s)) throw new AiError('Arviota ei saatu luettua. Yritä uudelleen.');
   const t = (k: string) => (typeof j[k] === 'string' ? (j[k] as string).trim() : '');
   const score = Math.max(0, Math.min(2, s)) as Verdict['score'];

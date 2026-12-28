@@ -248,6 +248,7 @@ export function KuulusteluPage({ query }: { query: URLSearchParams }) {
                 </button>
               )}
               {!it.given.length && <button type="button" className="btn ghost" onClick={skip} disabled={busy}>En tiedä</button>}
+              {it.follow && <button type="button" className="btn ghost" onClick={() => (mic.stop(), setText(''), setErr(''), patch({ follow: false }))} disabled={busy}>Ohita jatkokysymys</button>}
             </div>
             <button className="btn main" disabled={busy || !text.trim()}>{busy ? <><span className="spin" /> Pöllö arvioi…</> : 'Vastaa'}</button>
           </div>

@@ -261,7 +261,7 @@ export function ModulePage({ id, open: openId }: { id: string; open?: string }) 
                 title={bare.map((p) => pageTitle(p)).join(', ')}
                 run={() => {
                   setMaking(true);
-                  void cardsForPages(bare.map((p) => p.id), () => (setMaking(false), toast('Kortit tehty. Ne tulevat kertaukseen.')));
+                  void cardsForPages(bare.map((p) => p.id), () => setMaking(false));
                 }}
               >
                 {making ? 'Tehdään kortteja…' : <><Ikoni n="tekoaly" /> {`Kortit tekoälyllä (${plural(bare.length, 'sivu', 'sivua')})`}</>}

@@ -14,14 +14,22 @@ const when = (n: number) => (n === 0 ? 'tänään' : n === 1 ? 'huomenna' : `${n
 
 /** Tekee kortit sivuille yksi kerrallaan (ilmaiset avaimet eivät kestä montaa yhtä aikaa). */
 let busy = false;
-export async function cardsForPages(ids: string[], onDone?: () => void) {
-  if (busy) return;
+/** onDone(true) = kortit tehtiin. Lopputulos kerrotaan aina ilmoituksessa. */
+export async function cardsForPages(ids: string[], onDone?: (ok: boolean) => void) {
+  if (busy) return (toast('Kortteja tehdään jo. Odota hetki.'), onDone?.(false));
   busy = true;
+  let made = 0, err = '';
   try {
-    for (const id of ids) await startJob(id, 'cards');
+    for (const id of ids) {
+      const e = await startJob(id, 'cards');
+      if (e) err = e;
+      else made++;
+      if (e && !made) break; // ensimmäinenkään ei onnistunut: avain, raja tai verkko
+    }
   } finally {
     busy = false;
-    onDone?.();
+    toast(!err ? 'Kortit tehty. Ne tulevat kertaukseen.' : made ? `Kortit tehty ${made}/${ids.length} sivusta. ${err}` : `Kortteja ei saatu tehtyä. ${err}`);
+    onDone?.(made > 0);
   }
 }
 
@@ -78,7 +86,7 @@ export function ExamPlan({ d, head }: { d: Data; head?: React.ReactNode }) {
                 title={bare.map((p) => pageTitle(p)).join(', ')}
                 onClick={() => {
                   setMaking('yo' + s.id);
-                  void cardsForPages(bare.map((p) => p.id), () => (setMaking(null), toast('Kortit tehty. Ne tulevat kertaukseen.')));
+                  void cardsForPages(bare.map((p) => p.id), () => setMaking(null));
                 }}
               >
                 {making === 'yo' + s.id ? 'Tehdään kortteja…' : `Tee kortit tekoälyllä (${plural(bare.length, 'sivu', 'sivua')} ilman kortteja)`}
@@ -123,7 +131,7 @@ export function ExamPlan({ d, head }: { d: Data; head?: React.ReactNode }) {
                 title={r.bare.map((p) => pageTitle(p)).join(', ')}
                 onClick={() => {
                   setMaking(u.m.id);
-                  void cardsForPages(r.bare.map((p) => p.id), () => (setMaking(null), toast('Kortit tehty. Ne tulevat kertaukseen.')));
+                  void cardsForPages(r.bare.map((p) => p.id), () => setMaking(null));
                 }}
               >
                 {making === u.m.id ? 'Tehdään kortteja…' : `Tee kortit tekoälyllä (${plural(r.bare.length, 'sivu', 'sivua')} ilman kortteja)`}
