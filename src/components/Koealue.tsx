@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from '../App';
 import { getData, uid, updateModule, type KoeKohta, type Module, type Page } from '../lib/db';
-import { matchPage, parseLines } from '../lib/koealue';
+import { kappaleet, matchPage, parseLines } from '../lib/koealue';
 import { href } from '../lib/router';
 import { pageTitle } from '../lib/title';
 import { Ikoni } from './Ikoni';
@@ -53,6 +53,22 @@ export function Koealue({ m, pages }: { m: Module; pages: Page[] }) {
       const ids = new Set(fresh.map((k) => k.id));
       toast(`${fresh.length} kohtaa lisätty koealueeseen.`, { label: 'Kumoa', run: () => put(now().filter((k) => !ids.has(k.id))) });
     }
+  };
+  /** "kappaleet 1–7" yhtenä kohtana (vanha tai muokattu): omiksi kohdikseen samaan paikkaan. */
+  const split = (k: KoeKohta, osat: string[]) => {
+    const old = now();
+    const have = new Set(old.filter((x) => x.id !== k.id).map((x) => x.text.toLowerCase()));
+    const fresh = osat.filter((t) => !have.has(t.toLowerCase())).map((t) => ({ id: uid(), text: t, ...(k.done && { done: k.done }) }));
+    put(old.flatMap((x) => (x.id === k.id ? fresh : [x])));
+    toast('Jokainen kappale on nyt oma kohtansa.', {
+      label: 'Kumoa',
+      run: () => {
+        const ids = new Set(fresh.map((x) => x.id));
+        const list = now(), at = list.findIndex((x) => ids.has(x.id));
+        const rest = list.filter((x) => !ids.has(x.id));
+        put(at < 0 ? [...rest, k] : [...rest.slice(0, at), k, ...rest.slice(at)]);
+      },
+    });
   };
   const remove = (k: KoeKohta) => {
     const at = now().findIndex((x) => x.id === k.id);
@@ -126,7 +142,9 @@ export function Koealue({ m, pages }: { m: Module; pages: Page[] }) {
                   }}
                   onBlur={(e) => {
                     const t = clean(e.currentTarget.value).slice(0, 300);
+                    const osat = kappaleet(t);
                     if (!t) remove(k);
+                    else if (osat.length > 1) split(k, osat);
                     else if (t !== k.text) patch(k.id, { text: t });
                   }}
                 />

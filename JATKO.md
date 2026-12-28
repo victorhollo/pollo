@@ -191,3 +191,4 @@ Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi l
 ## Laskuharjoituksen viilaus (28.12.)
 - Osatun tehtävän jälkeen "Seuraava tehtävä" on korostettu nappi. Rivit `v:100€` ja `vast. 100 €` kelpaavat vastausriviksi (`ownAnswerText`). Kaavaston haku näyttää ensin aiheet, joiden nimessä sana on (Mathbookin `web/kaavasto.js`).
 - Testi: `~/pollo-tests/osattu.cjs` (palvelin, jossa `/pollo/` = dist ja `/mathbook/app/` = Mathbookin web).
+- Koealue (28.12.): "kappaleet 1-7", "kpl 1–2, 4", "luvut 2.1–2.3" ja "1-4 (ei 3)" jakautuvat omiksi kohdikseen (`kappaleet()` tiedostossa `lib/koealue.ts`), vanha rivi klikkaamalla sitä ja painamalla Enter. "Kappale 3" linkittyy sivuun, jonka nimi alkaa numerolla 3. Testi `koealue2.cjs`.
