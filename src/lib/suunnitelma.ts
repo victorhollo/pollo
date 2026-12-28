@@ -243,6 +243,12 @@ const luettu = <T extends object>(t: string): Partial<T> => {
 /** Pelkkä luku kaavana ($12$, $1{,}5$) tavalliseksi tekstiksi: kaava jättäisi vihkossa sen ympärille turhat välit. */
 export const luvutTekstiksi = (q: string) => q.replace(/(?<![$\\])\$(-?\d+(?:(?:\{,\}|,|\\,| )\d+)*)\$(?!\$)/g, (_, n: string) => n.replace(/\{,\}/g, ',').replace(/\\,/g, ' ').replace(/^-/, '−'));
 
+/** Kohdat a), b)… omille riveilleen, jos tekoäly silti tekee niitä. */
+export const kohdatRiveille = (q: string) => (/(^|\s)a\)\s/.test(q) && /\sb\)\s/.test(q) ? q.replace(/\s+(?=[a-h]\)\s)/g, '\n') : q);
+const valmisTeksti = (q: string) => kohdatRiveille(luvutTekstiksi(q));
+
+const YKSI_KYSYMYS = 'Kysy vain yksi asia, johon on yksi vastaus: ei kohtia a, b tai c. Jos tehtävätyypissä on kaksi asiaa, valitse niistä toinen. Kirjoita oikeaa suomea ä- ja ö-kirjaimineen. Lukujonossa on jäseniä, ei termejä, vaikka materiaalissa tai tehtävätyypin nimessä olisi toisin.';
+
 /** Uusi tehtävä, jonka tekoäly on laskenut kahdesti. Jos vastaukset eroavat, tehtävä hylätään. */
 export async function makeTask(m: Module, t: SuunnitelmaTyo, source: string, earlier: string, signal?: AbortSignal): Promise<TaskVariant> {
   const aine = aineOf(m) ?? 'MA';
@@ -255,6 +261,7 @@ export async function makeTask(m: Module, t: SuunnitelmaTyo, source: string, ear
         system: `Teet lukiolaiselle yhden laskutehtävän. ${LANG}
 ${LEVEL[t.taso ?? 0]}
 Käytä materiaalin merkintöjä ja tehtävien tyyliä, mutta älä kopioi sen tehtäviä. Tehtävässä pitää olla kaikki tarvittavat tiedot, eikä siinä saa viitata kuvaan tai kirjaan. Mieti ratkaisu huolellisesti. Kirjoita tehtävänanto yksiselitteisesti: jos maksuja tai muita tapahtumia toistuu, kerro, tapahtuvatko ne jakson alussa vai lopussa ja montako niitä on, ja kysy tilannetta viimeisen tapahtuman jälkeen.
+${YKSI_KYSYMYS}
 ${TEHTAVA_OHJE[aine]}
 ${LASKU_OHJE}
 Vastaa vain JSONina: {"q":"tehtävänanto, kaavat $…$-merkkien välissä, pelkät luvut ja yksiköt tavallisena tekstinä","ans":"pelkkä lopullinen vastaus yksikköineen, luvut merkintöinä {1}, {2}","laskut":[{"lasku":"…","des":2}]}`,
@@ -263,7 +270,7 @@ Vastaa vain JSONina: {"q":"tehtävänanto, kaavat $…$-merkkien välissä, pelk
     );
     const q = typeof r.q === 'string' ? r.q.trim() : '', ans = vastaus(r);
     if (!q || !ans) continue;
-    if (await samaToisesti(q, ans, aine, signal)) return { q: luvutTekstiksi(q), steps: [], ans };
+    if (await samaToisesti(q, ans, aine, signal)) return { q: valmisTeksti(q), steps: [], ans };
   }
   throw new AiError(KAKSI_ERI);
 }
@@ -308,7 +315,7 @@ Vastaa vain JSONina: {"q":"tehtävänanto, kaavat $…$-merkkien välissä, pelk
     );
     const q = typeof r.q === 'string' ? r.q.trim() : '', ans = vastaus(r);
     if (!q || !ans) continue;
-    if (await samaToisesti(q, ans, aine, signal)) return { q: luvutTekstiksi(q), steps: [], ans };
+    if (await samaToisesti(q, ans, aine, signal)) return { q: valmisTeksti(q), steps: [], ans };
   }
   throw new AiError(KAKSI_ERI);
 }
@@ -511,7 +518,7 @@ export function pickTyo(s: Suunnitelma, text: string, level: 0 | 1 | 2, today = 
   return same.find((t) => !t.done && !t.blockId && (t.taso ?? 0) === level) ?? (same[0] ? uusi(same[0], today, { taso: level }) : null);
 }
 
-const OMA = /^[^\n]{1,170} \((perus|soveltava|koetaso)\): /i;
+const OMA = /^[^\n]{1,170} \((perus|soveltava|koetaso)\):\s/i;
 const MUU = /^(tehtävä|teht\.?|t\.?)\s*\d/i;
 /** Suunnitelman tehtävä, johon vihkon rivi kuuluu, ja sen rivit. Ilman riviä vihkon ylin eli uusin. */
 export function tyoAt(s: Suunnitelma | undefined, blocks: MbBlock[], row: string | null): { tyo: SuunnitelmaTyo; blocks: MbBlock[] } | null {
@@ -557,7 +564,7 @@ export const undoRecord = (moduleId: string, id: string) => change(moduleId, (s)
 export const avattu: { row: string | null } = { row: null };
 
 /** Otsikko vihkoon. Tyyppi näkyy vain itse valitussa (oma): kokeessakin menetelmä pitää tunnistaa itse. */
-export const taskHeading = (t: SuunnitelmaTyo, q: string, oma = false) => `${oma ? t.text : 'Laskutehtävä'} (${TASOT[t.taso ?? 0].toLowerCase()}): ${q}`;
+export const taskHeading = (t: SuunnitelmaTyo, q: string, oma = false) => `${oma ? t.text : 'Laskutehtävä'} (${TASOT[t.taso ?? 0].toLowerCase()}):\n${q}`;
 
 /** Tekee tehtävän moduulin laskuharjoitusvihkoon ja palauttaa vihkon sivun. oma = opiskelija valitsi tyypin itse. */
 export async function startTask(m: Module, t: SuunnitelmaTyo, signal?: AbortSignal, before?: () => Promise<void>, oma = false): Promise<string> {

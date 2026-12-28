@@ -1,7 +1,8 @@
+import { prependTask, readDoc } from './vihko';
 import { describe, expect, it } from 'vitest';
 import type { Page, Suunnitelma, SuunnitelmaTyo } from './db';
 import { sameAnswer } from './laskuaine';
-import { applyResult, buildTyot, carryOver, daysUntil, dueTyot, kesken, needsSpread, nextTyo, perDay, pickTyo, readAiheet, respread, spread, taskHeading, undoResult, varmaVaarin, yllapitoTyot } from './suunnitelma';
+import { applyResult, buildTyot, carryOver, daysUntil, dueTyot, kesken, needsSpread, nextTyo, perDay, pickTyo, readAiheet, respread, spread, taskHeading, kohdatRiveille, undoResult, varmaVaarin, yllapitoTyot } from './suunnitelma';
 
 const aihe = (nimi: string, n: number) => ({ nimi, kertaa: 'k', tyypit: Array.from({ length: n }, (_, i) => ({ nimi: `${nimi}${i}`, paino: 1 + (i % 3) })) });
 
@@ -117,8 +118,8 @@ describe('tulokset ja paluu', () => {
     expect(nextTyo(plan(w('a'), w('c', { aihe: 'B' })), E, D)?.id).toBe('a');
   });
   it('vihkon otsikko ei kerro tyyppiä, ellei sitä valittu itse', () => {
-    expect(taskHeading(w('a', { text: 'Nykyarvo' }), 'Laske.')).toBe('Laskutehtävä (soveltava): Laske.');
-    expect(taskHeading(w('a', { text: 'Nykyarvo' }), 'Laske.', true)).toBe('Nykyarvo (soveltava): Laske.');
+    expect(taskHeading(w('a', { text: 'Nykyarvo' }), 'Laske.')).toBe('Laskutehtävä (soveltava):\nLaske.');
+    expect(taskHeading(w('a', { text: 'Nykyarvo' }), 'Laske.', true)).toBe('Nykyarvo (soveltava):\nLaske.');
   });
 });
 
@@ -280,4 +281,18 @@ describe('osattujen ylläpito ja varmuus', () => {
 it('pelkät luvut ovat tehtävässä tekstiä, kaavat säilyvät', async () => {
   const { luvutTekstiksi } = await import('./suunnitelma');
   expect(luvutTekstiksi('termi on $12$ ja $1{,}5$ ja $40\\,000$ €, $a_2 = 6$, $3$ ja $x$, $$5$$')).toBe('termi on 12 ja 1,5 ja 40 000 €, $a_2 = 6$, 3 ja $x$, $$5$$');
+});
+
+describe('tehtävä vihkossa', () => {
+  it('kohdat omille riveille, tavallinen teksti ennallaan', () => {
+    expect(kohdatRiveille('Laske: a) 1 + 1. b) 2 + 2.')).toBe('Laske:\na) 1 + 1.\nb) 2 + 2.');
+    expect(kohdatRiveille('Funktio f(a) on 2. Laske f(b) nyt.')).toBe('Funktio f(a) on 2. Laske f(b) nyt.');
+  });
+  it('lihavoitu otsikko ja Oma vastaus -rivi', () => {
+    const eka = prependTask('', 'Laskutehtävä (perus):\nVanha.'), toka = prependTask(eka.body, 'Laskutehtävä (perus):\nUusi.');
+    const bl = readDoc(toka.body)!.blocks;
+    expect(bl[0].html).toBe('<b>Laskutehtävä (perus):</b><br>Uusi.');
+    expect(bl.length).toBe(6);
+    expect(bl[2].html).toBe('<b>Oma vastaus:</b> ');
+  });
 });

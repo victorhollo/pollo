@@ -19,9 +19,9 @@ export const oletusAika = (n: number) => ajat(n)[1];
 /** Vihkon tehtävärivi ilman tyypin nimeä ja tasoa ("Tyyppi (perus): tehtävä" → "tehtävä"). */
 export function tehtavanAnto(rivi: string, tyyppi: string): string {
   const s = rivi.trim();
-  const m = tyyppi && s.startsWith(tyyppi + ' (') ? s.slice(tyyppi.length).match(/^ \((perus|soveltava|koetaso)\): /i) : null;
+  const m = tyyppi && s.startsWith(tyyppi + ' (') ? s.slice(tyyppi.length).match(/^ \((perus|soveltava|koetaso)\):\s*/i) : null;
   if (m) return s.slice(tyyppi.length + m[0].length).trim();
-  return s.replace(/^[^\n]{1,170} \((perus|soveltava|koetaso)\): /i, '').trim();
+  return s.replace(/^[^\n]{1,170} \((perus|soveltava|koetaso)\):\s*/i, '').trim();
 }
 
 export interface Ehdokas {

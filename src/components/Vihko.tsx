@@ -131,7 +131,7 @@ export function Vihko({ page }: { page: Page }) {
     try {
       // sovellus laskee luvut ja kaksi erillistä ratkaisua tarkistaa vastauksen, kuten harjoitussuunnitelman tehtävissä
       const v = await sameTaskChecked(blocksToTask(draft.blocks), (mod && aineOf(mod)) ?? 'MA', c.signal);
-      const rows: MbBlock[] = [...taskToBlocks({ q: v.q, steps: [''], ans: '' }), { id: 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type: 'text', html: '<b>Vastaus:</b> ' }];
+      const rows: MbBlock[] = [...taskToBlocks({ q: v.q, steps: [''], ans: '' }), { id: 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type: 'text', html: '<b>Oma vastaus:</b> ' }];
       send({ cmd: 'insert', blocks: rows });
       setDraft((d) => d && { ...d, busy: false, added: true, ans: v.ans });
     } catch (e) {

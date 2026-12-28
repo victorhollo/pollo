@@ -80,7 +80,7 @@ export function vihkoTasks(blocks: MbBlock[]): { id: string; name: string }[] {
   for (const b of blocks) {
     const t = b.type === 'text' ? blockText(b.html ?? '').replace(/\s+/g, ' ') : '';
     if (b.type === 'text' && !t) continue;
-    const answer = /^(vastaus|vast\.?|v)\s*:/i.test(t);
+    const answer = /^(oma vastaus|vastaus|vast\.?|v)\s*:/i.test(t);
     if (t && !answer && open) out.push({ id: b.id, name: t.length > 60 ? t.slice(0, 59) + '…' : t });
     open = !t || answer;
   }
@@ -144,6 +144,8 @@ export function appendTask(body: string, t: TaskVariant) {
 /** Uusi harjoitustehtävä vihkon alkuun, jolloin se on vihkon auetessa heti näkyvissä. Perään tyhjä laskurivi ja vastausrivi. */
 export function prependTask(body: string, q: string): { body: string; id: string } {
   const d = readDoc(body) ?? { app: 'laskuvihko', v: 1, title: '', deg: true, blocks: [] };
-  const rows: MbBlock[] = [...taskToBlocks({ q, steps: [''], ans: '' }), { id: bid(), type: 'text', html: '<b>Vastaus:</b> ' }];
+  const rows: MbBlock[] = [...taskToBlocks({ q, steps: [''], ans: '' }), { id: bid(), type: 'text', html: '<b>Oma vastaus:</b> ' }];
+  // otsikkorivi lihavoituna erottaa päällekkäiset tehtävät toisistaan
+  rows[0].html = rows[0].html!.replace(/^([^<]{1,170} \((?:perus|soveltava|koetaso)\):)<br>/i, '<b>$1</b><br>');
   return { body: JSON.stringify({ ...d, blocks: [...rows, ...d.blocks] }), id: rows[0].id };
 }
