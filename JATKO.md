@@ -40,6 +40,11 @@ Testit ja apukirjasto ovat pysyvässä kansiossa `~/pollo-tests/` (ei repossa).
 ## Tekniikka lyhyesti
 Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi lista: `src/lib/db.ts` → `Data`, `LISTS`, `empty()`; synkka, yhdistäminen ja varmuuskopio hoitavat sen itse. CSS: vältä luokkanimiä `.fc`, `.empty`, `.num` (globaaleja).
 
+## Tarkistuskierros (28.12., julkaistu)
+- `~/pollo-tests/lapi.cjs`: avaa jokaisen sivun ja painaa jokaista painiketta. `SEED=rikas|outo|tyhja W=1440|375 AI=ok|roska|401|429|verkko|tyhja|ei FILL=1 P=6 URL=… node lapi.cjs [reitit]`. `NOPRESS=1` = vain avaus. Aja vite preview -versiota vasten. Odotetut löydöt: `SEED=outo` näyttää "Invalid Date" ja "undefined" (tahallaan rikki), ajatuskartassa Excalidrawin oma flushSync-varoitus.
+- `lapi2.cjs`: kierroksen korjaukset. Tekoälyn vastaukset luetaan `lista()`, `lukuna()`, `oikeaVaihto()` kautta (lib/ai.ts), testit `ai.vastaus.test.ts`.
+- Vanhentuneet testit (painike siirtynyt, ei vikaa): half5, k7a, k7e, k7f, k7m, k8b, k8h, k8j, k8l, k8m, k8n, k8o, k12a, kaava, mapai, sync. Kuorman alla vihko ja k7h voivat katketa; aja yksin.
+
 ## Myyntikunto (28.12., julkaistu)
 - Lista ja avoimet kohdat: `~/remote/sessions/pollo-myyntikunto.md` (1–10 tehty, 11–20 vaativat Victorin).
 - **Kaikki kirjoitukset kulkevat `commit`-funktion kautta** (`db.ts`): yksi tapahtuma, joka vertaa `pollo.rev`-lukua ja yhdistää toisen välilehden muutokset (`tabs.ts`, `mergeTabs`). Älä kirjoita `pollo.v2.*`-avaimia muualta. Rev = "aikakausi|kirjoitus", aikakausi vaihtuu palautuksessa ja tyhjennyksessä.
