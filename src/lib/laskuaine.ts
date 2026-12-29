@@ -48,7 +48,7 @@ export type Vertailu = 'sama' | 'eri' | 'epäselvä';
 interface Yksikko { f: number; d: Record<string, number>; /** pelkkä kulmayksikkö (° tai rad) */ kulma?: true }
 const U = (f: number, d: Record<string, number> = {}): Yksikko => ({ f, d });
 const KULMA = (f: number): Yksikko => ({ f, d: {}, kulma: true });
-const PAINE = { kg: 1, m: -1, s: -2 }, ENERGIA = { kg: 1, m: 2, s: -2 }, EURO = { '€': 1 };
+const PAINE = { kg: 1, m: -1, s: -2 }, ENERGIA = { kg: 1, m: 2, s: -2 }, EURO = { '€': 1 }, KK = { kk: 1 };
 const YKSIKOT: Record<string, Yksikko> = {
   m: U(1, { m: 1 }), g: U(1e-3, { kg: 1 }), t: U(1e3, { kg: 1 }), u: U(1.66054e-27, { kg: 1 }),
   s: U(1, { s: 1 }), min: U(60, { s: 1 }), h: U(3600, { s: 1 }), vrk: U(86400, { s: 1 }), Hz: U(1, { s: -1 }),
@@ -57,10 +57,15 @@ const YKSIKOT: Record<string, Yksikko> = {
   J: U(1, ENERGIA), Nm: U(1, ENERGIA), eV: U(1.602176634e-19, ENERGIA), cal: U(4.184, ENERGIA), Wh: U(3600, ENERGIA),
   W: U(1, { kg: 1, m: 2, s: -3 }), C: U(1, { A: 1, s: 1 }), V: U(1, { kg: 1, m: 2, s: -3, A: -1 }), Ω: U(1, { kg: 1, m: 2, s: -3, A: -2 }), T: U(1, { kg: 1, s: -2, A: -1 }),
   '%': U(0.01), '‰': U(0.001), '°': KULMA(Math.PI / 180), aste: KULMA(Math.PI / 180), astetta: KULMA(Math.PI / 180), rad: KULMA(1),
-  '€': U(1, EURO), e: U(1, EURO), eur: U(1, EURO), euro: U(1, EURO), euroa: U(1, EURO), snt: U(0.01, EURO), senttiä: U(0.01, EURO),
+  prosenttia: U(0.01), prosentti: U(0.01), pp: U(1, { pp: 1 }),
+  v: U(12, KK), vuosi: U(12, KK), vuotta: U(12, KK), vuoden: U(12, KK), vuodessa: U(12, KK), kk: U(1, KK), kuukausi: U(1, KK), kuukautta: U(1, KK), kuukauden: U(1, KK), kuukaudessa: U(1, KK),
+  kpl: U(1, { kpl: 1 }), kappaletta: U(1, { kpl: 1 }),
+  USD: U(1, { USD: 1 }), dollaria: U(1, { USD: 1 }), SEK: U(1, { SEK: 1 }), NOK: U(1, { NOK: 1 }), DKK: U(1, { DKK: 1 }), kr: U(1, { kr: 1 }), kruunua: U(1, { kr: 1 }),
+  GBP: U(1, { GBP: 1 }), '£': U(1, { GBP: 1 }), puntaa: U(1, { GBP: 1 }), CHF: U(1, { CHF: 1 }), frangia: U(1, { CHF: 1 }), JPY: U(1, { JPY: 1 }), jeniä: U(1, { JPY: 1 }),
+  EUR: U(1, EURO), Eur: U(1, EURO), '€': U(1, EURO), e: U(1, EURO), eur: U(1, EURO), euro: U(1, EURO), euroa: U(1, EURO), snt: U(0.01, EURO), senttiä: U(0.01, EURO),
 };
 const ETULIITE: Record<string, number> = { G: 1e9, M: 1e6, k: 1e3, h: 1e2, d: 1e-1, c: 1e-2, m: 1e-3, µ: 1e-6, μ: 1e-6, u: 1e-6, n: 1e-9 };
-const EI_ETULIITETTA = new Set(['%', '‰', '°', '€', 'e', 'eur', 'euro', 'euroa', 'snt', 'senttiä', 'min', 'h', 'vrk', 't', 'u', 'rad', 'atm']);
+const EI_ETULIITETTA = new Set(['%', '‰', '°', '€', 'e', 'eur', 'euro', 'euroa', 'snt', 'senttiä', 'min', 'h', 'vrk', 't', 'u', 'rad', 'atm', 'prosenttia', 'prosentti', 'pp', 'v', 'vuosi', 'vuotta', 'vuoden', 'vuodessa', 'kk', 'kuukausi', 'kuukautta', 'kuukauden', 'kuukaudessa', 'kpl', 'kappaletta', 'USD', 'dollaria', 'SEK', 'NOK', 'DKK', 'kr', 'kruunua', 'GBP', '£', 'puntaa', 'CHF', 'frangia', 'JPY', 'jeniä', 'EUR', 'Eur']);
 
 const kerro = (a: Yksikko, b: Yksikko, n = 1): Yksikko => {
   const d = { ...a.d };
@@ -90,7 +95,7 @@ function yksikko(src: string): Yksikko | string | null {
       return pot(g);
     }
     if (/^(?:°\s*C|℃)/.test(t.slice(i))) return null; // celsiusaste: ei muunneta kelvineiksi
-    const w = t.slice(i).match(/^(?:[A-Za-zäöåµμΩ]+|[%‰°€])/)?.[0];
+    const w = t.slice(i).match(/^(?:[A-Za-zäöåµμΩ]+|[%‰°€£])/)?.[0];
     if (!w) return null;
     const base = w.slice(1), own = (x: string) => (Object.hasOwn(YKSIKOT, x) ? YKSIKOT[x] : null);
     const b = own(base), u = own(w) ?? (Object.hasOwn(ETULIITE, w[0]) && b && !EI_ETULIITETTA.has(base) ? U(ETULIITE[w[0]] * b.f, b.d) : null);
@@ -164,7 +169,9 @@ function latex(src: string): string {
 
 /** LaTeX- ja Unicode-merkinnät tavalliseksi lausekkeeksi: "$1{,}2 \cdot 10^{5}$" → "1.2*10^(5)". */
 function tavallinen(src: string): string {
-  return latex(src.replace(/\{,\}/g, ',').replace(/\$/g, ' ').replace(/\\(?:left|right)(?![a-zA-Z])/g, ''))
+  // "1250 $" on dollareita, "$1250$" on LaTeXia
+  const dollari = (src.match(/\$/g)?.length ?? 0) % 2 === 1 || /^[^$]*\d\s*\$(?=\s|$|[,.;)/])/.test(src);
+  return latex((dollari ? src.replace(/\$\s*(\d[\d   ]*(?:[.,]\d+)?)/, '$1 USD ').replace(/\$/g, ' USD ') : src).replace(/\{,\}/g, ',').replace(/\$/g, ' ').replace(/\\(?:left|right)(?![a-zA-Z])/g, ''))
     .replace(/\\(?:cdot|times)(?![a-zA-Z])|[·×⋅∙]/g, '*')
     .replace(/\\pi(?![a-zA-Z])|π/g, ' pi ')
     .replace(/\\%/g, '%')
@@ -185,7 +192,12 @@ function tavallinen(src: string): string {
     .replace(/[^\S\n]+/g, ' ') // myös sitovat ja kapeat välilyönnit
     .replace(/(\d) (?=\d{3}(?!\d))/g, '$1')
     .replace(/(\d),(?=\d)/g, '$1.')
-    .replace(/(\d\.\d+)[eE](-?\d+)/g, '$1*10^($2)'); // laskimen merkintä 1,2e-3
+    .replace(/(\d\.\d+)[eE](-?\d+)/g, '$1*10^($2)') // laskimen merkintä 1,2e-3
+    .replace(/(?:%|prosentti)-?\s*yks(?:ikköä|ikkö|ikön)?(?![a-zäö])\.?/gi, ' pp')
+    .replace(/(€|\beuroa|\beur|\be)\s+(?:kuukaudessa|kuussa)(?![a-zäö])/gi, '$1/kk')
+    .replace(/(€|\beuroa|\beur|\be)\s+vuodessa(?![a-zäö])/gi, '$1/v')
+    // "7 vuotta ja 3 kk" → 87 kk
+    .replace(/(?<![\d.])(\d+)\s*(?:v|vuotta|vuosi|vuoden)\.?,?\s+(?:ja\s+)?(\d+)\s*(?:kk|kuukautta|kuukausi|kuukauden)(?![a-zäö])/gi, (_, v, k) => `${Number(v) * 12 + Number(k)} kk`);
 }
 
 interface Arvo {
@@ -203,20 +215,32 @@ interface Arvo {
   unit: Yksikko | string | null;
   /** lausekkeessa on π: ilman yksikköä kulma on silloin radiaaneina */
   pi: boolean;
+  /** sanottu suunta: "laski 12 %" = -1, "nousi 12 %" = 1, ei sanaa = 0, molemmat = null */
+  suunta: 1 | -1 | 0 | null;
+  /** "noin" tai ≈ */
+  noin: boolean;
 }
 
+const ALAS = /(?<!\p{L})(?:laski|laskee|laskenut|laskua|aleni|alenee|alentunut|väheni|vähenee|vähentynyt|heikkeni|heikkenee|heikentynyt|pieneni|pienenee|pienentynyt|halpeni|halvempi|halvempaa|pienempi|vähemmän|tappio|tappiota|tappiollinen)(?!\p{L})/iu;
+const YLOS = /(?<!\p{L})(?:nousi|nousee|noussut|nousua|kasvoi|kasvaa|kasvanut|kasvua|lisääntyi|lisääntynyt|suureni|suurenee|kallistui|kallistunut|vahvistui|kalliimpi|kalliimpaa|suurempi|enemmän|voitto|voittoa|voitollinen)(?!\p{L})/iu;
+const suunta = (s: string): Arvo['suunta'] => (ALAS.test(s) ? (YLOS.test(s) ? null : -1) : YLOS.test(s) ? 1 : 0);
+
 const MATH = /^(?:e|pi|sqrt|ln|log|lg|exp|sin|cos|tan|asin|acos|atan|abs)$/;
+
+/** "€ 1250" ja "EUR 1250": merkki luvun edessä */
+const VALUUTTA_EDESSA = /^(€|£|EUR|USD|SEK|NOK|DKK|GBP|CHF|JPY)\s*(-?\d+(?:\.\d+)?)(?=\s*$)/;
 
 /** Yksi vastaus, esim. "x = 2", "noin 1234,6 euroa" tai "72 km/h = 20 m/s" (viimeinen yhtäsuuruus ratkaisee). */
 function arvo(item: string): Arvo {
   const raw = item.replace(/\s+/g, '').replace(/\.$/, '').toLowerCase();
-  const none: Arvo = { v: null, raw, res: 0, nollat: 0, sig: 0, exact: false, unit: null, pi: false };
+  const none: Arvo = { v: null, raw, res: 0, nollat: 0, sig: 0, exact: false, unit: null, pi: false, suunta: suunta(item), noin: /≈|(?<!\p{L})(?:noin|n\.)/iu.test(item) };
   if (/[<>≤≥≠±∓]/.test(item) || /\d[eE][+-]?\d/.test(raw)) return none; // "2e-3" voi olla kymmenpotenssi tai Neperin luku
   let s = item.split(/=|≈/).at(-1)!.replace(/^[\s*]+|[\s.:]+$/g, '');
   // johdantosanat pois: "noin", "n."
-  for (let m: RegExpMatchArray | null; (m = s.match(/^([A-Za-zäöåÄÖÅ]+)\.?:?\s+/)) && !MATH.test(m[1]); ) s = s.slice(m[0].length);
+  for (let m: RegExpMatchArray | null; (m = s.match(/^([A-Za-zäöåÄÖÅ]+(?:-[A-Za-zäöåÄÖÅ]+)*)(?:\.?:?\s+|:\s*)/)) && !MATH.test(m[1]) && !VALUUTTA_EDESSA.test(s); ) s = s.slice(m[0].length);
+  s = s.replace(VALUUTTA_EDESSA, '$2 $1');
   let depth = 0, cut = s.length;
-  for (const m of s.matchAll(/[A-Za-zäöåÄÖÅµμΩ]+|[%‰°€℃()]/g)) {
+  for (const m of s.matchAll(/[A-Za-zäöåÄÖÅµμΩ]+|[%‰°€£℃()]/g)) {
     if (m[0] === '(') depth++;
     else if (m[0] === ')') depth--;
     else if (depth <= 0 && m[0] === 'e' && /\d$/.test(s.slice(0, m.index!)) && /^\s*(?:$|\/)/.test(s.slice(m.index! + 1))) {
@@ -239,10 +263,10 @@ function arvo(item: string): Arvo {
   );
   if (v === null) return none;
   const lit = expr.replace(/\s/g, '').match(/^[+-]?(\d+)(?:\.(\d+))?(?:\*10\^\(?([+-]?\d+)\)?)?$/);
-  if (!lit) return { v, raw, res: 0, nollat: 0, sig: Infinity, exact: true, unit: yksikko(s.slice(cut)), pi: /\bpi\b/.test(expr) };
+  if (!lit) return { v, raw, res: 0, nollat: 0, sig: Infinity, exact: true, unit: yksikko(s.slice(cut)), pi: /\bpi\b/.test(expr), suunta: none.suunta, noin: none.noin };
   const [, whole, frac = '', exp = '0'] = lit;
   const digits = (whole + frac).replace(/^0+/, '');
-  return { v, raw, res: 10 ** (Number(exp) - frac.length), nollat: !frac && /0$/.test(digits) ? 10 ** (Number(exp) + digits.match(/0+$/)![0].length) : 0, sig: frac ? digits.length : digits.replace(/0+$/, '').length, exact: false, unit: yksikko(s.slice(cut)), pi: false };
+  return { v, raw, res: 10 ** (Number(exp) - frac.length), nollat: !frac && /0$/.test(digits) ? 10 ** (Number(exp) + digits.match(/0+$/)![0].length) : 0, sig: frac ? digits.length : digits.replace(/0+$/, '').length, exact: false, unit: yksikko(s.slice(cut)), pi: false, suunta: none.suunta, noin: none.noin };
 }
 
 /** Kahden luvun vertailu. Karkeampi luku saa olla toisen oikein pyöristetty arvo, kun siinä on vähintään kaksi merkitsevää numeroa. */
@@ -251,7 +275,7 @@ function luvut(o: Arvo, k: Arvo, fo: number, fk: number, aine: Aine): Vertailu {
   // matematiikassa vain laskutarkkuus, fysiikassa ja kemiassa myös vakioiden pieni ero (g = 9,8 tai 9,81)
   if (d <= Math.max(Math.abs(a), Math.abs(b)) * (aine === 'MA' ? 1e-4 : 1e-2)) return 'sama';
   // 1500 voi olla pyöristetty luvusta 1467: tarkkuutta ei voi tietää
-  if (aine !== 'MA' && [[o, fo], [k, fk]].some(([x, f]) => (x as Arvo).sig >= 2 && d <= 0.5 * (x as Arvo).nollat * (f as number) * (1 + 1e-9))) return 'epäselvä';
+  if ([[o, fo], [k, fk]].some(([x, f]) => (aine !== 'MA' || (x as Arvo).noin) && (x as Arvo).sig >= 2 && d <= 0.5 * (x as Arvo).nollat * (f as number) * (1 + 1e-9))) return 'epäselvä';
   // sama tarkkuus: pyöristys ei selitä eroa
   if (Math.abs(ra - rb) <= Math.max(ra, rb) * 1e-6 || d > 0.5 * (ra + rb) * (1 + 1e-9)) return 'eri';
   if (k.exact && !o.exact) return 'epäselvä'; // tarkka arvo voi olla pyydetty
@@ -260,7 +284,37 @@ function luvut(o: Arvo, k: Arvo, fo: number, fk: number, aine: Aine): Vertailu {
   return own ? 'eri' : 'epäselvä';
 }
 
+const KRUUNUT = ['SEK', 'NOK', 'DKK'];
+/** Kaksi lukua, joilla kummallakin on tunnettu yksikkö. */
+function laadut(o: Arvo, k: Arvo, uo: Yksikko, uk: Yksikko, aine: Aine): Vertailu {
+  if (samaLaatu(uo, uk)) {
+    const r = luvut(o, k, uo.f, uk.f, aine);
+    if (r !== 'sama') return r;
+    const a = o.v! * uo.f, b = k.v! * uk.f, d = Math.abs(a - b), tarkka = d <= Math.max(Math.abs(a), Math.abs(b)) * 1e-9;
+    // 13,66 vuotta ja 14 vuotta: kysyttiinkö täysiä vuosia, sitä luvuista ei näe
+    if (uo.d.kk === 1 && !tarkka && (uo.f !== uk.f || o.res >= 1 || k.res >= 1)) return 'epäselvä';
+    // isossa summassa yli euron ero voi olla väärä vastaus eikä pyöristys
+    return aine === 'MA' && uo.d['€'] && d > 1 && o.res <= 1 && k.res <= 1 && !o.noin && !k.noin ? 'epäselvä' : r;
+  }
+  const on = (x: string) => !!uo.d[x] || !!uk.d[x], luku = () => luvut(o, k, 1, 1, aine);
+  // pelkkä "kr" käy kaikille kruunuille
+  if ((uo.d.kr && KRUUNUT.some((x) => uk.d[x])) || (uk.d.kr && KRUUNUT.some((x) => uo.d[x]))) return luku();
+  if (on('kk') && (aine !== 'MA' || on('s'))) return 'epäselvä'; // "5 v" voi olla voltteja, vuosi ei ole tasan päiviä
+  // "448 €/kk" ja "448 €": kuukausierä
+  if (uo.d['€'] === 1 && uk.d['€'] === 1 && [uo, uk].every((u) => u.f === 1 && Object.keys(u.d).every((x) => x === '€' || (x === 'kk' && u.d.kk === -1)))) return luku();
+  if (on('pp') && luku() === 'sama') return 'epäselvä'; // 2 % ja 2 prosenttiyksikköä
+  return 'eri';
+}
+
 function arvot(o: Arvo, k: Arvo, aine: Aine): Vertailu {
+  if (o.v !== null && k.v !== null && (o.suunta !== 0 || k.suunta !== 0)) {
+    const ilman = (x: Arvo, v: number): Arvo => ({ ...x, v, suunta: 0 });
+    if (o.suunta === null || k.suunta === null) return arvot(ilman(o, Math.abs(o.v)), ilman(k, Math.abs(k.v)), aine) === 'eri' ? 'eri' : 'epäselvä';
+    // miinusmerkki kertoo suunnan ilman sanaakin; pelkkä "12 %" jättää suunnan sanomatta
+    const so = o.v < 0 ? -1 : o.suunta, sk = k.v < 0 ? -1 : k.suunta;
+    if (so && sk && so !== sk) return 'eri';
+    return arvot(ilman(o, Math.abs(o.v)), ilman(k, Math.abs(k.v)), aine);
+  }
   if (o.v === null || k.v === null) return o.raw && o.raw === k.raw ? 'sama' : 'epäselvä';
   const [uo, uk] = [o.unit, k.unit];
   if (typeof uo === 'string' || typeof uk === 'string') {
@@ -269,7 +323,7 @@ function arvot(o: Arvo, k: Arvo, aine: Aine): Vertailu {
     const r = luvut(o, k, 1, 1, aine);
     return r === 'eri' ? 'epäselvä' : r;
   }
-  if (uo && uk) return samaLaatu(uo, uk) ? luvut(o, k, uo.f, uk.f, aine) : 'eri';
+  if (uo && uk) return laadut(o, k, uo, uk, aine);
   const u = uo ?? uk;
   if (u?.kulma) {
     // π-lauseke ilman yksikköä on radiaaneina: π/6 = 30°. Pelkkä luku voi olla asteina, joten 30 ja 30 rad eivät ole varmasti sama.
@@ -301,8 +355,14 @@ function joukko(a: Arvo[], b: Arvo[], aine: Aine): Vertailu {
 /** Vastaus kohtiin a), b)… ja kohdan sisällä ratkaisuihin ("x = 2 tai x = 5", "x = 2, x = 5"). */
 function osat(src: string): { label: string; items: string[] }[] {
   const s = tavallinen(src);
-  const ms = [...s.matchAll(/(?:^|[\s,;])([a-h])\)/g)];
-  const parts = ms.length ? ms.map((m, i) => ({ label: m[1], text: s.slice(m.index! + m[0].length, ms[i + 1]?.index ?? s.length) })) : [{ label: '', text: s }];
+  let ms = [...s.matchAll(/(?:^|[\s,;])([a-hA-H])\)/g)];
+  // "a. 5 b. 7", vain kun kirjaimet ovat järjestyksessä ("5 e." on euroja)
+  if (!ms.length && /^\s*a\.\s/i.test(s)) {
+    let n = 0;
+    const p = [...s.matchAll(/(?:^|[\s,;])([a-hA-H])\.(?=\s)/g)].filter((m) => m[1].toLowerCase() === 'abcdefgh'[n] && ++n);
+    if (p.length > 1) ms = p;
+  }
+  const parts = ms.length ? ms.map((m, i) => ({ label: m[1].toLowerCase(), text: s.slice(m.index! + m[0].length, ms[i + 1]?.index ?? s.length) })) : [{ label: '', text: s }];
   return parts.map((p) => {
     const items: string[] = [];
     let depth = 0, cur = '';
