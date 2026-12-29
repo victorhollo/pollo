@@ -446,3 +446,19 @@ describe('MAA9 laske', () => {
     expect(Math.abs((v ?? NaN) - ref)).toBeLessThanOrEqual(1e-9 * Math.max(1, Math.abs(ref)));
   });
 });
+
+describe('MAA9 arvioijan löydöt', () => {
+  it.each([
+    ['x = 4', 'Pienempi ratkaisu on x = −4', 'MA', 'eri'],
+    ['Pienempi luku on 3', '-3', 'MA', 'eri'],
+    ['Nopeus pieneni arvoon 3,0 m/s', 'v = −3,0 m/s', 'FY', 'eri'],
+    ['Hinta laski 12 %', '+12 %', 'MA', 'eri'],
+    ['+350 €', 'tappio 350 €', 'MA', 'eri'],
+    ['+12 %', 'nousi 12 %', 'MA', 'sama'],
+    ['25 cm²', '25 $ \\mathrm{cm}^2$', 'MA', 'sama'],
+    ['Q = 2 e', '3,2·10⁻¹⁹ C', 'FY', 'epäselvä'],
+    ['1,6·10⁻¹⁹ C', '1 e', 'FY', 'epäselvä'],
+    ['2 prosenttiyksikköä', '0,02', 'MA', 'epäselvä'],
+    ['13,59', 'f(1) = 5 e', 'MA', 'epäselvä'],
+  ] as const)('%s | %s (%s) → %s', (own, ans, aine, r) => expect(compareAnswers(own, ans, aine)).toBe(r));
+});
