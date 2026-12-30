@@ -35,7 +35,7 @@ export function icsEvents(d: Data, now = Date.now()): IcsEvent[] {
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title, 'fi'));
 }
 
-const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 /** Rivit taitetaan 75 tavun kohdalta (RFC 5545); jatkorivi alkaa välilyönnillä. */
 function fold(line: string) {
   const enc = new TextEncoder();

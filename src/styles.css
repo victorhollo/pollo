@@ -1423,6 +1423,7 @@ div.crumb a.crumb-f { gap: 6px; }
 .ti-heat-w { position: relative; flex: 0 1 560px; min-width: 0; }
 .ti-heat { display: grid; grid-template-columns: 22px repeat(16, minmax(0, 1fr)); gap: 4px; }
 .ti-mo { font-size: 12px; line-height: 16px; color: var(--muted); white-space: nowrap; }
+.ti-mo:nth-child(17) { justify-self: end; }
 .ti-dn { font-size: 12px; line-height: 1; color: var(--muted); align-self: center; }
 .ti-c { display: block; aspect-ratio: 1; border-radius: 4px; background: var(--card2); }
 .ti-c.l1 { background: #A6B8C0; }
@@ -2230,6 +2231,7 @@ main:has(.vihko), body:has(.vihko) .top-in { max-width: 1640px; }
   .pbar .acts { margin-left: auto; flex-wrap: nowrap; gap: 0; }
   .pbar .acts .btn { padding: 0 9px; white-space: nowrap; }
 }
+@media (max-width: 360px) { .pbar { flex-wrap: wrap; } }
 @media (max-width: 640px) { .kysy-ask { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } }
 
 /* Uusi sanasto: esikatselu */

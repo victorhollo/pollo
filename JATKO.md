@@ -196,3 +196,8 @@ Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi l
 ## Vastausten tarkistus (29.12.)
 - `compareAnswers` ymmärtää suunnan sanoina (laski/nousi, tappio/voitto; vain %, prosenttiyksikkö ja raha matematiikassa), valuutat (myös `$` luvun jälkeen), vuodet ja kuukaudet (7 v 3 kk = 87 kk), prosenttiyksiköt, €/kk sekä A) ja a. -kohdat. Epävarma = 'epäselvä', jolloin tekoäly arvioi.
 - Testit: `src/lib/maa9.test.ts` (n. 340 talousmatematiikan tapausta).
+
+## Pikkuviat ja vanhat testit (30.12., julkaistu)
+- Korjattu: kalenteriviennin puolipiste (`ics.ts`), muistiinpanosivun sivuttaisvieritys 320 px leveydellä, tilastojen kuukauden nimi oikeassa reunassa.
+- Avoin: Opinnot-yhteenvetokortin teksti ylittää sarakkeensa n. 11 px puhelimessa (k14b "opinnot"); `math.cjs` ei saa kaavaa oikein MathLivellä (testin kirjoitustapa vai vika, ei selvitetty); "Tee ajatuskartta" Tekoäly-valikossa tyhjällä sivulla (epäily, ei tarkistettu).
+- Testi vanhentunut, ei tutkittua vikaa: fol, k7a, k12a, k8m, k8n, k8o, k9, sync, tb. Testien alkuperäiset: `~/pollo-tyot/testit-varmuuskopio-29-12`.

@@ -9,7 +9,7 @@ describe('icsText', () => {
     expect(t).toContain('UID:koe-1@pollo');
   });
   it('erikoismerkit ja CRLF', () => {
-    expect(t).toContain('SUMMARY:Koe: BI2\\, ekologia\; osa 1');
+    expect(t).toContain('SUMMARY:Koe: BI2\\, ekologia\\; osa 1');
     expect(t.split('\r\n').every((l) => !l.includes('\n'))).toBe(true);
   });
   it('pitkä rivi taitetaan 75 tavuun', () => {
