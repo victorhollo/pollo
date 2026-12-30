@@ -201,3 +201,8 @@ Vite 8 + React 19 + TS + TipTap v3, tiedot IndexedDB:ssä (`pollo.v2.*`). Uusi l
 - Korjattu: kalenteriviennin puolipiste (`ics.ts`), muistiinpanosivun sivuttaisvieritys 320 px leveydellä, tilastojen kuukauden nimi oikeassa reunassa.
 - Avoin: Opinnot-yhteenvetokortin teksti ylittää sarakkeensa n. 11 px puhelimessa (k14b "opinnot"); `math.cjs` ei saa kaavaa oikein MathLivellä (testin kirjoitustapa vai vika, ei selvitetty); "Tee ajatuskartta" Tekoäly-valikossa tyhjällä sivulla (epäily, ei tarkistettu).
 - Testi vanhentunut, ei tutkittua vikaa: fol, k7a, k12a, k8m, k8n, k8o, k9, sync, tb. Testien alkuperäiset: `~/pollo-tyot/testit-varmuuskopio-29-12`.
+
+## Animaatiot ja iPadin 3D (31.12.)
+- `lib/liike.ts`: suljetusta valikosta, ikkunasta ja ilmoituksesta jää 140 ms:n häipyvä kopio (`.haamu`), valitun välilehden tausta (`a.on::before`) liukuu. Näppäimistöllä (`html[data-nappi]`) kaikki aukeaa heti. Tyylit `styles.css`:n lopussa.
+- `three/stage.ts`, vain kosketuslaitteet: enintään 0,8 Mpx, varjo 1024, piirto seis vierityksen ajan, tarkkuus laskee itse, jos laite ei pysy tahdissa. Yläpalkissa ei sumennusta.
+- Testi `~/pollo-tests/liike.cjs`. Oikealla iPadilla kokeilematta.

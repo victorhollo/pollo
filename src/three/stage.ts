@@ -7,6 +7,11 @@ export const C = { ink: '#003249', ink2: '#0B4460', ink3: '#17506C', platinum: '
 
 export const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** Kosketuslaite (iPad, puhelin): kevyempi piirto. */
+const touch = matchMedia('(pointer: coarse)').matches;
+/** Opittu tarkkuuskerroin: hidas laite muistaa sen koko käynnin ajan. */
+let learned = 1;
+
 export class Stage {
   readonly scene = new Scene();
   readonly camera: PerspectiveCamera;
@@ -24,8 +29,14 @@ export class Stage {
   private ro: ResizeObserver;
   private zoomT = 0;
   /** Piirtopinnan koon yläraja (kuvapisteitä). */
-  private maxPx = matchMedia('(pointer: coarse)').matches ? 1.6e6 : 2.8e6;
+  private maxPx = touch ? 0.8e6 : 2.8e6;
   private io: IntersectionObserver;
+  private still = 0;
+  private beat = 0;
+  private n = 0;
+  private sum = 0;
+  private before = 0;
+  private settled = false;
 
   constructor(readonly canvas: HTMLCanvasElement, { fov = 26, env = 0.55, onLost }: { fov?: number; env?: number; onLost?: () => void } = {}) {
     this.renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
@@ -44,7 +55,7 @@ export class Stage {
     room.dispose();
     pm.dispose();
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.set(touch ? 1024 : 2048, touch ? 1024 : 2048);
     this.sun.shadow.radius = 5;
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.02;
@@ -57,8 +68,17 @@ export class Stage {
     document.addEventListener('visibilitychange', this.vis);
     visualViewport?.addEventListener('resize', this.zoomed);
     canvas.addEventListener('webglcontextlost', (e) => (e.preventDefault(), !this.dead && onLost?.()));
+    if (touch) addEventListener('scroll', this.scrolled, { capture: true, passive: true });
     this.size();
   }
+
+  /** Vierityksen ajaksi piirto pysähtyy, jotta sivu liukuu sormen mukana. */
+  private scrolled = () => {
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    clearTimeout(this.still);
+    this.still = window.setTimeout(() => ((this.still = 0), this.wake(100)), 140);
+  };
 
   private zoomed = () => {
     clearTimeout(this.zoomT);
@@ -73,8 +93,9 @@ export class Stage {
     if (!w || !h || this.dead) return;
     // Piirretään näyttöä tarkemmin (reunat silottuvat) ja sormizoomaus mukaan: selain terävöittää vain tekstin, ei piirtopintaa.
     const px = devicePixelRatio || 1, zoom = visualViewport?.scale ?? 1;
-    const want = Math.min(4, Math.max(2, px * zoom * (px < 3 ? 1.5 : 1)));
-    this.renderer.setPixelRatio(Math.max(Math.min(px, 2), Math.min(want, Math.sqrt(this.maxPx / (w * h)))));
+    const want = Math.min(4, Math.max(2, px * zoom * (px < 3 && !touch ? 1.5 : 1)));
+    const fine = Math.min(want, Math.sqrt(this.maxPx / (w * h)));
+    this.renderer.setPixelRatio(touch ? Math.max(1, fine * learned) : Math.max(Math.min(px, 2), fine));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.onSize(w, h);
@@ -88,8 +109,8 @@ export class Stage {
   /** Piirrä ainakin näin kauan. */
   wake(ms = 4000) {
     this.until = Math.max(this.until, performance.now() + ms);
-    if (!this.raf && !this.dead) {
-      this.last = 0;
+    if (!this.raf && !this.dead && !this.still) {
+      this.last = this.beat = 0;
       this.raf = requestAnimationFrame(this.tick);
     }
   }
@@ -97,6 +118,7 @@ export class Stage {
   private tick = (now: number) => {
     this.raf = 0;
     if (this.dead || !this.seen || document.hidden) return;
+    if (touch) this.measure(now);
     if (this.last && now - this.last < 13) return void (this.raf = requestAnimationFrame(this.tick)); // enintään ~60 kuvaa/s
     const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 1 / 60;
     this.last = now;
@@ -105,8 +127,25 @@ export class Stage {
     if (busy || now < this.until) this.raf = requestAnimationFrame(this.tick);
   };
 
+  /** Jos laite ei pysy tahdissa, tarkkuutta lasketaan. Jos se ei auta (esim. virransäästö rajoittaa tahtia), tarkkuus palautetaan. */
+  private measure(now: number) {
+    const gap = this.beat ? now - this.beat : 0;
+    this.beat = now;
+    if (this.settled || !gap || gap > 200) return;
+    this.sum += gap;
+    if (++this.n < 30) return;
+    const avg = this.sum / this.n;
+    this.n = this.sum = 0;
+    if (this.before && avg > this.before * 0.9) (learned = Math.min(1, learned / 0.8)), (this.settled = true);
+    else if (avg > 21 && learned > 0.55) (this.before = avg), (learned *= 0.8);
+    else return void (this.settled = true);
+    this.size();
+  }
+
   dispose() {
     this.dead = true;
+    clearTimeout(this.still);
+    removeEventListener('scroll', this.scrolled, true);
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
     this.io.disconnect();

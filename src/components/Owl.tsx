@@ -42,7 +42,7 @@ export function useIdle() {
       const id = ric(() => set(true), { timeout: 600 });
       return () => cancelIdleCallback(id);
     }
-    const id = setTimeout(() => set(true), 120);
+    const id = setTimeout(() => set(true), 320) /* Safari: vasta sivun vaihtumisliikkeen jälkeen */;
     return () => clearTimeout(id);
   }, []);
   return on;

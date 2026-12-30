@@ -34,6 +34,7 @@ export function Drop({
     left: number;
     top: number;
     maxHeight: number;
+    transformOrigin: string;
   } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -48,17 +49,19 @@ export function Drop({
   useLayoutEffect(() => {
     if (!open || !btn.current || !menu.current) return;
     const b = btn.current.getBoundingClientRect();
-    const m = menu.current.getBoundingClientRect();
+    const m = { width: menu.current.offsetWidth, height: menu.current.offsetHeight }; // ei avautumisliikkeen kutistamaa kokoa
     at.current = b.top;
     // vasen reuna napin kohdalle; oikeassa laidassa oikea reuna. Alle, jos mahtuu tai tilaa on siellä enemmän; muuten ylös. Liian pitkä valikko vierii.
     const roomB = innerHeight - 8 - (b.bottom + 6);
     const roomA = b.top - 6 - 8;
     const below = m.height <= roomB || roomB >= roomA;
     const h = Math.min(m.height, below ? roomB : roomA);
+    const left = Math.max(8, b.left + m.width > innerWidth - 8 ? Math.min(b.right, innerWidth - 8) - m.width : b.left);
     setPos({
-      left: Math.max(8, b.left + m.width > innerWidth - 8 ? Math.min(b.right, innerWidth - 8) - m.width : b.left),
+      left,
       top: below ? b.bottom + 6 : b.top - 6 - h,
       maxHeight: Math.max(below ? roomB : roomA, 120),
+      transformOrigin: `${Math.round(b.left + b.width / 2 - left)}px ${below ? '0' : '100%'}`, // kasvaa napista
     });
     if (byKey.current)
       menu.current.querySelector<HTMLElement>("[role^=menuitem]")?.focus();
@@ -143,7 +146,7 @@ export function Drop({
         createPortal(
           <div
             ref={menu}
-            className={"ed-drop" + (menuClass ? " " + menuClass : "")}
+            className={"ed-drop" + (btnClass.startsWith("tb") ? "" : " porras") + (menuClass ? " " + menuClass : "")}
             role="menu"
             aria-label={title}
             style={pos ?? { left: -9999, top: 0 }}

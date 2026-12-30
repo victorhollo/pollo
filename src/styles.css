@@ -2692,3 +2692,43 @@ button.mi-c { cursor: pointer; }
 .pr-n { white-space: nowrap; }
 .pr-slip { position: absolute; left: 0; top: 0; max-width: 180px; padding: 4px 10px; border-radius: 8px; background: var(--accent); color: var(--text); font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; box-shadow: 0 4px 10px rgb(0 50 73 / .18); opacity: 0; }
 .pr-line { margin: 0; }
+
+/* ---------- Liike (lib/liike.ts): valikot, ikkunat, välilehdet ---------- */
+.nav a, .nav-more, .tabs a { position: relative; isolation: isolate; }
+.nav a.on::before, .nav-more.on::before, .tabs a.on::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: 99px; background: var(--card); }
+.tabs a.on, .bnav .on .ico-s { background: none; }
+.bnav a.on::before, .bnav .nav-more.on::before { inset: 0 auto auto 50%; width: 58px; height: 32px; margin: 2px 0 0 -29px; background: var(--bg); }
+.owl3.on > .owl * { animation: none; } /* 3D:n alle jäänyt kuva ei liiku turhaan */
+.haamu { pointer-events: none; }
+.modal { animation: haivy .18s ease; }
+.nav-more .caret { transition: transform .2s var(--out); }
+.nav-more.open .caret { transform: rotate(180deg); }
+/* kosketuslaitteella yläpalkki ilman sumennusta: se laskettaisiin uudelleen joka kuvassa */
+@media (pointer: coarse) { .top { background: color-mix(in srgb, var(--bg) 97%, transparent); backdrop-filter: none; -webkit-backdrop-filter: none; } }
+@keyframes haivy { from { opacity: 0; } }
+@keyframes valikko { from { opacity: 0; transform: scale(.94); } }
+@keyframes nousu { from { opacity: 0; transform: translateY(10px); } }
+@keyframes rivi { from { opacity: 0; transform: translateY(5px); } }
+@keyframes ikkuna { from { opacity: 0; transform: translateY(14px) scale(.965); } }
+@keyframes ilmoitus { from { opacity: 0; transform: translateY(18px) scale(.96); } }
+@keyframes rasti { 40% { transform: scale(1.28); } }
+@media (prefers-reduced-motion: no-preference) {
+  .ed-drop { animation: valikko .18s var(--out); }
+  .ed-drop.porras > * { animation: rivi .24s calc(min(var(--n, 0), 8) * 22ms) var(--out) backwards; }
+  .ed-drop > :nth-child(2) { --n: 1; } .ed-drop > :nth-child(3) { --n: 2; } .ed-drop > :nth-child(4) { --n: 3; } .ed-drop > :nth-child(5) { --n: 4; }
+  .ed-drop > :nth-child(6) { --n: 5; } .ed-drop > :nth-child(7) { --n: 6; } .ed-drop > :nth-child(n + 8) { --n: 7; }
+  .modal > .dlg { animation: ikkuna .28s var(--out); }
+  .toast { animation: ilmoitus .32s cubic-bezier(.34, 1.3, .5, 1); }
+  .board-r > *, .pages > * { animation: nousu .36s var(--out) backwards; }
+  .board-r > :nth-child(2), .pages > :nth-child(2) { animation-delay: 45ms; }
+  .board-r > :nth-child(3), .pages > :nth-child(3) { animation-delay: 90ms; }
+  .board-r > :nth-child(4), .pages > :nth-child(4) { animation-delay: 135ms; }
+  .board-r > :nth-child(n + 5), .pages > :nth-child(n + 5) { animation-delay: 180ms; }
+  details[open]:not(.ed-doc *) > :not(summary) { animation: rivi .24s var(--out); }
+  .lk-row > input:checked { animation: rasti .28s var(--out); }
+  .nav a, .nav-more, .tabs a, .ed-drop .mi { transition: scale .16s var(--out); }
+  .nav a:active, .nav-more:active, .tabs a:active { scale: .95; }
+  .ed-drop .mi:active { scale: .98; }
+}
+/* näppäimistöllä kaikki aukeaa heti; suljetun kopio häipyy vain liike.ts:n liikkeellä */
+[data-nappi] :is(.ed-drop, .ed-drop > *, .modal, .modal > .dlg), .haamu, .haamu * { animation: none !important; }
